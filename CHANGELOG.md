@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-29
+
 ### Added
 
 - Load the game data from your own game, under Settings, Game data. After an update
