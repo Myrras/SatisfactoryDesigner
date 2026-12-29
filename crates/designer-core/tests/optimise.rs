@@ -1,6 +1,6 @@
 use std::sync::atomic::AtomicBool;
 
-use designer_core::calc::calculate;
+use designer_core::calc::{calculate, IssueKind};
 use designer_core::optimise::{catalogue, optimise, Design, Need, OptimiseError, Outcome, Request};
 use designer_core::plan::NodeKind;
 use designer_core::settings::Solver;
@@ -109,6 +109,37 @@ fn makes_a_steel_outpost() {
     assert!(machines.machines.0 < standard[0].machines.0);
     assert!(watt(power) < watt(machines) && watt(power) < watt(resources));
     assert!(watt(power) < watt(&standard[0]));
+}
+
+#[test]
+fn follows_other_game_data() {
+    let mut data = GameData::from_json(GAME).unwrap();
+    let rod = data.recipes.iter_mut().find(|r| r.name == "Iron Rod");
+    let input = rod
+        .unwrap()
+        .parts
+        .iter_mut()
+        .find(|p| p.part == "Iron Ingot");
+    input.unwrap().part = "Copper Ingot".to_owned();
+
+    let cancel = AtomicBool::new(false);
+    let change = json!({"products": entries(&[("Iron Rod", "15")])});
+    let old = designs(change.clone()).remove(0);
+    let Outcome::Designs { designs } = optimise(&request(change), &data, &cancel).unwrap() else {
+        panic!("a rod can be made")
+    };
+    assert_eq!(used(&designs[0], "Copper Ore"), "15");
+    let issues = |design: &Design| {
+        let result = calculate(&design.plan, &data, Solver::Full, &cancel).unwrap();
+        result.issues
+    };
+    assert!(issues(&designs[0]).is_empty());
+    // A design from before is a factory like any other: what no longer fits is marked.
+    let wrong = issues(&old);
+    assert!(
+        wrong.iter().any(|i| i.kind == IssueKind::WrongPart),
+        "{wrong:?}"
+    );
 }
 
 #[test]
@@ -244,6 +275,28 @@ fn a_higher_clock_speed_does_not_raise_the_least_power() {
     let (normal, fast) = (least("100"), least("250"));
     assert!(fast.0 <= normal.0);
     assert!(fast.1 .0 < normal.1 .0);
+}
+
+#[test]
+fn counts_the_power_of_machines_that_stand_still() {
+    for (part, rate) in [
+        ("Screw", "1"),
+        ("Iron Plate", "1/10"),
+        ("Steel Pipe", "1/2"),
+    ] {
+        for alternates in [json!([]), Value::Null] {
+            let products = entries(&[(part, rate)]);
+            let all = designs(json!({"products": products, "alternates": alternates}));
+            all.iter().for_each(check);
+            // A little slack: some of the factors are no fractions.
+            let least = watt(&all[2]) - 1e-6;
+            let watts: Vec<f64> = all.iter().map(watt).collect();
+            assert!(
+                watts.iter().all(|other| least <= *other),
+                "{part}: {watts:?}"
+            );
+        }
+    }
 }
 
 #[test]

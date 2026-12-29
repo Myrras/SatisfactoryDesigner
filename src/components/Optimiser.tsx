@@ -213,8 +213,9 @@ function Card({
           {t("optimiser.recipes")}: {design.recipes.length}
         </summary>
         <ul>
-          {design.recipes.map((r) => (
-            <li key={r.recipe}>
+          {design.recipes.map((r, i) => (
+            // A recipe is there twice if some of its machines make what is left over.
+            <li key={i}>
               <span className={styles.part}>
                 <span>
                   {t(r.recipe)}

@@ -13,7 +13,7 @@ use super::{slowest, whole, Goal, Job, OptimiseError};
 use crate::calc::{calculate, CalcError};
 use crate::plan::{Format, NodeKind, Plan, PlanConnection, PlanNode, PortRef};
 use crate::settings::{Solver, SummaryScope};
-use crate::summary::{summarise, PartAmount, Selection};
+use crate::summary::{standby, summarise, PartAmount, Selection};
 use crate::{Amount, PartRate};
 
 /// The room for a machine on the canvas, and for each of its ports.
@@ -159,9 +159,14 @@ impl Job<'_> {
             let mut runs = self.game.data.machines.iter();
             let runs = runs.find(|m| m.name == step.recipe.machine);
             let exponent = runs.and_then(|m| m.overclock_power_exponent.as_ref());
-            let count = float(&(group.run / &group.clock));
+            let count = group.run / &group.clock;
+            let idle = if step.power.is_positive() {
+                float(&((group.count - &count) * standby()))
+            } else {
+                0.0
+            };
             let exponent = exponent.map_or(1.0, |e| float(&e.0));
-            float(&step.power) * count * float(&group.clock).powf(exponent)
+            float(&step.power) * float(&count) * float(&group.clock).powf(exponent) + idle
         });
         power.sum()
     }
