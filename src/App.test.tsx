@@ -541,6 +541,32 @@ test("shows an unknown recipe's ports and a container's variant", async () => {
   ).toBeInTheDocument();
 });
 
+test("tidies up the canvas as one step, but not in build mode", async () => {
+  stored = connect(
+    oreAndPlate,
+    new Map(recipes.map((r) => [r.name, r])),
+    "line",
+    { node: "ore", port: 0 },
+    { node: "plate", port: 0 },
+  );
+  await canvas();
+  await userEvent.click(screen.getByRole("button", { name: "Tidy up layout" }));
+  const [ore, plate] = planNow().nodes;
+  expect(plate.x).toBeGreaterThan(ore.x + 96);
+  expect(plate.y).toBe(ore.y);
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Undo" }));
+  expect(planNow()).toEqual(stored);
+
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "Tidy up layout" }),
+  );
+  expect(planNow().nodes).toEqual([ore, plate]);
+  await userEvent.click(screen.getByRole("button", { name: "Build mode" }));
+  expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
+});
+
 test("works by keyboard and disables what cannot act", async () => {
   await canvas();
   const button = screen.getByRole("button", { name: "Menu" });

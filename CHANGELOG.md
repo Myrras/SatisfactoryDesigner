@@ -12,6 +12,9 @@ request adds its entry under `## [Unreleased]`.
 
 ### Added
 
+- Tidy up the layout of a factory or outpost with one click: the machines go in
+  columns, so that their lines cross as little as possible. One undo brings the old
+  layout back.
 - Save a picture of your factory, or of the outpost you have open, as a PNG to
   share, with **Export picture** in the menu.
 
