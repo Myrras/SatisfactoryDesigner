@@ -205,6 +205,7 @@ export const ENGLISH = {
   "parts.supplied.hover": "Comes from machines outside this scope",
   path: "Path",
   picture: "Export picture",
+  "picture.notDrawn": "The fonts and icons of the picture did not load.",
   perMinute: "Parts per minute",
   "perMinute.short": "/min",
   portUnused: "Nothing is connected to this port, inside or outside.",

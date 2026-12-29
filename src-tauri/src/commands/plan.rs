@@ -11,6 +11,7 @@ use designer_core::{
     plan::Plan,
     storage::{self, Backup, Loaded, StorageError},
 };
+use serde::Deserialize;
 use tauri::{
     ipc::{InvokeBody, Request},
     AppHandle, Manager, State, WebviewWindow,
@@ -100,6 +101,16 @@ pub async fn plan_export(
     Ok(())
 }
 
+/// Raw, or as a JSON array where Tauri falls back to `postMessage`.
+fn picture_bytes(body: &InvokeBody) -> Result<Vec<u8>, IpcError> {
+    match body {
+        InvokeBody::Raw(bytes) => Ok(bytes.clone()),
+        InvokeBody::Json(array) => {
+            Vec::deserialize(array).map_err(|_| IpcError::new("internal", "a picture is bytes"))
+        }
+    }
+}
+
 /// A picture of the factory, made by the webview: the bytes of a PNG.
 #[tauri::command]
 pub async fn picture_export(
@@ -107,9 +118,7 @@ pub async fn picture_export(
     window: WebviewWindow,
     request: Request<'_>,
 ) -> Result<(), IpcError> {
-    let InvokeBody::Raw(png) = request.body() else {
-        return Err(IpcError::new("internal", "a picture is bytes"));
-    };
+    let png = picture_bytes(request.body())?;
     let chosen = dialog(&app, &window, &["png"])
         .set_file_name("factory.png")
         .blocking_save_file();
@@ -117,7 +126,7 @@ pub async fn picture_export(
         let path = path
             .into_path()
             .map_err(|e| IpcError::new("io", e.to_string()))?;
-        std::fs::write(&path, png).map_err(StorageError::from)?;
+        storage::write_atomic(&path, &png).map_err(StorageError::from)?;
     }
     Ok(())
 }
@@ -147,4 +156,18 @@ pub fn backup_list(app: AppHandle) -> Result<Vec<Backup>, IpcError> {
 #[tauri::command]
 pub fn backup_read(app: AppHandle, name: String) -> Result<Plan, IpcError> {
     Ok(storage::read_backup(&data_dir(&app)?, &name)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_comes_raw_or_as_a_json_array() {
+        let raw = InvokeBody::Raw(vec![137, 80]);
+        let json = InvokeBody::Json(vec![137u8, 80].into());
+        assert_eq!(picture_bytes(&raw).unwrap(), [137, 80]);
+        assert_eq!(picture_bytes(&json).unwrap(), [137, 80]);
+        assert!(picture_bytes(&InvokeBody::Json("PNG".into())).is_err());
+    }
 }
