@@ -119,6 +119,9 @@ export const ENGLISH = {
   input: "Input",
   inputs: "Inputs",
   interfaceSize: "Interface size",
+  iconSize: "Icon size",
+  "iconSize.room": "On machines and lines, icons grow as far as there is room.",
+  "iconSize.reset": "Reset to 100%",
   invalidLimit: "Not a valid limit",
   invalidLimitHelp:
     "“{entered}” does not count as a limit. Enter a number such as 6, 1.2 or 6/5.",

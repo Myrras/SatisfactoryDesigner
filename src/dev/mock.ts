@@ -205,7 +205,7 @@ export function mockTauri(): void {
         settings = (args as { settings: Settings }).settings;
         return null;
       case "recipe_list":
-        return { iconDir: "/game/icons", recipes, machines };
+        return { iconDir: "/game/icons/", recipes, machines };
       case "plan_calculate":
         return result;
       case "plan_summary":

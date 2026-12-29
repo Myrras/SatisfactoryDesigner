@@ -99,6 +99,49 @@ function NumberInput({
   );
 }
 
+/** Shows a size while the slider moves, and keeps it once it is let go. */
+function IconSize({ value }: { value: number }) {
+  const t = useT();
+  const ref = useRef<HTMLInputElement>(null);
+  // The native event, as in `NumberInput`.
+  useEffect(() => {
+    const input = ref.current!;
+    const commit = () =>
+      useSettingsStore.getState().change({ iconSize: input.valueAsNumber });
+    input.addEventListener("change", commit);
+    return () => input.removeEventListener("change", commit);
+  }, []);
+  return (
+    <div className={styles.slider}>
+      <input
+        ref={ref}
+        id="icon-size"
+        type="range"
+        min={75}
+        max={175}
+        step={5}
+        value={value}
+        aria-valuetext={`${value}%`}
+        aria-describedby="icon-size-room"
+        onChange={(e) => {
+          const iconSize = e.target.valueAsNumber;
+          useSettingsStore.setState(({ settings }) => ({
+            settings: { ...settings, iconSize },
+          }));
+        }}
+      />
+      <output htmlFor="icon-size">{value}%</output>
+      <button
+        type="button"
+        onClick={() => useSettingsStore.getState().change({ iconSize: 100 })}
+      >
+        {t("iconSize.reset")}
+      </button>
+      <small id="icon-size-room">{t("iconSize.room")}</small>
+    </div>
+  );
+}
+
 export default function Settings() {
   const { settings, language, error, change } = useSettingsStore();
   const t = useT();
@@ -304,6 +347,11 @@ export default function Settings() {
                 .map((size) => [size, `${size}%`]),
               (uiSize) => change({ uiSize }),
             ),
+          )}
+          {field(
+            "icon-size",
+            t("iconSize"),
+            <IconSize value={settings.iconSize} />,
           )}
           {field(
             "drag",

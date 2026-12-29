@@ -14,7 +14,7 @@ pub mod summary;
 
 pub use amount::Amount;
 pub use data::{
-    Capacity, Cost, DataError, GameData, Machine, MachineRef, MultiMachine, Part, Recipe,
+    icon_dir, Capacity, Cost, DataError, GameData, Machine, MachineRef, MultiMachine, Part, Recipe,
     RecipePart,
 };
 pub use recipes::{CapacityView, MachineView, PartRate, RecipeView, VariantView};

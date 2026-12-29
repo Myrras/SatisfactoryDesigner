@@ -116,7 +116,7 @@
 }
 
 .variants > div {
-  --min: 72px;
+  --min: max(72px, 44px * var(--icon-size) + 10px);
 }
 
 .wide > div {
@@ -187,12 +187,11 @@
 
 .slots {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-1);
 }
 
 .slots button {
-  width: 36px;
-  height: 36px;
   padding: 2px;
   background: var(--field);
   border: 2px dashed var(--border-strong);

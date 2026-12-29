@@ -58,6 +58,7 @@ export interface MachineInfo {
 }
 
 export interface RecipeList {
+  /** Ends in the separator of the OS. */
   iconDir: string;
   recipes: Recipe[];
   machines: MachineInfo[];
@@ -162,6 +163,8 @@ export interface Settings {
   checkUpdates: boolean;
   /** Percent. */
   uiSize: number;
+  /** Percent, 75 to 175. */
+  iconSize: number;
   dragSensitivity: number;
   solver: Solver;
   autosave: boolean;

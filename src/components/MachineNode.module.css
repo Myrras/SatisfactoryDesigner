@@ -5,6 +5,10 @@
 .node {
   /* Where the mark of a problem goes: clear of the title. */
   --mark: -26px;
+  /* How much more a large port needs of the body, and of the corners. */
+  --inset: max(0px, var(--port) - 35px);
+  --corner: calc(-14px - max(0px, (var(--port) - 32px) / 2));
+  --machine: min(50px, 44px * var(--icon-size));
 
   position: relative;
   display: flex;
@@ -27,9 +31,15 @@
   /* What the icon leaves for the numbers. */
   --room: 50px;
 
+  /* What large ports on a side take from afar. */
+  --far-left: max(0px, (var(--left) - 23px) * 5);
+  --far-right: max(0px, (var(--right) - 23px) * 5);
+
   position: absolute;
   inset: 0;
-  padding: 6px var(--right) 0 var(--left);
+  display: flex;
+  flex-direction: column;
+  padding: 6px var(--right) 18px var(--left);
   color: var(--node-text);
   background: var(--node);
   border-radius: var(--radius-md);
@@ -41,13 +51,13 @@
 }
 
 .node[data-in] .body {
-  --left: 23px;
+  --left: calc(23px + var(--inset));
 
   left: 18px;
 }
 
 .node[data-out] .body {
-  --right: 23px;
+  --right: calc(23px + var(--inset));
 
   right: 18px;
 }
@@ -85,6 +95,7 @@
 /* Two lines at most. */
 .title {
   display: -webkit-box;
+  flex: none;
   /* Room for what hangs below the line. */
   padding-bottom: 2px;
   margin-bottom: -2px;
@@ -99,6 +110,9 @@
 }
 
 .building {
+  flex: none;
+  /* The top of an icon is mostly empty. */
+  margin-bottom: -6px;
   overflow: hidden;
   color: var(--node-muted);
   font-size: 12px;
@@ -107,18 +121,26 @@
   white-space: nowrap;
 }
 
+/* Above the clock speed, and no larger than the names leave room for. */
 .machine {
-  position: absolute;
-  right: calc(var(--right) - 4px);
-  bottom: 18px;
-  width: 50px;
-  height: 44px;
+  flex: 0 1 var(--machine);
+  align-self: flex-end;
+  width: var(--machine);
+  min-height: 0;
+  margin: auto -1px 0 0;
   object-fit: contain;
+}
+
+/* A large one goes up, off the limit, if the names leave room for that too. */
+.body::after {
+  content: "";
+  flex: 0 1000 calc(var(--machine) - 44px);
 }
 
 .clock {
   position: absolute;
-  right: calc(var(--right) - 4px);
+  /* Clear of a large port. */
+  right: calc(var(--right) - 4px + clamp(0px, var(--port) - 32px, 3px));
   bottom: 4px;
   padding: 0 3px;
   color: var(--node-muted);
@@ -152,7 +174,10 @@
   margin-left: -2px;
   border-radius: var(--radius-sm);
   font-family: var(--font-condensed);
-  font-size: min(27px, calc(var(--room) / var(--chars) * 1.85));
+  font-size: min(
+    27px,
+    calc((var(--room) + 44px - var(--machine)) / var(--chars) * 1.85)
+  );
   font-weight: 700;
   line-height: 28px;
   white-space: nowrap;
@@ -168,11 +193,12 @@
 }
 
 :global([data-far]) .machine {
-  top: calc(50% - 48px);
-  right: 0;
-  left: 0;
-  width: 72px;
-  height: 58px;
+  position: absolute;
+  right: var(--far-right);
+  bottom: calc(50% - 10px);
+  left: var(--far-left);
+  width: min(72px * var(--icon-size), 100% - 52px);
+  height: min(58px * var(--icon-size), 50% + 8px);
   margin: 0 auto;
   background: var(--chip);
   border-radius: var(--radius-sm);
@@ -182,8 +208,8 @@
 :global([data-far]) .body:not(:has(.value)) .title {
   position: absolute;
   top: calc(50% + 6px);
-  right: 0;
-  left: 0;
+  right: var(--far-right);
+  left: var(--far-left);
   font-size: 22px;
   line-height: 21px;
   text-align: center;
@@ -191,9 +217,9 @@
 }
 
 :global([data-far]) .numbers {
-  right: 0;
-  left: 0;
-  width: 100%;
+  right: var(--far-right);
+  left: var(--far-left);
+  width: auto;
 }
 
 :global([data-far]) .value {
@@ -254,6 +280,7 @@
 }
 
 input.rename {
+  flex: none;
   height: 18px;
   min-height: 0;
   padding: 0 2px;
@@ -300,7 +327,7 @@ input.limit[aria-invalid="true"] {
 /* Build mode: what still has to be built stands out from what is there. */
 .check {
   position: absolute;
-  top: -14px;
+  top: var(--corner);
   right: -8px;
   z-index: 1;
   display: flex;
@@ -367,7 +394,7 @@ input.limit[aria-invalid="true"] {
 }
 
 :global([data-far]) .check {
-  top: -30px;
+  top: calc(var(--corner) - 16px);
   right: -20px;
   min-width: 72px;
   height: 72px;

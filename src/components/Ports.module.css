@@ -4,10 +4,10 @@
   inset: auto;
   transform: none;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--port);
+  height: var(--port);
   /* A place of 48px for each. */
-  margin: 8px 2px;
+  margin: calc((48px - var(--port)) / 2) 2px;
   /* In the colour of the part, with a rim that shows on any floor. */
   border: 3px solid;
   border-radius: 8px;
@@ -17,11 +17,16 @@
   pointer-events: all;
 }
 
+/* The edge where the line starts stays where it is, whatever the size. */
+.port:global(.react-flow__handle-right) {
+  align-self: flex-end;
+}
+
 /* Up to the next port, so that it is easy to hit. */
 .port::before {
   content: "";
   position: absolute;
-  inset: -10px -5px;
+  inset: calc((var(--part-icon) - 46px) / 2) -5px;
 }
 
 .port:focus-visible {
@@ -62,8 +67,8 @@
 .part {
   position: relative;
   display: block;
-  width: 26px;
-  height: 26px;
+  width: var(--part-icon);
+  height: var(--part-icon);
   object-fit: contain;
   transition: scale var(--dur-1) var(--ease-out);
 }

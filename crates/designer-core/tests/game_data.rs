@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use designer_core::{Amount, GameData, PartRate};
+use designer_core::{icon_dir, Amount, GameData, PartRate};
 
 const FIXTURE: &str = include_str!("fixtures/game_data.json");
 const GAME: &str = include_str!("../../../game/game_data.json");
@@ -144,11 +144,16 @@ fn has_the_numbers_of_the_game() {
     }
 }
 
-/// The picture of everything the app can show.
+/// The picture of everything the app can show, at the path the UI makes: text, from
+/// a canonical folder as Tauri's resource folder is, which is `\\?\C:\…` on Windows.
 #[test]
 fn has_an_icon_for_every_name() {
     let data = GameData::from_json(GAME).unwrap();
-    let icons = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game/icons");
+    let game = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game");
+    let icons = icon_dir(&game.canonicalize().unwrap());
+    // Why the UI cannot put a `/` between the two itself.
+    #[cfg(windows)]
+    assert!(!Path::new(&format!("{}/Iron_Ore.png", icons.trim_end_matches('\\'))).exists());
     let machines = data.machines.iter().map(|m| m.name.as_str());
     let parts = data.parts.iter().map(|p| p.name.as_str());
     let mut names: Vec<_> = machines.chain(parts).collect();
@@ -156,10 +161,13 @@ fn has_an_icon_for_every_name() {
     names.sort_unstable();
     names.dedup();
     for name in &names {
-        let file = icons.join(format!("{}.png", name.replace(' ', "_")));
-        assert!(file.is_file(), "no {}", file.display());
+        let file = format!("{icons}{}.png", name.replace(' ', "_"));
+        assert!(Path::new(&file).is_file(), "no {file}");
     }
-    let files = icons.read_dir().unwrap().map(|file| file.unwrap().path());
+    let files = Path::new(&icons)
+        .read_dir()
+        .unwrap()
+        .map(|file| file.unwrap().path());
     let files = files.filter(|file| file.extension().is_some_and(|e| e == "png"));
     assert_eq!(files.count(), names.len());
 }

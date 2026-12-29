@@ -14,6 +14,7 @@ export const DEFAULTS: Settings = {
   theme: "system",
   checkUpdates: true,
   uiSize: 100,
+  iconSize: 100,
   dragSensitivity: 4,
   solver: "full",
   autosave: true,

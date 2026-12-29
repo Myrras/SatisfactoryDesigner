@@ -120,6 +120,9 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   input: "Ingang",
   inputs: "Ingangen",
   interfaceSize: "Grootte van de interface",
+  iconSize: "Grootte van de iconen",
+  "iconSize.room": "Op machines en lijnen groeien iconen zover er ruimte is.",
+  "iconSize.reset": "Terug naar 100%",
   invalidLimit: "Geen geldige limiet",
   invalidLimitHelp:
     "“{entered}” telt niet als limiet. Vul een getal in, zoals 6, 1.2 of 6/5.",

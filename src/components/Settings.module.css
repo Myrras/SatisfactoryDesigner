@@ -56,6 +56,23 @@
   margin: 0;
 }
 
+.slider {
+  display: grid;
+  grid-template-columns: 1fr 5ch auto;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.slider output {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}
+
 .numbers {
   width: 100%;
   border-collapse: collapse;
