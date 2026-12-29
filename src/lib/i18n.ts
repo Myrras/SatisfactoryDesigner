@@ -120,8 +120,13 @@ export const ENGLISH = {
   inputs: "Inputs",
   interfaceSize: "Interface size",
   iconSize: "Icon size",
-  "iconSize.room": "On machines and lines, icons grow as far as there is room.",
-  "iconSize.reset": "Reset to 100%",
+  "iconSize.help":
+    "On machines and lines, icons grow as far as there is room. Larger factories have more.",
+  factorySize: "Factory size",
+  "factorySize.help": "The machines, outposts and splitters on the canvas.",
+  waypointSize: "Waypoint size",
+  "waypointSize.help": "The labels and the points on the lines.",
+  "size.reset": "Reset to 100%",
   invalidLimit: "Not a valid limit",
   invalidLimitHelp:
     "“{entered}” does not count as a limit. Enter a number such as 6, 1.2 or 6/5.",

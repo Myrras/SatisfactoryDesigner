@@ -163,8 +163,10 @@ export interface Settings {
   checkUpdates: boolean;
   /** Percent. */
   uiSize: number;
-  /** Percent, 75 to 175. */
+  /** Percent, 75 to 175, as the two below. */
   iconSize: number;
+  factorySize: number;
+  waypointSize: number;
   dragSensitivity: number;
   solver: Solver;
   autosave: boolean;

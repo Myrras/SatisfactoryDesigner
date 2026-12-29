@@ -131,6 +131,10 @@ pub struct Settings {
     pub ui_size: u16,
     /// Percent, of the icons of parts and machines.
     pub icon_size: u16,
+    /// Percent, of the machines on the canvas.
+    pub factory_size: u16,
+    /// Percent, of the labels and points on the connections.
+    pub waypoint_size: u16,
     /// Pixels the mouse moves before a click becomes a drag.
     pub drag_sensitivity: u16,
     pub solver: Solver,
@@ -173,6 +177,8 @@ impl Default for Settings {
             check_updates: true,
             ui_size: 100,
             icon_size: 100,
+            factory_size: 100,
+            waypoint_size: 100,
             drag_sensitivity: 4,
             solver: Solver::Full,
             autosave: true,
@@ -207,7 +213,9 @@ impl Settings {
     fn is_valid(&self) -> bool {
         let n = &self.numbers;
         (50..=200).contains(&self.ui_size)
-            && (75..=175).contains(&self.icon_size)
+            && [self.icon_size, self.factory_size, self.waypoint_size]
+                .iter()
+                .all(|size| (75..=175).contains(size))
             && self.drag_sensitivity <= 50
             && (1..=1440).contains(&self.autosave_minutes)
             && (1..=1000).contains(&self.backups)
@@ -318,12 +326,14 @@ mod tests {
     #[test]
     fn a_bad_or_missing_field_costs_only_itself() {
         let settings = Settings::parse(
-            br#"{"theme":"dark","uiSize":"big","iconSize":176,"backups":0,"autosaveMinutes":12,
+            br#"{"theme":"dark","uiSize":"big","iconSize":176,"factorySize":140,
+                 "waypointSize":74,"backups":0,"autosaveMinutes":12,
                  "extra":1,"numbers":{"port":{"decimals":11,"rounding":"up"},
                  "machineHover":7}}"#,
         );
         let mut expected = Settings {
             theme: Theme::Dark,
+            factory_size: 140,
             autosave_minutes: 12,
             ..Settings::default()
         };

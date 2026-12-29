@@ -105,8 +105,9 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
   return (
     <div
       className={styles.node}
-      data-in={data.in.length > 0 || undefined}
-      data-out={data.out.length > 0 || undefined}
+      data-in={data.in.length || undefined}
+      data-out={data.out.length || undefined}
+      data-outpost={data.outpost || undefined}
       data-highlight={data.highlighted || undefined}
       data-built={done || undefined}
     >

@@ -100,44 +100,52 @@ function NumberInput({
 }
 
 /** Shows a size while the slider moves, and keeps it once it is let go. */
-function IconSize({ value }: { value: number }) {
+function SizeInput({
+  id,
+  name,
+}: {
+  id: string;
+  name: "iconSize" | "factorySize" | "waypointSize";
+}) {
   const t = useT();
+  const value = useSettingsStore((s) => s.settings[name]);
   const ref = useRef<HTMLInputElement>(null);
   // The native event, as in `NumberInput`.
   useEffect(() => {
     const input = ref.current!;
     const commit = () =>
-      useSettingsStore.getState().change({ iconSize: input.valueAsNumber });
+      useSettingsStore.getState().change({ [name]: input.valueAsNumber });
     input.addEventListener("change", commit);
     return () => input.removeEventListener("change", commit);
-  }, []);
+  }, [name]);
   return (
     <div className={styles.slider}>
       <input
         ref={ref}
-        id="icon-size"
+        id={id}
         type="range"
         min={75}
         max={175}
         step={5}
         value={value}
         aria-valuetext={`${value}%`}
-        aria-describedby="icon-size-room"
+        aria-describedby={`${id}-help`}
         onChange={(e) => {
-          const iconSize = e.target.valueAsNumber;
+          const size = e.target.valueAsNumber;
           useSettingsStore.setState(({ settings }) => ({
-            settings: { ...settings, iconSize },
+            settings: { ...settings, [name]: size },
           }));
         }}
       />
-      <output htmlFor="icon-size">{value}%</output>
+      <output htmlFor={id}>{value}%</output>
       <button
         type="button"
-        onClick={() => useSettingsStore.getState().change({ iconSize: 100 })}
+        aria-describedby={`${id}-help`}
+        onClick={() => useSettingsStore.getState().change({ [name]: 100 })}
       >
-        {t("iconSize.reset")}
+        {t("size.reset")}
       </button>
-      <small id="icon-size-room">{t("iconSize.room")}</small>
+      <small id={`${id}-help`}>{t(`${name}.help`)}</small>
     </div>
   );
 }
@@ -349,9 +357,19 @@ export default function Settings() {
             ),
           )}
           {field(
+            "factory-size",
+            t("factorySize"),
+            <SizeInput id="factory-size" name="factorySize" />,
+          )}
+          {field(
+            "waypoint-size",
+            t("waypointSize"),
+            <SizeInput id="waypoint-size" name="waypointSize" />,
+          )}
+          {field(
             "icon-size",
             t("iconSize"),
-            <IconSize value={settings.iconSize} />,
+            <SizeInput id="icon-size" name="iconSize" />,
           )}
           {field(
             "drag",

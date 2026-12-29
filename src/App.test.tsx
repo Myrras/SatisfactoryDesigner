@@ -576,21 +576,31 @@ test("changes settings at once, for the canvas and the backend", async () => {
   await userEvent.type(backups, "0{Tab}");
   expect(backups).toHaveValue(10);
 
-  // The slider: shown while it moves, saved once it is let go.
-  const slider = screen.getByLabelText<HTMLInputElement>("Icon size");
-  const iconSize = () =>
-    document.documentElement.style.getPropertyValue("--icon-size");
-  const saves = calls("settings_save").length;
-  fireEvent.input(slider, { target: { value: "150" } });
-  expect(iconSize()).toBe("1.5");
-  expect(calls("settings_save")).toHaveLength(saves);
-  fireEvent.change(slider);
-  expect(calls("settings_save").slice(-1)[0][1]).toMatchObject({
-    settings: { iconSize: 150 },
-  });
-  await userEvent.click(screen.getByRole("button", { name: "Reset to 100%" }));
-  expect(iconSize()).toBe("1");
-  expect(slider).toHaveValue("100");
+  // The sliders: shown while they move, saved once they are let go.
+  for (const [label, name, property, from] of [
+    ["Icon size", "iconSize", "--icon-size", 1],
+    ["Factory size", "factorySize", "--factory-size", 1.2],
+    ["Waypoint size", "waypointSize", "--waypoint-size", 1.2],
+  ] as const) {
+    const slider = screen.getByLabelText<HTMLInputElement>(label);
+    const size = () =>
+      Number(document.documentElement.style.getPropertyValue(property));
+    expect(size()).toBe(from);
+    const saves = calls("settings_save").length;
+    fireEvent.input(slider, { target: { value: "150" } });
+    expect(size()).toBeCloseTo(from * 1.5);
+    expect(calls("settings_save")).toHaveLength(saves);
+    fireEvent.change(slider);
+    expect(calls("settings_save").slice(-1)[0][1]).toMatchObject({
+      settings: { [name]: 150 },
+    });
+    const reset = { name: "Reset to 100%" };
+    await userEvent.click(
+      within(slider.parentElement!).getByRole("button", reset),
+    );
+    expect(size()).toBe(from);
+    expect(slider).toHaveValue("100");
+  }
 
   await userEvent.click(screen.getByLabelText("Autosave"));
   await userEvent.selectOptions(screen.getByLabelText("Theme"), "light");
@@ -600,6 +610,8 @@ test("changes settings at once, for the canvas and the backend", async () => {
       autosave: false,
       backups: 10,
       iconSize: 100,
+      factorySize: 100,
+      waypointSize: 100,
       theme: "light",
       numbers: { machine: { decimals: 3 } },
     },

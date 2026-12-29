@@ -16,9 +16,12 @@ import { formatAmount } from "../lib/amount";
 import * as q from "../lib/fraction";
 import { useT } from "../lib/i18n";
 import {
+  boxOf,
   machineToPlan,
   machineToView,
+  PANEL_BOX,
   SCALE,
+  spreadOf,
   toPlan,
   toView,
 } from "../lib/view";
@@ -79,11 +82,11 @@ import {
   problemsInside,
   type Problem,
 } from "../plan/problems";
-import type { NodeKind, PlanNode, Point, PortRef } from "../plan/types";
+import type { NodeKind, Plan, PlanNode, Point, PortRef } from "../plan/types";
 import { useFileStore } from "../state/fileStore";
 import { MOVE, usePlanStore } from "../state/planStore";
 import { pointAt, useShareStore } from "../state/shareStore";
-import { useSettingsStore } from "../state/settingsStore";
+import { factorySize, useSettingsStore } from "../state/settingsStore";
 import { useSummaryStore } from "../state/summaryStore";
 import AppMenu, { type ProblemButton } from "./AppMenu";
 import Breadcrumb from "./Breadcrumb";
@@ -166,6 +169,11 @@ function gripOf(target: Element): Grip | null {
 /** The longest pause within a double right click. */
 const DOUBLE_CLICK_MS = 500;
 
+/** Less than this is not a move, but what a place loses on the way to the canvas. */
+const ROUNDING = 1e-6;
+
+const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
 /** How wide a machine is, and how far the port panels stay from the contents. */
 const MACHINE = 96;
 const PANEL = { width: 28, gap: 120 };
@@ -183,8 +191,11 @@ const nodeId = (ref: PortRef, end: Side) =>
 const handleId = (ref: PortRef, end: Side) =>
   `${portSide(ref, end)}:${ref.port}`;
 
-/** Below this zoom machines show their icon and number only. */
-const FAR = 0.35;
+/**
+ * Below this zoom the names on machines are too small to read, and they show
+ * large icons and their number instead. For machines of size 1.
+ */
+const FAR = 0.7;
 
 /** From how many connections on a canvas their dashes move only close by. */
 const CROWDED = 100;
@@ -195,6 +206,43 @@ const isPane = (target: Element) =>
 const isField = (target: EventTarget) => !!(target as Element).closest("input");
 
 const nothing = () => {};
+
+/** How the machines on a level are laid out, see `lib/view`. */
+interface Layout {
+  size: number;
+  spread: number;
+  /** The machines that `spread` was taken for, or that came one by one. */
+  known: ReadonlySet<string>;
+}
+
+/** The ports on one side of a node, from top to bottom. */
+function portsOn(plan: Plan, recipes: Recipes, node: PlanNode, side: Side) {
+  const end = side === "in" ? "to" : "from";
+  // A recipe that the game data lacks, from an import: the ports that
+  // something is connected to, with their part.
+  const { kind } = node;
+  const unknown = kind.type === "recipe" && !recipes.has(kind.recipe);
+  const used = new Map(
+    unknown
+      ? plan.connections
+          .filter((c) => c[end].node === node.id)
+          .map((c) => [c[end].port, c.part])
+      : [],
+  );
+  // Listed, not counted: a file can name any port number.
+  const order = unknown
+    ? [...used.keys()].sort((a, b) => a - b)
+    : portOrder(node, side, portCount(kind, recipes, side));
+  return { order, used };
+}
+
+/** The place that a machine takes. */
+const boxIn = (plan: Plan, recipes: Recipes, node: PlanNode) =>
+  boxOf(
+    node.kind.type,
+    portsOn(plan, recipes, node, "in").order.length,
+    portsOn(plan, recipes, node, "out").order.length,
+  );
 
 export default function Canvas(props: RecipeList) {
   const plan = usePlanStore((s) => s.plan);
@@ -220,7 +268,7 @@ export default function Canvas(props: RecipeList) {
   /** Another plan, of a friend or the own one again, starts like a new canvas. */
   const session = useShareStore((s) => s.session);
   const [{ views, of }, setViews] = useState(() => ({
-    views: new Map<string | null, Viewport>(),
+    views: new Map<string | null, Viewport & Layout>(),
     of: session,
   }));
   /** Where the port panels were dragged to, from their own place. */
@@ -360,8 +408,8 @@ function Graph({
   /** The opened outpost, `null` for the top level. */
   level: string | null;
   titles: string[];
-  /** The last pan and zoom of each level. */
-  views: Map<string | null, Viewport>;
+  /** The last pan and zoom of each level, and its layout then. */
+  views: Map<string | null, Viewport & Layout>;
   offsets: Record<string, Point>;
   onOffset: (panel: string, offset: Point) => void;
   onEnter: (outpost: string) => void;
@@ -371,9 +419,13 @@ function Graph({
 }) {
   const { plan, result, building, update, endGroup, undo, redo } =
     usePlanStore();
-  const { screenToFlowPosition, getIntersectingNodes, getViewport, setCenter } =
-    useReactFlow();
-  const screenToPlan = (p: Point) => toPlan(screenToFlowPosition(p));
+  const {
+    screenToFlowPosition,
+    getIntersectingNodes,
+    getViewport,
+    setCenter,
+    setViewport,
+  } = useReactFlow();
   const known = useMemo(
     () => ({ recipes, machines: new Map(machines.map((m) => [m.name, m])) }),
     [recipes, machines],
@@ -413,10 +465,49 @@ function Graph({
     (s) => s.part && s.summary?.parts.find((p) => p.part === s.part)?.nodes,
   );
 
-  const [view] = useState(() => views.get(level));
+  const size = useSettingsStore((s) => factorySize(s.settings));
+  const spreadNow = () =>
+    spreadOf(
+      here.map((n) => ({ at: n, box: boxIn(plan, recipes, n) })),
+      size,
+    );
+  const [view] = useState(() => {
+    const last = views.get(level);
+    // With another size it no longer shows the same.
+    return last?.size === size ? last : undefined;
+  });
+  const ids = here.map((n) => n.id);
+  const [layout, setLayout] = useState<Layout>(
+    () => view ?? { size, spread: spreadNow(), known: new Set(ids) },
+  );
+  const added = ids.filter((id) => !layout.known.has(id)).length;
+  if (layout.size !== size || added) {
+    let { spread } = layout;
+    if (layout.size !== size) spread = spreadNow();
+    // What is pasted can be closer together than the rest. Not for one that is
+    // placed by hand, or for a move: the canvas must not shift under the mouse.
+    else if (added > 1) {
+      spread = Math.max(added < ids.length ? spread : 1, spreadNow());
+    }
+    setLayout({ size, spread, known: new Set([...layout.known, ...ids]) });
+  }
+  const { spread } = layout;
+  const screenToPlan = (p: Point) => toPlan(screenToFlowPosition(p), spread);
+  const spreadShown = useRef(spread);
+  // What is in the middle of the screen stays there.
+  useLayoutEffect(() => {
+    const by = spread / spreadShown.current;
+    if (by === 1) return;
+    spreadShown.current = spread;
+    const { x, y, zoom } = getViewport();
+    const { width, height } = root.current!.getBoundingClientRect();
+    const stay = (at: number, middle: number) => middle - (middle - at) * by;
+    const to = { x: stay(x, width / 2), y: stay(y, height / 2), zoom };
+    void setViewport(to);
+  }, [spread, getViewport, setViewport]);
   useLayoutEffect(
-    () => () => void views.set(level, getViewport()),
-    [views, level, getViewport],
+    () => () => void views.set(level, { ...layout, ...getViewport() }),
+    [views, level, getViewport, layout],
   );
   // Show a loaded factory wherever it was built. Not for an empty one: the
   // first machine placed would jump to the middle.
@@ -425,11 +516,11 @@ function Graph({
   );
   useEffect(() => {
     if (!goal) return;
-    const { x, y } = toView(goal.at);
+    const { x, y } = toView(goal.at, spread);
     const { min, max } = GOAL_ZOOM;
     const zoom = Math.min(max, Math.max(min, getViewport().zoom));
     void setCenter(x, y, { zoom });
-  }, [goal, setCenter, getViewport]);
+  }, [goal, setCenter, getViewport, spread]);
 
   /** A label or waypoint held with the left button. */
   const grab = useRef<{ grip: Grip; start: Point; moved: boolean } | null>(
@@ -494,8 +585,8 @@ function Graph({
     root.current?.toggleAttribute("data-busy", busy);
 
   const setFar = (zoom: number) =>
-    root.current?.toggleAttribute("data-far", zoom < FAR);
-  useLayoutEffect(() => void setFar(getViewport().zoom), [getViewport]);
+    void root.current?.toggleAttribute("data-far", zoom * size < FAR);
+  useLayoutEffect(() => setFar(getViewport().zoom));
 
   const editing: EditActions = {
     undo,
@@ -952,24 +1043,10 @@ function Graph({
 
   const ports = (node: PlanNode, side: Side) => {
     const end = side === "in" ? "to" : "from";
-    // A recipe that the game data lacks, from an import: the ports that
-    // something is connected to.
-    const { kind } = node;
-    const unknown = kind.type === "recipe" && !recipes.has(kind.recipe);
-    const used = new Map(
-      unknown
-        ? plan.connections
-            .filter((c) => c[end].node === node.id)
-            .map((c) => [c[end].port, c.part])
-        : [],
-    );
+    const { order, used } = portsOn(plan, recipes, node, side);
     // The totals are of all copies, but what shows inside is one copy.
     const copy =
       node.id === level && node.kind.type === "outpost" && node.kind.blueprint;
-    // Listed, not counted: a file can name any port number.
-    const order = unknown
-      ? [...used.keys()].sort((a, b) => a - b)
-      : portOrder(node, side, portCount(kind, recipes, side));
     return order.map((port) => {
       const ref = { node: node.id, port };
       const key = `${node.id}:${side}:${port}`;
@@ -1010,7 +1087,7 @@ function Graph({
   const nodes: (Machine | Panel)[] = here.map((node) => ({
     id: node.id,
     type: "machine",
-    position: machineToView(node, node.kind.type),
+    position: machineToView(node, boxIn(plan, recipes, node), size, spread),
     selected: selected.has(node.id),
     measured: sizes[node.id],
     ariaLabel: spoken(node),
@@ -1077,7 +1154,12 @@ function Graph({
       nodes.push({
         id,
         type: "panel",
-        position: machineToView({ x: x + offset.x, y: y + offset.y }),
+        position: machineToView(
+          { x: x + offset.x, y: y + offset.y },
+          PANEL_BOX,
+          size,
+          spread,
+        ),
         measured: sizes[id],
         ariaLabel: t(side === "in" ? "inputs" : "outputs"),
         selectable: false,
@@ -1093,9 +1175,9 @@ function Graph({
     }
   }
 
-  const ids = new Set(here.map((n) => n.id));
+  const present = new Set(ids);
   const shown = plan.connections.filter(({ from }) =>
-    from.inside ? from.node === level : ids.has(from.node),
+    from.inside ? from.node === level : present.has(from.node),
   );
   const edges: PartEdgeType[] = shown.map((c) => ({
     id: c.id,
@@ -1111,7 +1193,8 @@ function Graph({
       part: c.part,
       amount: amount("flows", c.id),
       reason: noNumbers ?? reasons.get(c.id),
-      waypoints: (c.waypoints ?? []).map(toView),
+      waypoints: (c.waypoints ?? []).map((p) => toView(p, spread)),
+      spread,
       selected: selected.has(c.from.node) || selected.has(c.to.node),
       highlighted: goal?.id === c.id,
       built: building ? !!c.built : undefined,
@@ -1124,8 +1207,8 @@ function Graph({
     const old = here.find((n) => n.id === id);
     if (lead.current !== null || !old) return to;
     return {
-      x: old.x + (to.x - old.x) * SCALE,
-      y: old.y + (to.y - old.y) * SCALE,
+      x: old.x + (to.x - old.x) * SCALE * spread,
+      y: old.y + (to.y - old.y) * SCALE * spread,
     };
   };
 
@@ -1136,13 +1219,14 @@ function Graph({
     for (const change of changes) {
       if (change.type === "position") {
         const { id, dragging } = change;
-        const type = here.find((n) => n.id === id)?.kind.type;
+        const node = here.find((n) => n.id === id);
+        const box = node ? boxIn(plan, recipes, node) : PANEL_BOX;
         const position =
-          change.position && machineToPlan(change.position, type);
+          change.position && machineToPlan(change.position, box, size, spread);
         if (position && isPanel(id)) {
           const { x, y } = panelPlace(id.startsWith("in:") ? "in" : "out");
           onOffset(id, { x: position.x - x, y: position.y - y });
-        } else if (position)
+        } else if (position && node && apart(position, node) > ROUNDING)
           moved.push({ id, position: stepped(id, position) });
         dropped ||= !dragging;
       } else if (change.type === "select") {
@@ -1207,11 +1291,21 @@ function Graph({
     const { drop, from } = chooser!;
     const id = crypto.randomUUID();
     const port = newPort(kind);
+    const box = boxOf(
+      kind.type,
+      portCount(kind, recipes, "in"),
+      portCount(kind, recipes, "out"),
+    );
     // Under the pointer: the side that gets connected, else the middle.
-    const offset = from ? (from.end === "out" ? 0 : MACHINE) : MACHINE / 2;
+    const beside = from ? (from.end === "out" ? 0 : 1) : 0.5;
+    const at = toView(drop, spread);
+    const corner = {
+      x: at.x - beside * MACHINE * SCALE * size,
+      y: at.y - (22 * SCALE + box.lift) * size,
+    };
+    const { x, y } = machineToPlan(corner, box, size, spread);
     update((p) => {
-      const x = drop.x - offset;
-      const put = addNode(p, id, kind, x, drop.y - 22, level);
+      const put = addNode(p, id, kind, x, y, level);
       const now = { ...known, multipliers: p.multipliers };
       const filled = changeNodes(put, new Set([id]), (n) =>
         withDefaults(n, now, defaults),
@@ -1435,7 +1529,7 @@ function Graph({
           defaultViewport={view}
           fitView={fitOnOpen}
           fitViewOptions={{ maxZoom: 1 }}
-          minZoom={0.05}
+          minZoom={0.05 / spread}
           maxZoom={2}
           onMove={(_, { zoom }) => setFar(zoom)}
           onMoveStart={() => {
@@ -1444,8 +1538,8 @@ function Graph({
           }}
           onMoveEnd={() => setBusy(false)}
         >
-          <Floor />
-          <FriendPointer level={level} />
+          <Floor spread={spread} />
+          <FriendPointer level={level} spread={spread} />
         </ReactFlow>
       </div>
       {!here.length && !chooser && (

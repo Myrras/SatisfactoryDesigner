@@ -6,12 +6,19 @@ import { useShareStore } from "../state/shareStore";
 import styles from "./FriendPointer.module.css";
 
 /** The mouse of the friend, while it is on this canvas. */
-export default function FriendPointer({ level }: { level: string | null }) {
+export default function FriendPointer({
+  level,
+  spread,
+}: {
+  level: string | null;
+  /** Of the canvas, see `lib/view`. */
+  spread: number;
+}) {
   const t = useT();
   const friend = useShareStore((s) => s.friend);
   const zoom = useViewportStore((s) => s.transform[2]);
   if (!friend?.at || friend.level !== level) return null;
-  const { x, y } = toView(friend.at);
+  const { x, y } = toView(friend.at, spread);
   return (
     <ViewportPortal>
       <div
