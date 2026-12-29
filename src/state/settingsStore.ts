@@ -27,6 +27,7 @@ export const DEFAULTS: Settings = {
   machineGrid: { on: false, x: 10, y: 10 },
   waypointGrid: { on: false, x: 10, y: 10 },
   worldMap: false,
+  realisticMap: false,
   numbers: {
     machine: TWO_DECIMALS,
     connection: TWO_DECIMALS,

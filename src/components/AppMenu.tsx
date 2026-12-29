@@ -73,6 +73,7 @@ export default function AppMenu({
   const { plan, past, future, shared, building } = usePlanStore();
   const level = usePlanStore((s) => s.view.level);
   const worldMap = useSettingsStore((s) => s.settings.worldMap);
+  const realisticMap = useSettingsStore((s) => s.settings.realisticMap);
   const toggleMap = () => change({ worldMap: !worldMap });
   /** What is on the map stays on its place. */
   const pinned = worldMap && level === null;
@@ -317,6 +318,18 @@ export default function AppMenu({
         >
           <Glyph name="map" />
         </button>
+        {pinned && (
+          <button
+            type="button"
+            className={styles.button}
+            aria-label={t("worldMap.realistic")}
+            title={t("worldMap.realistic")}
+            aria-pressed={realisticMap}
+            onClick={() => change({ realisticMap: !realisticMap })}
+          >
+            <Glyph name="landscape" />
+          </button>
+        )}
         <button
           type="button"
           className={styles.button}

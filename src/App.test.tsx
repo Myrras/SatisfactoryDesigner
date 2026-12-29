@@ -685,6 +685,32 @@ test("shows the world map on the top level only, where nothing is tidied up", as
   });
   expect(tidy()).toBeDisabled();
 
+  const style = () => screen.queryByRole("button", { name: "Realistic map" });
+  const credit = () =>
+    screen.queryByRole("button", {
+      name: "Map rendered by FICSIT Atlas (https://ficsit-atlas.com)",
+    });
+  expect(credit()).not.toBeInTheDocument();
+  const realistic = () =>
+    document.querySelector('img[src$="World_Map_Realistic.webp"]');
+  await userEvent.click(style()!);
+  expect(realistic()).toBeInTheDocument();
+  await userEvent.click(credit()!);
+  expect(calls("map_maker_open")).toHaveLength(1);
+  expect(map()).not.toBeInTheDocument();
+  expect(calls("settings_save")[1][1]).toMatchObject({
+    settings: { worldMap: true, realisticMap: true },
+  });
+  await userEvent.click(toggle());
+  expect(realistic()).not.toBeInTheDocument();
+  expect(style()).not.toBeInTheDocument();
+  expect(credit()).not.toBeInTheDocument();
+  // As it was left.
+  await userEvent.click(toggle());
+  expect(realistic()).toBeInTheDocument();
+  await userEvent.click(style()!);
+  expect(map()).toBeInTheDocument();
+
   fireEvent.doubleClick(
     pane.closest(".react-flow")!.querySelector('[data-id="block"]')!,
   );

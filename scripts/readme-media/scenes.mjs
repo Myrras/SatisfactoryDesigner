@@ -204,6 +204,20 @@ const PLACES = factory(
   ],
 );
 
+/** The same outposts, further apart. */
+const SPREAD = {
+  ...PLACES,
+  nodes: PLACES.nodes.map((n) => {
+    const [x, y] = {
+      iron: [-1000, 200],
+      copper: [-1000, 900],
+      base: [200, 600],
+      depot: [1200, 300],
+    }[n.id] ?? [n.x, n.y];
+    return { ...n, x, y };
+  }),
+};
+
 const PROBLEMS = factory(
   [
     recipe("Iron Ore", 0, 40, { id: "ore", limit: "60", ppm: true }),
@@ -280,6 +294,13 @@ export const PICTURES = {
       await page.click(await page.port("rip", "in:1"));
       await page.move([700, 300]);
     },
+  },
+  "world-map-realistic": {
+    width: 1000,
+    height: 560,
+    scale: 1.2,
+    plan: SPREAD,
+    settings: { worldMap: true, realisticMap: true },
   },
   blueprint: { width: 860, height: 300, plan: SMELTERS },
   "lines-curves": lines("curves"),

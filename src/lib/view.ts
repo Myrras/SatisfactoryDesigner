@@ -14,10 +14,12 @@ import type { NodeKind, Point } from "../plan/types";
 export const SCALE = 2;
 
 /**
- * The map of the game on the plan: a unit is a meter, and places are the
+ * The maps of the game on the plan: a unit is a meter, and places are the
  * coordinates of the game. Never change it, or plans lose their place on it.
  */
 export const MAP = { x: -3246, y: -3750, side: 7500 };
+/** This one shows a bit more; measured by laying it over the other. */
+export const REALISTIC_MAP = { x: -3306, y: -3897, side: 7737 };
 
 /** What 100% in the settings stands for. */
 export const FACTORY_SIZE = 1.2;

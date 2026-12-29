@@ -504,6 +504,9 @@ export const ENGLISH = {
   "wholeMachines.help":
     "Uses a whole number of machines, and lowers the clock speed to match.",
   worldMap: "World map",
+  "worldMap.credit": "Map rendered by FICSIT Atlas (https://ficsit-atlas.com)",
+  "worldMap.openFailed": "Could not open the website",
+  "worldMap.realistic": "Realistic map",
   "worldMap.top": "World map: only on the top level, not inside an outpost.",
   wrongPartHelp:
     "This connection carries {part}, but “{name}” has {own} at that port, so the numbers leave it out. Right-click the connection to delete it, and connect the right parts.",

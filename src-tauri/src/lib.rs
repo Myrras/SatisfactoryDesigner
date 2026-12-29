@@ -43,6 +43,7 @@ pub fn run() {
             commands::recipes::game_data_load,
             commands::recipes::game_data_reset,
             commands::release::release_open,
+            commands::release::map_maker_open,
             commands::settings::language_use,
             commands::settings::settings_load,
             commands::settings::settings_save,

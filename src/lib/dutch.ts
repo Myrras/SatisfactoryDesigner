@@ -508,6 +508,10 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "wholeMachines.help":
     "Gebruikt een heel aantal machines en verlaagt de kloksnelheid daarop.",
   worldMap: "Wereldkaart",
+  "worldMap.credit":
+    "Kaart gerenderd door FICSIT Atlas (https://ficsit-atlas.com)",
+  "worldMap.openFailed": "Kon de website niet openen",
+  "worldMap.realistic": "Realistische kaart",
   "worldMap.top":
     "Wereldkaart: alleen op het bovenste niveau, niet in een buitenpost.",
   wrongPartHelp:
