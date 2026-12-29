@@ -519,7 +519,9 @@ test("leaves room for machines of any size, so that the canvas needs no spread",
     const drawn = { ...sizes(plan, size), box };
     const next = tidyWith(plan, recipes, null, loose, drawn);
     const machines = next.nodes.map((n) => ({ at: n, box: shape(n) }));
-    expect(spreadOf(machines, size)).toBe(1);
+    const waypoints = next.connections.flatMap((c) => c.waypoints ?? []);
+    expect(waypoints).not.toEqual([]);
+    expect(spreadOf(machines, waypoints, size)).toBe(1);
     expect(tidyWith(next, recipes, null, loose, drawn)).toBe(next);
   }
 });

@@ -98,15 +98,16 @@ export function extentOf(
   const panel = box === PANEL_BOX;
   // As the styles of `PortPanel` make it, with a button above the ports.
   const height = panel ? 76 + ROW * rows : box.height;
-  const middle = panel ? 64 + (ROW * rows) / 2 : height / 2;
   const { x: left, y: top } = toPlan(
     machineToView({ x: 0, y: 0 }, box, size, 1),
     1,
   );
   const drawn = (length: number) => (length * size) / SCALE;
+  // On a machine, a side with fewer ports than the other has them further apart.
+  const row = (count: number) => (panel ? ROW : (height - 24) / count);
   const ports = (count: number) =>
     Array.from({ length: count }, (_, i) =>
-      drawn(middle + (i - (count - 1) / 2) * ROW),
+      drawn((panel ? 64 : 12) + row(count) * (i + 0.5)),
     );
   return {
     left,
@@ -119,11 +120,12 @@ export function extentOf(
 
 /**
  * How far to move the places on a canvas apart, so that machines of this size
- * cover each other no more than at size 1. As much as they grow is always
- * enough, and less if they have room around them.
+ * cover each other, and the points of lines beside them, no more than at size 1.
+ * As much as they grow is always enough, and less if they have room around them.
  */
 export function spreadOf(
   machines: { at: Point; box: Box }[],
+  waypoints: Point[],
   size: number,
 ): number {
   if (size <= 1) return 1;
@@ -143,6 +145,17 @@ export function spreadOf(
       const x = need(Math.abs(a.x - b.x), (a.width + b.width) / 2, GAP.x);
       const y = need(Math.abs(a.y - b.y), (a.height + b.height) / 2, GAP.y);
       spread = Math.max(spread, Math.min(x, y));
+    }
+  }
+  const points = waypoints.map((p) => toView(p, 1));
+  for (const { x, y, width, height } of all) {
+    for (const p of points) {
+      const [across, down] = [Math.abs(p.x - x), Math.abs(p.y - y)];
+      // Under the machine at size 1 already.
+      if (across < width / 2 && down < height / 2) continue;
+      const beside = need(across, width / 2, GAP.y);
+      const below = need(down, height / 2, GAP.y);
+      spread = Math.max(spread, Math.min(beside, below));
     }
   }
   return Math.min(spread, size);

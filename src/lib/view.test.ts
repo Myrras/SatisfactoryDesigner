@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
   boxOf,
+  extentOf,
   machineToPlan,
   machineToView,
   spreadOf,
@@ -38,16 +39,54 @@ test("a machine grows about its middle", () => {
 
 test("a canvas spreads no further than its closest machines need", () => {
   // Room enough, or nothing to keep apart.
-  expect(spreadOf(at([0, 0], [300, 0], [0, 200]), 1.2)).toBe(1);
-  expect(spreadOf(at([0, 0]), 1.2)).toBe(1);
-  expect(spreadOf(at([0, 0], [96, 0]), 0.9)).toBe(1);
+  expect(spreadOf(at([0, 0], [300, 0], [0, 200]), [], 1.2)).toBe(1);
+  expect(spreadOf(at([0, 0]), [], 1.2)).toBe(1);
+  expect(spreadOf(at([0, 0], [96, 0]), [], 0.9)).toBe(1);
   // Side by side, above each other, and already over each other.
-  expect(spreadOf(at([0, 0], [96, 0]), 1.2)).toBeCloseTo(1.2);
-  expect(spreadOf(at([0, 0], [0, 54]), 1.2)).toBeCloseTo(1.2);
-  expect(spreadOf(at([0, 0], [20, 10]), 1.2)).toBe(1.2);
+  expect(spreadOf(at([0, 0], [96, 0]), [], 1.2)).toBeCloseTo(1.2);
+  expect(spreadOf(at([0, 0], [0, 54]), [], 1.2)).toBeCloseTo(1.2);
+  expect(spreadOf(at([0, 0], [20, 10]), [], 1.2)).toBe(1.2);
   // In between they keep the gap that they had.
-  const spread = spreadOf(at([0, 0], [120, 0]), 1.5);
+  const spread = spreadOf(at([0, 0], [120, 0]), [], 1.5);
   expect(spread).toBeGreaterThan(1);
   expect(spread).toBeLessThan(1.5);
   expect(240 * spread - 192 * 1.5).toBeCloseTo(48);
+});
+
+test("a canvas spreads for the points of lines beside a machine too", () => {
+  // The machine is 96 wide and 54 high on the plan, and starts 4 above its place.
+  const spread = (x: number, y: number, size: number) =>
+    spreadOf(at([0, 0]), [{ x, y }], size);
+  // Far enough, or under the machine already.
+  expect(spread(120, 20, 1.2)).toBe(1);
+  expect(spread(48, 80, 1.2)).toBe(1);
+  expect(spread(90, 20, 2.1)).toBe(1);
+  // Against it, on each side.
+  for (const [x, y] of [
+    [97, 20],
+    [-1, 20],
+    [48, 51],
+    [48, -5],
+  ]) {
+    const by = spread(x, y, 1.5);
+    expect(by).toBeGreaterThan(1.4);
+    const { x: left, y: top } = machineToView({ x: 0, y: 0 }, box, 1.5, by);
+    const p = toView({ x, y }, by);
+    const inside =
+      p.x > left && p.x < left + 288 && p.y > top && p.y < top + 162;
+    expect(inside).toBe(false);
+  }
+});
+
+test("ports are spread over the height of a machine, as they are drawn", () => {
+  const ports = (inputs: number, outputs: number, size: number) =>
+    extentOf(
+      boxOf("recipe", inputs, outputs),
+      { in: inputs, out: outputs },
+      size,
+    ).ports;
+  // As measured in Chrome, in pixels on the canvas at size 1.
+  expect(ports(3, 2, 2)).toEqual({ in: [36, 84, 132], out: [48, 120] });
+  expect(ports(4, 2, 2)).toEqual({ in: [36, 84, 132, 180], out: [60, 156] });
+  expect(ports(1, 1, 1)).toEqual({ in: [27], out: [27] });
 });

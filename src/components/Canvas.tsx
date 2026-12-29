@@ -482,19 +482,26 @@ function Graph({
     (s) => s.part && s.summary?.parts.find((p) => p.part === s.part)?.nodes,
   );
 
+  const ids = here.map((n) => n.id);
+  const present = new Set(ids);
+  /** The lines on this level. */
+  const shown = plan.connections.filter(({ from }) =>
+    from.inside ? from.node === level : present.has(from.node),
+  );
+
   const size = useSettingsStore((s) => factorySize(s.settings));
   const spreadNow = () =>
     spreadOf(
       here.map((n) => ({ at: n, box: boxIn(plan, recipes, n) })),
+      shown.flatMap((c) => c.waypoints ?? []),
       size,
     );
   const isPanel = (id: string) =>
     level !== null &&
     (id === panelId(level, "in") || id === panelId(level, "out"));
-  const ids = here.map((n) => n.id);
   const places = here.map((n) => [n.id, n] as const);
-  /** The layout with what was added or moved since. */
-  const grown = (last: Layout): Layout => {
+  /** The layout with what was added or moved since, or while it was closed. */
+  const grown = (last: Layout, closed = false): Layout => {
     const added = ids.filter((id) => !last.known.has(id)).length;
     const moves = here.flatMap(({ id, x, y }) => {
       const old = last.known.get(id);
@@ -504,9 +511,10 @@ function Graph({
     const drawn = last.size === size && last.recipes === recipes;
     const same = !added && !moves.length && last.known.size === here.length;
     if (drawn && same) return last;
-    // Tidied up, or that undone; what is dragged together moves as one.
+    // Tidied up by a friend, or that undone; what is dragged together moves as
+    // one. For what is done here, see `rearrange`.
     const rearranged = moves.some(
-      ({ x, y }) => Math.hypot(x - moves[0].x, y - moves[0].y) > 1,
+      ({ x, y }) => closed || Math.hypot(x - moves[0].x, y - moves[0].y) > 1,
     );
     let { spread } = last;
     if (!drawn || rearranged) spread = spreadNow();
@@ -525,7 +533,7 @@ function Graph({
       return { initial: { size, spread: spreadNow(), recipes, known } };
     }
     // Machines can have come in while another level was open.
-    const initial = grown(last);
+    const initial = grown(last, true);
     const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     return {
       view: around(last, initial.spread / last.spread, middle),
@@ -537,11 +545,23 @@ function Graph({
   const [held, setHeld] = useState<string | null>(null);
   // A machine that is deleted meanwhile, by a friend, does not say it is let go.
   const dragging =
-    held === "" || (held && (ids.includes(held) || isPanel(held)));
+    held === "" || (held && (present.has(held) || isPanel(held)));
+  if (held && !dragging) setHeld(null);
   // What is dragged has its place on the screen by the spread of its start.
   const next = dragging ? layout : grown(layout);
   if (next !== layout) setLayout(next);
   const { spread } = layout;
+  /** For a change that can move machines, even one alone, without a drag. */
+  const rearrange = (change: () => void) => {
+    const old = new Map(places);
+    change();
+    const moved = usePlanStore.getState().plan.nodes.some((n) => {
+      const { x, y } = old.get(n.id) ?? n;
+      return x !== n.x || y !== n.y;
+    });
+    // As if it was drawn for another size: `grown` takes the spread again.
+    if (moved) setLayout((last) => ({ ...last, size: 0 }));
+  };
   const screenToPlan = (p: Point) => toPlan(screenToFlowPosition(p), spread);
   const spreadShown = useRef(spread);
   /** On the screen, where something was just pasted. */
@@ -635,6 +655,14 @@ function Graph({
   const setBusy = (busy: boolean) =>
     root.current?.toggleAttribute("data-busy", busy);
 
+  // Here, for a drag that ends because its machine is gone.
+  useLayoutEffect(() => {
+    if (held !== null) return;
+    lead.current = null;
+    root.current?.toggleAttribute("data-busy", false);
+    endGroup();
+  }, [held, endGroup]);
+
   const setFar = (zoom: number) =>
     root.current && showFar(root.current, zoom * size);
   useLayoutEffect(() => void setFar(getViewport().zoom));
@@ -652,8 +680,8 @@ function Graph({
   };
 
   const editing: EditActions = {
-    undo,
-    redo,
+    undo: () => rearrange(undo),
+    redo: () => rearrange(redo),
     selectAll: () => !building && setSelected(new Set(here.map((n) => n.id))),
     copy: () => copyText(plan, chosen()),
     remove: () => update((p) => removeNodes(p, recipes, chosen())),
@@ -718,7 +746,7 @@ function Graph({
       height: Math.max(0, ...labels.map((l) => l.y)),
     };
     const drawn = { box, label, loop: LOOP * size };
-    update((p) => tidy(p, recipes, level, grids, drawn));
+    rearrange(() => update((p) => tidy(p, recipes, level, grids, drawn)));
     if (level !== null) {
       for (const side of ["in", "out"] as const) {
         onOffset(panelId(level, side), { x: 0, y: 0 });
@@ -1306,10 +1334,6 @@ function Graph({
     }
   }
 
-  const present = new Set(ids);
-  const shown = plan.connections.filter(({ from }) =>
-    from.inside ? from.node === level : present.has(from.node),
-  );
   const edges: PartEdgeType[] = shown.map((c) => ({
     id: c.id,
     type: "part",
@@ -1636,11 +1660,7 @@ function Graph({
             setHeld(node.id);
             setBusy(true);
           }}
-          onNodeDragStop={() => {
-            lead.current = null;
-            setHeld(null);
-            setBusy(false);
-          }}
+          onNodeDragStop={() => setHeld(null)}
           onConnect={(c) =>
             update((p) => connect(p, recipes, crypto.randomUUID(), ...ends(c)))
           }

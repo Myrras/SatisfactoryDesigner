@@ -18,7 +18,7 @@ import {
 } from "./plan/operations";
 import type { RecipeList, Remark } from "./ipc/types";
 import type { CalcResult, NodeKind, Plan, Issue } from "./plan/types";
-import { usePlanStore } from "./state/planStore";
+import { MOVE, usePlanStore } from "./state/planStore";
 import { useFileStore } from "./state/fileStore";
 import { useRecipeStore } from "./state/recipeStore";
 import { DEFAULTS, useSettingsStore } from "./state/settingsStore";
@@ -683,6 +683,72 @@ test("spreads the canvas again when the layout changes as a whole", async () => 
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(planNow()).toEqual(stored);
   expect(spread()).toBeCloseTo(tight);
+});
+
+test("spreads the canvas again when one machine moves without a drag", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [ore, { ...plate, x: 500 }, { ...plate, id: "third", x: 596 }],
+    connections: [],
+  };
+  await canvas();
+  /** Of the canvas: where a machine that stays is, for each unit of the plan. */
+  const spread = () =>
+    Number(
+      document
+        .querySelector<HTMLElement>('[data-id="plate"]')!
+        .style.transform.match(/-?[\d.]+/)![0],
+    );
+  const tight = spread();
+  const { update, endGroup } = usePlanStore.getState();
+  const third = (x: number) => (plan: Plan) => ({
+    ...plan,
+    nodes: plan.nodes.map((n) => (n.id === "third" ? { ...n, x } : n)),
+  });
+  // By a drag the canvas stands still.
+  act(() => update(third(900), MOVE));
+  act(endGroup);
+  expect(spread()).toBe(tight);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+  expect(spread()).toBeLessThan(tight);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(planNow()).toEqual(stored);
+  expect(spread()).toBe(tight);
+});
+
+test("ends the drag of a machine that a friend deletes", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      { ...ore, x: 100 },
+      { ...plate, x: 500 },
+      { ...plate, id: "third", x: 900 },
+    ],
+    connections: [],
+  };
+  await canvas();
+  const { update } = usePlanStore.getState();
+  const place = () =>
+    document.querySelector<HTMLElement>('[data-id="plate"]')!.style.transform;
+  const before = place();
+  const { nodes } = planNow();
+  mouse("mouseDown", screen.getByAltText("Ore"), 0);
+  for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
+  act(() => update((p) => ({ ...p, nodes: p.nodes.slice(1) })));
+  mouse("mouseUp", window, 60);
+  expect(document.querySelector("[data-busy]")).toBeNull();
+  // Back again, with the others against each other: the canvas has to spread.
+  const [, second, third] = nodes;
+  act(() =>
+    update((p) => ({
+      ...p,
+      nodes: [nodes[0], { ...second, y: 40 }, { ...third, x: 596 }],
+    })),
+  );
+  expect(place()).not.toBe(before);
 });
 
 test("puts a design in the middle of the screen on a canvas that is spread", async () => {
