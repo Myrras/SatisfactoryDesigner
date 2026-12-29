@@ -150,18 +150,38 @@ test("moves connections to the ports of a recipe that was not known", () => {
       line("plate", "Frame", 0, "Plate"),
       line("rod", "Frame", 1, "Rod"),
       line("gone", "Frame", 2, "Slag"),
-      line("any", "Frame", 1, ""),
+      line("any", "Frame", 3, ""),
       line("known", "Plate", 1, "Ore"),
     ],
   };
   const was = new Map([...recipes].filter(([name]) => name !== "Frame"));
   const ports = (q: Plan) => q.connections.map((c) => c.to.port);
   const settled = settlePorts(p, was, recipes);
-  expect(ports(settled)).toEqual([1, 0, 2, 1, 1]);
+  expect(ports(settled)).toEqual([1, 0, 2, 3, 1]);
   expect(settlePorts(settled, was, recipes)).toBe(settled);
   // What a known recipe has changed is for the user to look at.
   expect(settlePorts(p, recipes, recipes)).toBe(p);
   expect(settlePorts(p, recipes, was)).toBe(p);
+
+  // Two that would become the same: one stays, and so does what goes there.
+  const twice = {
+    ...p,
+    connections: [
+      line("a", "Frame", 0, "Plate"),
+      line("b", "Frame", 2, "Plate"),
+      line("c", "Frame", 3, "Rod"),
+    ],
+  };
+  expect(ports(settlePorts(twice, was, recipes))).toEqual([1, 2, 0]);
+  const stuck = {
+    ...p,
+    connections: [
+      line("a", "Frame", 1, "Plate"),
+      line("b", "Frame", 0, "Plate"),
+      line("c", "Frame", 3, "Rod"),
+    ],
+  };
+  expect(settlePorts(stuck, was, recipes)).toBe(stuck);
 });
 
 test("finds the port of a new node that takes a part", () => {

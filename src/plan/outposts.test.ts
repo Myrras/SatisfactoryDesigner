@@ -181,19 +181,36 @@ test("removes a port and renumbers the others on both faces", () => {
         .filter(([id]) => !/0$/.test(id as string)),
     );
 
-  const input = removePort(p, "o", "in", 1);
+  const input = removePort(p, recipes, "o", "in", 1);
   expect(input.nodes[0].kind).toMatchObject({ inputs: 2, outputs: 3 });
   expect(input.connections).toHaveLength(10);
   expect(wiring(input)).toEqual({
     ...{ in2: 1, inside2: 1 },
     ...{ made1: 1, out1: 1, made2: 2, out2: 2 },
   });
-  const output = removePort(p, "o", "out", 1);
+  const output = removePort(p, recipes, "o", "out", 1);
   expect(wiring(output)).toEqual({
     ...{ made2: 1, out2: 1 },
     ...{ in1: 1, inside1: 1, in2: 2, inside2: 2 },
   });
   expect(flows(input)).toContain("ore2:0 > plate2:0");
+});
+
+test("frees what a port passed on from a connection that did not fit", () => {
+  let p = add(emptyPlan, "o", outpost(2, 0));
+  p = add(p, "ore", made("Ore"));
+  for (const id of ["a", "b"]) p = add(p, id, specialKind("splurger"), "o");
+  p = link(p, "in", outer("ore"), outer("o"));
+  p = link(p, "oa", inner("o"), outer("a"));
+  p = link(p, "ab", outer("a"), outer("b"));
+  const cutPort = (q: Plan) => removePort(q, recipes, "o", "in", 0).connections;
+  expect(cutPort(p)).toMatchObject([{ id: "ab", part: "Ore" }]);
+  // An update of the game: it made Slag when this was saved.
+  p = {
+    ...p,
+    connections: p.connections.map((c) => ({ ...c, part: "Slag" })),
+  };
+  expect(cutPort(p)).toMatchObject([{ id: "ab", part: "" }]);
 });
 
 test("deletes an outpost with everything in it", () => {

@@ -304,29 +304,34 @@ function without(
     carrier(kinds.get(c.from.node)!, c.from, "out"),
     carrier(kinds.get(c.to.node)!, c.to, "in"),
   ];
-  let connections = plan.connections.filter((c) => !gone(c));
-  for (const c of plan.connections) {
-    if (!gone(c) || !isMisfit(plan, recipes, c)) continue;
-    for (const start of ends(c)) {
-      if (start === null) continue;
-      const reached = new Set<string | null>([start]);
-      const group = new Set<PlanConnection>();
-      // A set also visits what is added on the way.
-      for (const at of reached) {
-        if (at === null) break;
-        for (const other of connections) {
-          if (!ends(other).includes(at)) continue;
-          group.add(other);
-          ends(other).forEach((end) => reached.add(end));
-        }
+  /** With all that hangs together with these through `lines`. */
+  const reach = (from: (string | null)[], lines: PlanConnection[]) => {
+    const all = new Set(from);
+    // A set also visits what is added on the way.
+    for (const at of all) {
+      if (at === null) continue;
+      for (const both of lines.map(ends)) {
+        if (both.includes(at)) both.forEach((end) => all.add(end));
       }
-      if (reached.has(null)) continue;
-      connections = connections.map((other) =>
-        group.has(other) ? { ...other, part: "" } : other,
-      );
     }
+    return all;
+  };
+  const removed = plan.connections.filter(gone);
+  const left = plan.connections.filter((c) => !gone(c));
+  const misfits = removed.filter((c) => isMisfit(plan, recipes, c));
+  // The part can have come through what is removed along with it.
+  const freed = new Set<string | null>();
+  for (const start of reach(misfits.flatMap(ends), removed)) {
+    if (start === null || freed.has(start)) continue;
+    const reached = reach([start], left);
+    if (!reached.has(null)) reached.forEach((end) => freed.add(end));
   }
-  return { ...plan, connections };
+  return {
+    ...plan,
+    connections: left.map((c) =>
+      c.part && ends(c).some((end) => freed.has(end)) ? { ...c, part: "" } : c,
+    ),
+  };
 }
 
 export function disconnect(plan: Plan, recipes: Recipes, id: string): Plan {
@@ -336,7 +341,7 @@ export function disconnect(plan: Plan, recipes: Recipes, id: string): Plan {
 /**
  * An import numbers the ports of a recipe that the game data lack itself. For
  * recipes that `now` has and `was` lacks, move the connections to the ports
- * with their parts.
+ * with their parts. One that would get in the place of another stays.
  */
 export function settlePorts(plan: Plan, was: Recipes, now: Recipes): Plan {
   const kinds = new Map(plan.nodes.map((n) => [n.id, n.kind]));
@@ -346,15 +351,36 @@ export function settlePorts(plan: Plan, was: Recipes, now: Recipes): Plan {
     const port = matchingPort(kind, now, part, side);
     return port < 0 || port === ref.port ? ref : { ...ref, port };
   };
-  let moved = false;
-  const connections = plan.connections.map((c) => {
+  const old = plan.connections;
+  const next = old.map((c) => {
     const from = settle(c.from, c.part, "out");
     const to = settle(c.to, c.part, "in");
-    if (from === c.from && to === c.to) return c;
-    moved = true;
-    return { ...c, from, to };
+    return from === c.from && to === c.to ? c : { ...c, from, to };
   });
-  return moved ? { ...plan, connections } : plan;
+  const moved = (c: PlanConnection, i: number) => c !== old[i];
+  const place = ({ from, to }: PlanConnection) =>
+    JSON.stringify([
+      from.node,
+      from.port,
+      from.inside,
+      to.node,
+      to.port,
+      to.inside,
+    ]);
+  // One that stays after all can be in the way of another.
+  for (let again = true; again;) {
+    again = false;
+    const taken = new Set(next.filter((c, i) => !moved(c, i)).map(place));
+    next.forEach((c, i) => {
+      if (!moved(c, i)) return;
+      if (taken.has(place(c))) {
+        next[i] = old[i];
+        again = true;
+      }
+      taken.add(place(c));
+    });
+  }
+  return next.some(moved) ? { ...plan, connections: next } : plan;
 }
 
 /**
@@ -470,6 +496,7 @@ export const addPort = (plan: Plan, id: string, side: Side) =>
 /** Remove an outpost's port with its connections on both faces. */
 export function removePort(
   plan: Plan,
+  recipes: Recipes,
   id: string,
   side: Side,
   port: number,
@@ -483,15 +510,18 @@ export function removePort(
   const left = reorder(resize(plan, id, side, -1), id, side, (order) =>
     order.filter((p) => p !== port).map((p) => (p > port ? p - 1 : p)),
   );
+  const { connections } = without(
+    plan,
+    recipes,
+    (c) => gone(c.from, "out") || gone(c.to, "in"),
+  );
   return {
     ...left,
-    connections: plan.connections
-      .filter((c) => !gone(c.from, "out") && !gone(c.to, "in"))
-      .map((c) => ({
-        ...c,
-        from: renumber(c.from, "out"),
-        to: renumber(c.to, "in"),
-      })),
+    connections: connections.map((c) => ({
+      ...c,
+      from: renumber(c.from, "out"),
+      to: renumber(c.to, "in"),
+    })),
   };
 }
 

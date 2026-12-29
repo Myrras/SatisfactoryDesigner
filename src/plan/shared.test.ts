@@ -228,7 +228,7 @@ test("moves up what a friend put in a deleted outpost", () => {
 
 test("gives an outpost the ports that its lines need", () => {
   const { a, b, sync } = pair();
-  a((p) => removePort(p, "hall", "in", 1));
+  a((p) => removePort(p, recipes, "hall", "in", 1));
   b((p) => {
     const more = movePort(
       addPort(p, "hall", "in"),
@@ -252,7 +252,7 @@ test("fits the order of ports to their number", () => {
   a((p) => addPort(p, "hall", "in"));
   b((p) => movePort(p, recipes, "hall", "in", 0, 1));
   expect(find(sync(), "hall").inputOrder).toEqual([1, 0, 2]);
-  a((p) => removePort(p, "hall", "in", 2));
+  a((p) => removePort(p, recipes, "hall", "in", 2));
   b((p) => movePort(p, recipes, "hall", "in", 2, 0));
   expect(find(sync(), "hall").inputOrder).toEqual([1, 0]);
 });
@@ -380,7 +380,7 @@ test("stays valid and the same on both sides, whatever they do", () => {
     (p) => {
       const n = any(p.nodes);
       const count = n?.kind.type === "outpost" ? n.kind.inputs : 0;
-      return count ? removePort(p, n!.id, "in", random(count)) : p;
+      return count ? removePort(p, recipes, n!.id, "in", random(count)) : p;
     },
     (p) =>
       movePort(p, recipes, any(p.nodes)?.id ?? "", "in", random(3), random(3)),

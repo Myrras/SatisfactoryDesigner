@@ -603,7 +603,7 @@ function Graph({
       const id = handle.getAttribute("data-handleid")!;
       const { node: outpost, port } = portRef(node, id);
       const side = id.startsWith("in") ? "in" : "out";
-      update((p) => removePort(p, outpost, side, port));
+      update((p) => removePort(p, recipes, outpost, side, port));
     } else activate(target, client);
   };
 
