@@ -16,6 +16,7 @@ export default function FriendPointer({ level }: { level: string | null }) {
     <ViewportPortal>
       <div
         className={styles.pointer}
+        data-editing
         style={{ translate: `${x}px ${y}px`, scale: 1 / zoom }}
       >
         <svg viewBox="0 0 16 20" width="16" height="20" aria-hidden="true">

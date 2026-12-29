@@ -79,6 +79,7 @@ export default function ProblemMark({ level, texts, inside }: Marked) {
   return (
     <span
       className={styles.anchor}
+      data-editing
       onMouseEnter={open}
       onMouseLeave={() => document.activeElement !== button.current && close()}
     >
