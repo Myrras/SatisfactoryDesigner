@@ -1792,6 +1792,38 @@ test("tells in build mode what to place, and not outside it", async () => {
   expect(text(ore)).toContain("2.25");
 });
 
+test("shows in build mode what the lines of a group carry together", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [ore, plate, { ...plate, id: "second", y: plate.y + 200 }],
+    connections: [plate.id, "second"].map((id) => ({
+      id: `to ${id}`,
+      from: { node: ore.id, port: 0 },
+      to: { node: id, port: 0 },
+      part: "Ore",
+    })),
+  };
+  const flows = { [`to ${plate.id}`]: "45", "to second": "45" };
+  numbers = { ...noNumbers, flows };
+  await canvas();
+  expect(screen.queryByTitle(/^Total of this group/)).not.toBeInTheDocument();
+
+  act(() => usePlanStore.setState({ building: true }));
+  const total = screen.getByTitle(/^Total of this group: 90\/min Ore/);
+  expect(total).toHaveTextContent("Mk.290/min");
+  // It is no line to check off.
+  await userEvent.click(total);
+  expect(planNow().connections.some((c) => c.built)).toBe(false);
+  const panel = screen.getByRole("complementary", { name: "Build mode" });
+  await userEvent.click(
+    within(panel).getByRole("button", { name: /^Ore.*2×/ }),
+  );
+  expect(
+    within(panel).getByText("Total of this group: 90/min"),
+  ).toBeInTheDocument();
+});
+
 test("shares the factory with a code, and stops again", async () => {
   stored = oreAndPlate;
   invoke.mockImplementation(async (command: string, args?: never) => {

@@ -122,6 +122,7 @@ export const ENGLISH = {
   "grid.x": "Horizontal",
   "grid.y": "Vertical",
   goToFriend: "Go to your friend",
+  groupTotal: "Total of this group",
   groupIntoOutpost: "Group into outpost",
   heldHelp:
     "The machines connected to it hold it back. Choose the “{solver}” solver in the settings to see which part it is about.",

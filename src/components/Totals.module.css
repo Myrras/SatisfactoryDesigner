@@ -1,0 +1,81 @@
+/* As the label of a line, but dark and not round, to tell it from one. */
+.total {
+  position: absolute;
+  z-index: 998;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-content: center;
+  align-items: center;
+  gap: 0 calc(6 * var(--w));
+  height: calc(48 * var(--w));
+  padding: 0 calc(7 * var(--w));
+  color: var(--chip);
+  background: var(--chip-text);
+  /* In the colour of the part. */
+  border: calc(4 * var(--w)) solid;
+  border-radius: calc(8 * var(--w));
+  box-shadow: 0 0 0 calc(2 * var(--w)) var(--casing);
+  font-family: var(--font-condensed);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: all;
+}
+
+.sum,
+.total img {
+  grid-row: 1 / 3;
+}
+
+.sum {
+  font-size: calc(24 * var(--w));
+}
+
+.total img {
+  width: calc(28 * var(--w));
+  height: calc(28 * var(--w));
+  background: var(--chip);
+  border-radius: calc(5 * var(--w));
+  object-fit: contain;
+}
+
+.total b {
+  --size: 22;
+
+  grid-column: 3;
+  font-size: min(
+    var(--size) * var(--w),
+    calc(var(--size) * 8.5 * var(--w) / var(--chars))
+  );
+}
+
+.rate {
+  --size: 16;
+
+  grid-column: 3;
+  font-size: min(
+    var(--size) * var(--w),
+    calc(var(--size) * 11 * var(--w) / var(--chars))
+  );
+}
+
+.rate small {
+  font-size: 0.8em;
+}
+
+/* From afar as large as `Totals` makes room for. */
+:global([data-far]) .total {
+  height: calc(60 * var(--w));
+}
+
+:global([data-far]) .total b {
+  --size: 30;
+}
+
+:global([data-far]) .rate {
+  --size: 22;
+}
+
+.total[data-built] {
+  opacity: 0.5;
+}

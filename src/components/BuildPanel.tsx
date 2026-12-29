@@ -1,10 +1,12 @@
 import { useState } from "react";
 
 import type { RecipeList } from "../ipc/types";
+import { formatHonest } from "../lib/amount";
 import { useT, type Key } from "../lib/i18n";
 import { iconSrc } from "../lib/icons";
 import {
   canvasFinder,
+  groupTotals,
   isMachine,
   lineFor,
   machineCounter,
@@ -13,6 +15,7 @@ import {
 } from "../plan/build";
 import type { Recipes } from "../plan/operations";
 import { usePlanStore } from "../state/planStore";
+import { useSettingsStore } from "../state/settingsStore";
 import { useSummaryStore } from "../state/summaryStore";
 import { describe, describeLine } from "./describe";
 import Glyph from "./Glyph";
@@ -62,6 +65,7 @@ export default function BuildPanel({
   const plan = usePlanStore((s) => s.plan);
   const result = usePlanStore((s) => s.result);
   const counted = useSummaryStore((s) => s.summary?.nodes);
+  const format = useSettingsStore((s) => s.settings.numbers.connection);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
   const { machines, lines } = progress(plan).get(null)!;
@@ -111,6 +115,25 @@ export default function BuildPanel({
       place: place(canvas(c.from)),
       count: 1n,
       mark: line ? describeLine(line, t).short : undefined,
+    });
+  }
+
+  for (const g of groupTotals(
+    plan,
+    !result || result === "unknown" ? {} : result.flows,
+  )) {
+    if (g.built) continue;
+    const fluid = fluids.includes(g.part);
+    const per = t(fluid ? "cubicPerMinute" : "perMinute.short");
+    gather(byPart, t(g.part || "anyPart"), g.part).unshift({
+      key: `total:${g.id}`,
+      spot: { connection: g.id },
+      icon: g.part,
+      name: `${t("groupTotal")}: ${formatHonest(g.amount, format)}${per}`,
+      place: place(g.level),
+      // Not one of the lines to check off.
+      count: 0n,
+      mark: describeLine(lineFor(g.amount, fluid)!, t).short,
     });
   }
 

@@ -4,6 +4,7 @@ import gameData from "../../game/game_data.json?raw";
 
 import {
   BELTS,
+  groupTotals,
   lineFor,
   machineCounter,
   progress,
@@ -323,4 +324,78 @@ test("knows the belts as the game data have them for a sink", () => {
   expect(sink.capacities!.map((c) => [c.name, Number(c.partsRatio)])).toEqual(
     BELTS.map((most, i) => [`Mk.${i + 1} Belt`, most]),
   );
+});
+
+/** `"a > b"`: a line for each, with what goes over it. */
+const network = (nodes: PlanNode[], flows: Record<string, string | null>) => {
+  const connections = Object.keys(flows).map((id) => {
+    const [from, to] = id.split(" ")[0].split(">");
+    const end = (text: string) => ({
+      node: text.replace("'", ""),
+      port: 0,
+      ...(text.endsWith("'") && { inside: true as const }),
+    });
+    return { id, from: end(from), to: end(to), part: "Ore" };
+  });
+  return groupTotals({ version: 1, nodes, connections }, flows).map(
+    ({ level, amount, lines }) => [level, amount, lines.length],
+  );
+};
+const makers = ["a", "b", "c", "x", "y"].map((id) => node(id, ore));
+
+test("adds up what all lines of a group carry", () => {
+  // Three factories of 30, and two that each take 45.
+  const splurger = node("s", { type: "splurger" });
+  const halves = { "s>x": "45", "s>y": "45" };
+  expect(
+    network([...makers, splurger], {
+      ...{ "a>s": "30", "b>s": "30", "c>s": "30" },
+      ...halves,
+    }),
+  ).toEqual([[null, "90", 5]]);
+  // The same without a splitter, by the ports that the lines share.
+  const straight = { "a>x": "30", "b>x": "15", "b>y": "15", "c>y": "30" };
+  expect(network(makers, straight)).toEqual([[null, "90", 4]]);
+  expect(network(makers, { "a>x": "45", "a>y": "45" })).toHaveLength(1);
+  expect(network(makers, { "a>x": "1/3", "b>x": "1/3" })).toEqual([
+    [null, "2/3", 2],
+  ]);
+});
+
+test("keeps the totals of groups apart, and leaves out what adds nothing", () => {
+  // Not one of the whole factory.
+  const two = { "a>x": "30", "b>x": "30", "c>y": "10", "c>y 2": "20" };
+  expect(network(makers, two)).toEqual([
+    [null, "60", 2],
+    [null, "30", 2],
+  ]);
+  expect(network(makers, { "a>x": "30" })).toEqual([]);
+  // One line has all of it already, or the rest is not known.
+  const splurger = node("s", { type: "splurger" });
+  const one = { "a>s": "90", "s>x": "45", "s>y": "45" };
+  expect(network([...makers, splurger], one)).toEqual([]);
+  expect(network(makers, { "a>x": "30", "b>x": null })).toEqual([]);
+  expect(network(makers, { "a>x": "30", "b>x": "-5" })).toEqual([]);
+});
+
+test("takes the most a group carries if a splitter gives or takes some", () => {
+  const nodes = [...makers, node("s", { type: "priorityMerger" })];
+  const more = { "a>s": "30", "b>s": "30", "s>x": "20", "s>y": "20" };
+  expect(network(nodes, more)).toEqual([[null, "60", 4]]);
+  const less = { "a>s": "10", "b>s": "10", "s>x": "40", "s>y": "40" };
+  expect(network(nodes, less)).toEqual([[null, "80", 4]]);
+});
+
+test("ends a group at the border of an outpost", () => {
+  const nodes = [
+    ...makers,
+    node("o", outpost(true)),
+    ...["p", "q"].map((id) => node(id, ore, "o")),
+  ];
+  // Two copies, of which each gets 45 inside.
+  const flows = { "a>o": "60", "b>o": "30", "o'>p": "30", "o'>q": "15" };
+  expect(network(nodes, flows)).toEqual([
+    [null, "90", 2],
+    ["o", "45", 2],
+  ]);
 });

@@ -31,6 +31,7 @@ import {
 import { LOOP } from "../lib/route";
 import {
   canvasFinder,
+  groupTotals,
   isBuilt,
   isMachine,
   progress,
@@ -118,6 +119,7 @@ import PortPanel, { type Panel } from "./PortPanel";
 import { useEditKeys, type EditActions } from "./useEditKeys";
 import { useNoNumbers } from "./useNoNumbers";
 import { useStable } from "./useStable";
+import Totals from "./Totals";
 import styles from "./Canvas.module.css";
 
 const nodeTypes = { machine: MachineNode, panel: PortPanel };
@@ -1416,6 +1418,11 @@ function Graph({
     },
   }));
 
+  const totals =
+    building && result && result !== "unknown"
+      ? groupTotals(plan, result.flows).filter((g) => g.level === level)
+      : [];
+
   /** The arrow keys step as far on the plan as React Flow does on the screen. */
   const stepped = (id: string, to: Point): Point => {
     const old = here.find((n) => n.id === id);
@@ -1769,6 +1776,14 @@ function Graph({
           onMoveEnd={() => setBusy(false)}
         >
           <Floor spread={spread} />
+          {totals.length > 0 && (
+            <Totals
+              totals={totals}
+              nodes={nodes}
+              edges={edges}
+              iconDir={iconDir}
+            />
+          )}
           <Drawings level={level} spread={spread} />
           <FriendPointer level={level} spread={spread} />
         </ReactFlow>

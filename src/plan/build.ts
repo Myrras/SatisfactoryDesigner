@@ -4,7 +4,13 @@ import type { NodeSummary, Summary } from "../ipc/types";
 import * as q from "../lib/fraction";
 import { facts, type Context } from "./machines";
 import { withContents } from "./operations";
-import type { CalcResult, Plan, PlanNode, PortRef } from "./types";
+import type {
+  CalcResult,
+  Plan,
+  PlanConnection,
+  PlanNode,
+  PortRef,
+} from "./types";
 
 export interface Progress {
   built: number;
@@ -262,4 +268,79 @@ export function lineFor(
     (most) => rate.n <= BigInt(most) * count * rate.d,
   );
   return { count: Number(count), mark: mark + 1, pipe, most: marks[mark] };
+}
+
+/** What all lines of a group carry together, for the belt between them. */
+export interface GroupTotal {
+  /** The first of its lines. */
+  id: string;
+  lines: string[];
+  level: string | null;
+  part: string;
+  amount: string;
+  built: boolean;
+}
+
+/**
+ * Lines of one part are a group if they share a port, or a splitter or merger. A
+ * port of an outpost ends it: the belt there carries what that port shows, and
+ * inside a blueprint that is of one copy. No total where one line has all of it.
+ */
+export function groupTotals(
+  plan: Plan,
+  flows: CalcResult["flows"],
+): GroupTotal[] {
+  const kinds = new Map(plan.nodes.map((n) => [n.id, n.kind.type]));
+  const junction = ({ node }: PortRef) =>
+    /splurger|splitter|merger/i.test(kinds.get(node)!);
+  const spot = (end: PortRef, side: string, part: string) =>
+    junction(end)
+      ? `${end.node}:${part}`
+      : `${end.node}:${side}:${end.port}:${!!end.inside}`;
+
+  /** Each spot leads to another one of its group, or to itself. */
+  const next = new Map<string, string>();
+  const root = (at: string): string => {
+    const to = next.get(at) ?? at;
+    if (to === at) return at;
+    const end = root(to);
+    next.set(at, end);
+    return end;
+  };
+  for (const { from, to, part } of plan.connections) {
+    next.set(root(spot(from, "out", part)), root(spot(to, "in", part)));
+  }
+  const groups = new Map<string, PlanConnection[]>();
+  for (const line of plan.connections) {
+    // Nothing goes through a line that does not fit.
+    if (flows[line.id] === undefined) continue;
+    const group = root(spot(line.from, "out", line.part));
+    groups.set(group, [...(groups.get(group) ?? []), line]);
+  }
+
+  const canvas = canvasFinder(plan.nodes);
+  return [...groups.values()].flatMap((lines) => {
+    const amounts = lines.map((c) => q.parse(flows[c.id]));
+    if (amounts.some((a) => !a)) return [];
+    /** Of the lines with this end at a machine: between splitters is counted. */
+    const sum = (end: "from" | "to") =>
+      lines.reduce(
+        (all, c, i) => (junction(c[end]) ? all : q.add(all, amounts[i]!)),
+        q.fraction(0n),
+      );
+    // They differ if a splitter gives or takes parts that no line has.
+    const total = atLeast(sum("from"), sum("to"));
+    if (amounts.some((a) => q.same(atLeast(a!, total), a!))) return [];
+    const [{ id, from, part }] = lines;
+    return [
+      {
+        id,
+        lines: lines.map((c) => c.id),
+        level: canvas(from),
+        part,
+        amount: q.text(total),
+        built: lines.every((c) => c.built),
+      },
+    ];
+  });
 }

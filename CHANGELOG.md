@@ -16,6 +16,9 @@ request adds its entry under `## [Unreleased]`.
   speed to set and what each of them puts out per minute. Each line says which mark
   of belt or pipe it needs, and how many beside each other if one is not enough.
   Also when you are zoomed out.
+- Build mode shows for each group of connected lines what they carry together, and the
+  belt or pipe for that. So you know what to place between the machines that make a part
+  and the ones that use it.
 
 ## [0.2.3] - 2026-12-29
 

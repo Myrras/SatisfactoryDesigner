@@ -124,6 +124,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "grid.x": "Horizontaal",
   "grid.y": "Verticaal",
   goToFriend: "Naar je vriend gaan",
+  groupTotal: "Totaal van deze groep",
   groupIntoOutpost: "Samenvoegen tot buitenpost",
   heldHelp:
     "De verbonden machines houden deze tegen. Kies de rekenmethode “{solver}” in de instellingen om te zien om welk onderdeel het gaat.",

@@ -217,6 +217,10 @@ build:
   what each takes in, and the build costs.
 - **Lines:** the lowest mark of belt or pipe that carries it. `2× Mk.6` means two belts
   beside each other.
+- **Groups:** a dark tag with `Σ` shows what connected lines of one part carry together,
+  and the belt for that: your manifold or load balancer. Three factories that make 30
+  concrete each, for two that use 45, get a tag with 90 and Mk.2. Their own lines stay
+  Mk.1.
 - A `≈` is in front of a rounded number. Hover for the exact one.
 - An orange count with `≠ 2` beside it means that you entered 2, but the rest of the
   factory leads to another number. Hover for the reason.
