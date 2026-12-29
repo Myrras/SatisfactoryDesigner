@@ -8,9 +8,6 @@ mod commands;
 mod error;
 mod quit;
 
-use std::sync::OnceLock;
-
-use designer_core::GameData;
 use tauri_plugin_log::{Target, TargetKind};
 
 /// The crates under `designer-share`. They write down the IP address of the friend.
@@ -37,11 +34,13 @@ pub fn run() {
         .manage(commands::plan::Draft::default())
         .manage(commands::calc::Running::default())
         .manage(commands::share::Sharing::default())
-        .manage(OnceLock::<GameData>::new())
+        .manage(commands::Held::default())
         .manage(quit::Dutch::default())
         .on_window_event(quit::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::recipes::recipe_list,
+            commands::recipes::game_data_load,
+            commands::recipes::game_data_reset,
             commands::release::release_open,
             commands::settings::language_use,
             commands::settings::settings_load,

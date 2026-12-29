@@ -632,14 +632,70 @@ fn leaves_out_what_the_game_data_does_not_know() {
             "ingot:0 x:0=?, ingot:0 rod:0=60"
         );
     }
-    // A port that the recipe no longer has.
-    let nodes = vec![
-        node("ingot", json!("Ingot"), json!({"limit": "2"})),
-        node("rod", json!("Rod"), json!({"limit": "1"})),
+}
+
+/// As after an update of the game: the plan has the parts of before.
+#[test]
+fn leaves_out_connections_that_no_longer_fit_the_recipe() {
+    let result = |links: &[(&str, &str)]| {
+        let nodes = vec![
+            node("rod", json!("Rod"), json!({"limit": "10"})),
+            node("screw", json!("Screw"), json!({"limit": "10"})),
+            node("rotor", json!("Rotor"), json!({"limit": "1"})),
+            node("split", json!("splurger"), json!({})),
+        ];
+        let ends: Vec<_> = links.iter().map(|link| link.0).collect();
+        let mut plan = plan(nodes, &ends);
+        for (connection, (_, part)) in plan.connections.iter_mut().zip(links) {
+            connection.part = (*part).into();
+        }
+        let solvers = [Solver::Full, Solver::Basic, Solver::Manual];
+        let mut results = solvers.map(|solver| solve_in(solver, &plan)).into_iter();
+        let full = results.next().unwrap();
+        let wrong = |result: &CalcResult| {
+            let reasons = reasons(result).into_iter();
+            let wrong: Vec<_> = reasons.filter(|r| r.starts_with("WrongPart")).collect();
+            wrong
+        };
+        assert!(results.all(|other| wrong(&other) == wrong(&full)));
+        (wrong(&full), full)
+    };
+
+    let fine = [("rod:0 rotor:0", "Rod"), ("screw:0 rotor:1", "Screw")];
+    let (wrong, all) = result(&fine);
+    assert!(wrong.is_empty());
+    let flows = ["rod:0 rotor:0", "screw:0 rotor:1"];
+    let shown = "rod:0 rotor:0=20, screw:0 rotor:1=100";
+    assert_eq!(show(&all.flows, &flows), shown);
+
+    // Swapped: what goes in is the wrong way around.
+    let (wrong, all) = result(&[("rod:0 rotor:1", "Rod"), ("screw:0 rotor:0", "Screw")]);
+    let both = [
+        "WrongPart rotor in:1 | rod:0 rotor:1",
+        "WrongPart rotor in:0 | screw:0 rotor:0",
     ];
-    let plan = plan(nodes, &["ingot:0 rod:7"]);
-    let result = calculate(&plan, &data(), Solver::Full, &AtomicBool::new(false)).unwrap();
-    assert_eq!(show(&result.values, &["ingot", "rod"]), "ingot=2, rod=1");
+    assert_eq!(wrong, both);
+    let ports = ["rotor:in:0", "rotor:in:1", "rod:out:0"];
+    let open = "rotor:in:0=20, rotor:in:1=100, rod:out:0=150";
+    assert_eq!(show(&all.ports, &ports), open);
+
+    // Replaced at the output, and at both ends by the same part.
+    let (wrong, _) = result(&[("rod:0 split:0", "Wire"), fine[1]]);
+    assert_eq!(wrong, ["WrongPart rod out:0 | rod:0 split:0"]);
+    let (wrong, _) = result(&[("rod:0 rotor:0", "Wire"), fine[1]]);
+    assert_eq!(wrong, ["WrongPart rod rotor out:0 | rod:0 rotor:0"]);
+
+    // The port is gone. The rest keeps its numbers.
+    let (wrong, all) = result(&[("rod:0 rotor:2", "Rod"), fine[1]]);
+    assert_eq!(wrong, ["WrongPart rotor in:2 | rod:0 rotor:2"]);
+    let shown = "rod:0 rotor:2=?, screw:0 rotor:1=100";
+    let flows = ["rod:0 rotor:2", "screw:0 rotor:1"];
+    assert_eq!(show(&all.flows, &flows), shown);
+
+    // No part yet, or one that a special node only passes on.
+    let passed = ("split:0 rotor:0", "Rod");
+    let (wrong, _) = result(&[("rod:0 split:0", ""), passed, fine[1]]);
+    assert!(wrong.is_empty());
 }
 
 #[test]

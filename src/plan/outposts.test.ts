@@ -102,6 +102,8 @@ function flows(plan: Plan): string[] {
   return [...new Set(found)].sort();
 }
 
+const cut = (p: Plan, id: string) => disconnect(p, recipes, id);
+
 test("spreads a part through two nested outposts and frees them again", () => {
   let p = nested();
   expect(new Set(p.connections.map((c) => c.part))).toEqual(new Set([""]));
@@ -112,10 +114,10 @@ test("spreads a part through two nested outposts and frees them again", () => {
   expect(partAt(p, recipes, outer("a"), "out")).toBe("Ore");
 
   // Its two ports are on their own: the part came through what is inside.
-  p = ["sb", "ba"].reduce(disconnect, p);
+  p = ["sb", "ba"].reduce(cut, p);
   expect(partAt(p, recipes, outer("a"), "out")).toBe("");
   expect(partAt(p, recipes, inner("a"), "out")).toBe("Ore");
-  p = ["in", "ab"].reduce(disconnect, p);
+  p = ["in", "ab"].reduce(cut, p);
   expect(partAt(p, recipes, outer("a"), "in")).toBe("");
 });
 
@@ -179,14 +181,14 @@ test("removes a port and renumbers the others on both faces", () => {
         .filter(([id]) => !/0$/.test(id as string)),
     );
 
-  const input = removePort(p, "o", "in", 1);
+  const input = removePort(p, recipes, "o", "in", 1);
   expect(input.nodes[0].kind).toMatchObject({ inputs: 2, outputs: 3 });
   expect(input.connections).toHaveLength(10);
   expect(wiring(input)).toEqual({
     ...{ in2: 1, inside2: 1 },
     ...{ made1: 1, out1: 1, made2: 2, out2: 2 },
   });
-  const output = removePort(p, "o", "out", 1);
+  const output = removePort(p, recipes, "o", "out", 1);
   expect(wiring(output)).toEqual({
     ...{ made2: 1, out2: 1 },
     ...{ in1: 1, inside1: 1, in2: 2, inside2: 2 },
@@ -194,13 +196,30 @@ test("removes a port and renumbers the others on both faces", () => {
   expect(flows(input)).toContain("ore2:0 > plate2:0");
 });
 
+test("frees what a port passed on from a connection that did not fit", () => {
+  let p = add(emptyPlan, "o", outpost(2, 0));
+  p = add(p, "ore", made("Ore"));
+  for (const id of ["a", "b"]) p = add(p, id, specialKind("splurger"), "o");
+  p = link(p, "in", outer("ore"), outer("o"));
+  p = link(p, "oa", inner("o"), outer("a"));
+  p = link(p, "ab", outer("a"), outer("b"));
+  const cutPort = (q: Plan) => removePort(q, recipes, "o", "in", 0).connections;
+  expect(cutPort(p)).toMatchObject([{ id: "ab", part: "Ore" }]);
+  // An update of the game: it made Slag when this was saved.
+  p = {
+    ...p,
+    connections: p.connections.map((c) => ({ ...c, part: "Slag" })),
+  };
+  expect(cutPort(p)).toMatchObject([{ id: "ab", part: "" }]);
+});
+
 test("deletes an outpost with everything in it", () => {
   let p = add(nested(), "ore", made("Ore"));
   p = link(p, "in", outer("ore"), outer("a"));
-  expect(removeNodes(p, new Set(["a"]))).toEqual(
+  expect(removeNodes(p, recipes, new Set(["a"]))).toEqual(
     add(emptyPlan, "ore", made("Ore")),
   );
-  const b = removeNodes(p, new Set(["b"]));
+  const b = removeNodes(p, recipes, new Set(["b"]));
   expect(b.nodes.map((n) => n.id)).toEqual(["a", "ore"]);
   expect(b.connections.map((c) => c.id)).toEqual(["in"]);
 });
@@ -318,7 +337,7 @@ test("groups into an outpost without changing what feeds what", () => {
   expect(pasteText(emptyPlan, copy, { x: 0, y: 0 }, ids())).not.toBeNull();
 
   // Shared ports: one for what feeds both, one for what both feed.
-  p = ["c2", "c3", "c9", "c6", "c7"].reduce(disconnect, p);
+  p = ["c2", "c3", "c9", "c6", "c7"].reduce(cut, p);
   const shared = groupNodes(p, new Set(["plate1", "plate2"]), "new", ids());
   expect(shared.nodes.slice(-1)[0].kind).toEqual(outpost(1, 1));
   expect(flows(shared)).toEqual(flows(p));

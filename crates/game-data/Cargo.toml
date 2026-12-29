@@ -1,6 +1,6 @@
 [package]
 name = "game-data"
-description = "Developer tool: turns the game's own docs file into game/game_data.json. Not part of the app."
+description = "Turns the game's own docs file into game data, for game/game_data.json and in the app."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,3 +12,4 @@ designer-core = { path = "../designer-core" }
 num-rational.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true

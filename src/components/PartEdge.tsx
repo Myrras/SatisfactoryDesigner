@@ -38,6 +38,8 @@ export type PartEdgeType = Edge<
     waypoints: Point[];
     /** A machine at one of its ends is selected. */
     selected: boolean;
+    /** It does not fit the recipe at one of its ends. */
+    misfit: boolean;
     /** In build mode. */
     built?: boolean;
     /** A list led to it. */
@@ -131,7 +133,7 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
   );
   if (!data) return null;
 
-  const { waypoints, selected, amount, built } = data;
+  const { waypoints, selected, amount, built, misfit } = data;
   const color = materialColor(data.part);
   // The middle waypoint carries the label, the others are small handles.
   const labelled = Math.floor((waypoints.length - 1) / 2);
@@ -157,9 +159,10 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
         d={path}
         className={styles.line}
         data-built={built || undefined}
+        data-misfit={misfit || undefined}
         style={{ stroke: color }}
       />
-      {flowing && amount !== "0" && !built && (
+      {flowing && amount !== "0" && !built && !misfit && (
         <path
           d={path}
           className={styles.flow}
@@ -175,6 +178,7 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
             className={`nopan ${styles.label}`}
             data-built={built || undefined}
             data-highlight={data.highlighted || undefined}
+            data-misfit={misfit || undefined}
             // Only build mode does something with a click on it.
             {...(built !== undefined && {
               role: "checkbox",

@@ -70,7 +70,7 @@ pub fn plan_save(app: AppHandle, plan: Plan) -> Result<(), IpcError> {
     write_draft(&app)
 }
 
-fn dialog(
+pub(super) fn dialog(
     app: &AppHandle,
     window: &WebviewWindow,
     extensions: &[&str],
@@ -145,7 +145,9 @@ pub async fn plan_import(
         .into_path()
         .map_err(|e| IpcError::new("io", e.to_string()))?;
     let bytes = std::fs::read(&path).map_err(StorageError::from)?;
-    import::import(&bytes, || game_data(&app)).map(Some)
+    let data = game_data(&app);
+    let data = || data.as_ref().map(|d| &d.data).map_err(Clone::clone);
+    import::import(&bytes, data).map(Some)
 }
 
 #[tauri::command]

@@ -61,6 +61,16 @@ export function recipeList(): Promise<RecipeList> {
   return invoke("recipe_list");
 }
 
+/** Asks for the docs file of the game; `null` when that was cancelled. */
+export function gameDataLoad(): Promise<RecipeList | null> {
+  return invoke("game_data_load");
+}
+
+/** Back to the data that come with the app. */
+export function gameDataReset(): Promise<RecipeList> {
+  return invoke("game_data_reset");
+}
+
 /** Fails with kind `"cancelled"` when another call or a stop overtakes it. */
 export function planCalculate(plan: Plan, mode: Solver): Promise<CalcResult> {
   return invoke("plan_calculate", { plan, mode });

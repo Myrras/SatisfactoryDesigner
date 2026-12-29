@@ -18,7 +18,8 @@ pub const NAMES: [(&str, &str); 6] = [
     ),
 ];
 
-/// The game shows no recipe for burning a fuel.
+/// The game shows no recipe for burning a fuel. One that is not here is called
+/// after the fuel and the generator, and keeps that name: see `NAMES`.
 pub const FUEL_RECIPES: [(&str, &str); 17] = [
     ("Desc_Leaves_C", "Leaves Biomass Burner"),
     ("Desc_Mycelia_C", "Mycelia Biomass Burner"),
