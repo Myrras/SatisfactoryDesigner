@@ -470,6 +470,8 @@ function Graph({
   const waypointGrid = useSettingsStore((s) => s.settings.waypointGrid);
   /** The machine the mouse drags. */
   const lead = useRef<string | null>(null);
+  /** That machine is gone, but the mouse is still down. */
+  const aborted = useRef(false);
   useEffect(() => {
     usePlanStore.setState({ view: { level, selected } });
   }, [level, selected]);
@@ -655,12 +657,18 @@ function Graph({
   const setBusy = (busy: boolean) =>
     root.current?.toggleAttribute("data-busy", busy);
 
-  // Here, for a drag that ends because its machine is gone.
+  // For a drag that ends because its machine is gone: `onNodeDragStop` stays out.
   useLayoutEffect(() => {
-    if (held !== null) return;
+    if (held !== null || lead.current === null) return;
     lead.current = null;
+    aborted.current = true;
     root.current?.toggleAttribute("data-busy", false);
     endGroup();
+    // After the `mouseup` that follows, where React Flow drops the others.
+    const over = () => setTimeout(() => (aborted.current = false));
+    for (const type of ["pointerup", "pointercancel"]) {
+      window.addEventListener(type, over, { capture: true, once: true });
+    }
   }, [held, endGroup]);
 
   const setFar = (zoom: number) =>
@@ -1374,6 +1382,8 @@ function Graph({
     let dropped = false;
     for (const change of changes) {
       if (change.type === "position") {
+        // These stay where they were when the drag ended.
+        if (aborted.current) continue;
         const { id, dragging } = change;
         const node = here.find((n) => n.id === id);
         const box = node ? boxIn(plan, recipes, node) : PANEL_BOX;
@@ -1660,7 +1670,11 @@ function Graph({
             setHeld(node.id);
             setBusy(true);
           }}
-          onNodeDragStop={() => setHeld(null)}
+          onNodeDragStop={() => {
+            lead.current = null;
+            setHeld(null);
+            setBusy(false);
+          }}
           onConnect={(c) =>
             update((p) => connect(p, recipes, crypto.randomUUID(), ...ends(c)))
           }

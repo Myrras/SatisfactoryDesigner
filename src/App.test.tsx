@@ -751,6 +751,43 @@ test("ends the drag of a machine that a friend deletes", async () => {
   expect(place()).not.toBe(before);
 });
 
+test("leaves the rest of a selection where it is when a friend deletes the dragged one", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      { ...ore, x: 103, y: 7 },
+      { ...plate, x: 511, y: 13 },
+      { ...plate, id: "third", x: 917, y: 29 },
+    ],
+    connections: [],
+  };
+  await canvas();
+  const grid = { on: true, x: 10, y: 10 };
+  act(() => useSettingsStore.getState().change({ machineGrid: grid }));
+  await userEvent.keyboard("{Control>}a{/Control}");
+  mouse("mouseDown", screen.getByAltText("Ore"), 0);
+  for (const x of [20, 40, 63]) mouse("mouseMove", window, x);
+  const dragged = planNow().nodes.slice(1);
+  expect(dragged[0].x).toBeGreaterThan(511);
+  const { update } = usePlanStore.getState();
+  act(() => update((p) => ({ ...p, nodes: p.nodes.slice(1) })));
+  const steps = usePlanStore.getState().past.length;
+  mouse("mouseMove", window, 87);
+  // A browser sends both, in this order.
+  fireEvent.pointerUp(window);
+  mouse("mouseUp", window, 87);
+  expect(planNow().nodes).toEqual(dragged);
+  expect(usePlanStore.getState().past).toHaveLength(steps);
+
+  // The arrow keys work again.
+  await act(() => new Promise((done) => setTimeout(done)));
+  const element = document.querySelector<HTMLElement>('[data-id="plate"]')!;
+  fireEvent.keyDown(element, { key: "ArrowRight" });
+  expect(planNow().nodes[0].x).toBeGreaterThan(dragged[0].x);
+  expect(usePlanStore.getState().past).toHaveLength(steps + 1);
+});
+
 test("puts a design in the middle of the screen on a canvas that is spread", async () => {
   const [, plate] = oreAndPlate.nodes;
   stored = {
