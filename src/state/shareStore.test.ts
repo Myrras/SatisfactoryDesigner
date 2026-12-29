@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type * as Commands from "../ipc/commands";
 import type { RecipeList, ShareEvent } from "../ipc/types";
 import { addNode, removeNodes, specialKind } from "../plan/operations";
+import { tidy } from "../plan/tidy";
 import type { Plan } from "../plan/types";
 
 vi.mock("../lib/log", () => ({ logErr: vi.fn() }));
@@ -228,6 +229,24 @@ test("brings together what both did while the line was gone", async () => {
   await until(() => b.ids().length === 2);
   expect(a.ids()).toEqual(expect.arrayContaining(["a", "b"]));
   expect(b.store().plan).toEqual(a.store().plan);
+});
+
+test("shows a tidied canvas on both sides, as one step", async () => {
+  await together();
+  a.add("later");
+  await wait();
+  const before = a.store().plan;
+  const off = { on: false, x: 10, y: 10 };
+  const grids = { machines: off, waypoints: off };
+  const sizes = { label: { width: 0, height: 0 }, loop: 0, box: () => null };
+  a.store().update((p) => tidy(p, new Map(), null, grids, sizes));
+  await wait();
+  const { nodes } = b.store().plan;
+  expect(nodes).toEqual(a.store().plan.nodes);
+  expect(nodes[0]).not.toMatchObject({ x: nodes[1].x, y: nodes[1].y });
+  a.store().undo();
+  await wait();
+  expect(b.store().plan.nodes).toEqual(before.nodes);
 });
 
 test("tells where the mouse of the friend is", async () => {

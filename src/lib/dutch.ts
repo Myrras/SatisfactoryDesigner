@@ -344,6 +344,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "theme.light": "Licht",
   "theme.system": "Systeem",
   thisFactory: "Deze fabriek",
+  tidy: "Indeling ordenen",
   tier: "Tier",
   title: "Titel",
   toBlueprint: "Omzetten naar blauwdruk",

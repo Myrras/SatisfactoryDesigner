@@ -20,6 +20,9 @@ export const WAYPOINT_SIZE = 1.2;
 /** How much room machines beside or below each other keep, if they had it. */
 const GAP = { x: 96, y: 24 };
 
+/** From one port to the next below it, at size 1. */
+const ROW = 48;
+
 /** What a machine takes on the canvas, at size 1. */
 export interface Box {
   /**
@@ -39,7 +42,7 @@ export const boxOf = (
 ): Box => ({
   lift: type === "storage" ? -24 : 8,
   width: inputs && outputs ? 192 : 144,
-  height: Math.max(108, 24 + 48 * Math.max(inputs, outputs)),
+  height: Math.max(108, 24 + ROW * Math.max(inputs, outputs)),
 });
 
 /** The panels of an outpost: these grow from their corner. */
@@ -80,6 +83,38 @@ export function machineToPlan(
   const { plan, view } = middle(box, size);
   const { x, y } = toPlan({ x: p.x + view.x, y: p.y + view.y }, spread);
   return { x: x - plan.x, y: y - plan.y };
+}
+
+/**
+ * What a machine or panel with so many ports takes up around its place, on the
+ * plan of a canvas that is not spread, and how far below its top they are.
+ */
+export function extentOf(
+  box: Box,
+  counts: { in: number; out: number },
+  size: number,
+) {
+  const rows = Math.max(counts.in, counts.out);
+  const panel = box === PANEL_BOX;
+  // As the styles of `PortPanel` make it, with a button above the ports.
+  const height = panel ? 76 + ROW * rows : box.height;
+  const middle = panel ? 64 + (ROW * rows) / 2 : height / 2;
+  const { x: left, y: top } = toPlan(
+    machineToView({ x: 0, y: 0 }, box, size, 1),
+    1,
+  );
+  const drawn = (length: number) => (length * size) / SCALE;
+  const ports = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      drawn(middle + (i - (count - 1) / 2) * ROW),
+    );
+  return {
+    left,
+    top,
+    width: drawn(panel ? 56 : box.width),
+    height: drawn(height),
+    ports: { in: ports(counts.in), out: ports(counts.out) },
+  };
 }
 
 /**

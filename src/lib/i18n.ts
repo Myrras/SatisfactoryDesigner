@@ -344,6 +344,7 @@ export const ENGLISH = {
   "theme.light": "Light",
   "theme.system": "System",
   thisFactory: "This factory",
+  tidy: "Tidy up layout",
   tier: "Tier",
   title: "Title",
   toBlueprint: "Turn into blueprint",

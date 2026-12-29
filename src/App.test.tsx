@@ -607,6 +607,63 @@ test("shows an unknown recipe's ports and a container's variant", async () => {
   ).toBeInTheDocument();
 });
 
+test("tidies up the canvas as one step, but not in build mode", async () => {
+  stored = connect(
+    oreAndPlate,
+    new Map(recipes.map((r) => [r.name, r])),
+    "line",
+    { node: "ore", port: 0 },
+    { node: "plate", port: 0 },
+  );
+  await canvas();
+  await userEvent.click(screen.getByRole("button", { name: "Tidy up layout" }));
+  const [ore, plate] = planNow().nodes;
+  expect(plate.x).toBeGreaterThan(ore.x + 96);
+  expect(plate.y).toBe(ore.y);
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Undo" }));
+  expect(planNow()).toEqual(stored);
+
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "Tidy up layout" }),
+  );
+  expect(planNow().nodes).toEqual([ore, plate]);
+  await userEvent.click(screen.getByRole("button", { name: "Build mode" }));
+  expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
+});
+
+test("spreads the canvas again when the layout changes as a whole", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [ore, { ...plate, x: 101 }, { ...plate, id: "third", x: 202 }],
+  };
+  await canvas();
+  /** Between the two, on the canvas for each unit of the plan. */
+  const spread = () => {
+    const [a, b] = ["plate", "third"].map((id) => {
+      const { transform } = document.querySelector<HTMLElement>(
+        `[data-id="${id}"]`,
+      )!.style;
+      return transform.match(/-?[\d.]+/g)!.map(Number);
+    });
+    const [, from, to] = planNow().nodes;
+    return (
+      Math.hypot(b[0] - a[0], b[1] - a[1]) /
+      Math.hypot(to.x - from.x, to.y - from.y)
+    );
+  };
+  const tight = spread();
+  expect(tight).toBeGreaterThan(2.2);
+  await userEvent.click(screen.getByRole("button", { name: "Tidy up layout" }));
+  // Tidied up, there is room for machines of this size.
+  expect(spread()).toBeCloseTo(2);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(planNow()).toEqual(stored);
+  expect(spread()).toBeCloseTo(tight);
+});
+
 test("works by keyboard and disables what cannot act", async () => {
   await canvas();
   const button = screen.getByRole("button", { name: "Menu" });

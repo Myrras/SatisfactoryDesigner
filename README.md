@@ -133,6 +133,10 @@ blueprint, or back.
 
 ## Keep it tidy
 
+Click the button with the three boxes, or choose **Tidy up layout** in the menu, to line
+up all machines on the canvas you are looking at, so that lines cross as little as
+possible. It replaces the waypoints you made there, and you can undo it.
+
 Double-click the number on a line to add a waypoint, and drag it to lead the line
 around something. Double-right-click a waypoint to remove it. On a line without
 waypoints, that removes the line.

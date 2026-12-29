@@ -17,6 +17,7 @@ import * as q from "../lib/fraction";
 import { useT } from "../lib/i18n";
 import {
   boxOf,
+  extentOf,
   machineToPlan,
   machineToView,
   PANEL_BOX,
@@ -25,6 +26,7 @@ import {
   toPlan,
   toView,
 } from "../lib/view";
+import { LOOP } from "../lib/route";
 import {
   canvasFinder,
   isBuilt,
@@ -82,6 +84,7 @@ import {
   problemsInside,
   type Problem,
 } from "../plan/problems";
+import { tidy, type Box } from "../plan/tidy";
 import type { NodeKind, Plan, PlanNode, Point, PortRef } from "../plan/types";
 import { useFileStore } from "../state/fileStore";
 import { MOVE, usePlanStore } from "../state/planStore";
@@ -199,6 +202,8 @@ const nodeId = (ref: PortRef, end: Side) =>
 const handleId = (ref: PortRef, end: Side) =>
   `${portSide(ref, end)}:${ref.port}`;
 
+const FIT = { maxZoom: 1 };
+
 /**
  * Below this zoom most text on machines is too small to read, and they show
  * large icons, their name and their number instead. For machines of size 1.
@@ -221,8 +226,8 @@ const nothing = () => {};
 interface Layout {
   size: number;
   spread: number;
-  /** The machines that `spread` was taken for, or that came one by one. */
-  known: ReadonlySet<string>;
+  /** Where the machines were that `spread` was taken for, or moved since. */
+  known: ReadonlyMap<string, Point>;
 }
 
 /** The ports on one side of a node, from top to bottom. */
@@ -435,6 +440,7 @@ function Graph({
     getViewport,
     setCenter,
     setViewport,
+    fitView,
   } = useReactFlow();
   const known = useMemo(
     () => ({ recipes, machines: new Map(machines.map((m) => [m.name, m])) }),
@@ -485,24 +491,35 @@ function Graph({
     level !== null &&
     (id === panelId(level, "in") || id === panelId(level, "out"));
   const ids = here.map((n) => n.id);
-  /** The layout with what was added since. */
+  const places = here.map((n) => [n.id, n] as const);
+  /** The layout with what was added or moved since. */
   const grown = (last: Layout): Layout => {
     const added = ids.filter((id) => !last.known.has(id)).length;
-    if (last.size === size && !added) return last;
+    const moves = here.flatMap(({ id, x, y }) => {
+      const old = last.known.get(id);
+      const by = { x: x - (old?.x ?? x), y: y - (old?.y ?? y) };
+      return Math.hypot(by.x, by.y) > ROUNDING ? [by] : [];
+    });
+    const same = !added && !moves.length && last.known.size === here.length;
+    if (last.size === size && same) return last;
+    // Tidied up, or that undone; what is dragged together moves as one.
+    const rearranged = moves.some(
+      ({ x, y }) => Math.hypot(x - moves[0].x, y - moves[0].y) > 1,
+    );
     let { spread } = last;
-    if (last.size !== size) spread = spreadNow();
+    if (last.size !== size || rearranged) spread = spreadNow();
     // What is pasted can be closer together than the rest. Not for one that is
     // placed by hand, or for a move: the canvas must not shift under the mouse.
     else if (added > 1) {
       spread = Math.max(added < ids.length ? spread : 1, spreadNow());
     }
-    return { size, spread, known: new Set([...last.known, ...ids]) };
+    return { size, spread, known: new Map(places) };
   };
   const [{ view, initial }] = useState(() => {
     const last = views.get(level);
     // With another size it no longer shows the same.
     if (last?.size !== size) {
-      return { initial: { size, spread: spreadNow(), known: new Set(ids) } };
+      return { initial: { size, spread: spreadNow(), known: new Map(places) } };
     }
     // Machines can have come in while another level was open.
     const initial = grown(last);
@@ -654,6 +671,44 @@ function Graph({
     },
   };
   useEditKeys(editing);
+
+  const onTidy = () => {
+    const grids = { machines: machineGrid, waypoints: waypointGrid };
+    // Not as measured: that differs a little each time, and so would the result.
+    const box = (id: string): Box | null => {
+      const count = (node: PlanNode, side: Side) =>
+        portsOn(plan, recipes, node, side).order.length;
+      const node = here.find((n) => n.id === id);
+      if (node) {
+        const ports = { in: count(node, "in"), out: count(node, "out") };
+        return extentOf(boxIn(plan, recipes, node), ports, size);
+      }
+      const opened = plan.nodes.find((n) => n.id === level);
+      if (!opened) return null;
+      // Its inputs give parts here, so lines go out of them.
+      const ports =
+        id === panelId(opened.id, "in")
+          ? { in: 0, out: count(opened, "in") }
+          : { in: count(opened, "out"), out: 0 };
+      return extentOf(PANEL_BOX, ports, size);
+    };
+    const labels = [
+      ...root.current!.querySelectorAll<HTMLElement>("[data-connection]"),
+    ].map((e) => toPlan({ x: e.offsetWidth, y: e.offsetHeight }, 1));
+    const label = {
+      width: Math.max(0, ...labels.map((l) => l.x)),
+      height: Math.max(0, ...labels.map((l) => l.y)),
+    };
+    const drawn = { box, label, loop: LOOP * size };
+    update((p) => tidy(p, recipes, level, grids, drawn));
+    if (level !== null) {
+      for (const side of ["in", "out"] as const) {
+        onOffset(panelId(level, side), { x: 0, y: 0 });
+      }
+    }
+    // Once the machines are where they go.
+    requestAnimationFrame(() => void fitView(FIT));
+  };
 
   const local = ({ x, y }: Point): Point => {
     const bounds = root.current!.getBoundingClientRect();
@@ -1177,13 +1232,18 @@ function Graph({
   const panelPlace = (side: Side): Point => {
     const xs = here.length ? here.map((n) => n.x) : [0];
     const y = here.length ? Math.min(...here.map((n) => n.y)) : 0;
+    // The labels between them grow too, also where the places do not.
+    const by = size / spread;
     const x =
       side === "in"
-        ? Math.min(Math.min(...xs) - PANEL.gap, reach.left - WAYPOINT_GAP) -
-          PANEL.width
+        ? Math.min(
+            Math.min(...xs) - PANEL.gap * by,
+            reach.left - WAYPOINT_GAP * by,
+          ) -
+          PANEL.width * by
         : Math.max(
-            Math.max(...xs) + MACHINE + PANEL.gap,
-            reach.right + WAYPOINT_GAP,
+            Math.max(...xs) + MACHINE + PANEL.gap * by,
+            reach.right + WAYPOINT_GAP * by,
           );
     return { x, y };
   };
@@ -1577,7 +1637,7 @@ function Graph({
           }
           defaultViewport={view}
           fitView={fitOnOpen}
-          fitViewOptions={{ maxZoom: 1 }}
+          fitViewOptions={FIT}
           minZoom={0.05 / spread}
           maxZoom={2}
           onMove={(_, { zoom }) => setFar(zoom)}
@@ -1599,6 +1659,7 @@ function Graph({
         editing={editing}
         hasSelection={chosen().size > 0}
         hasNodes={here.length > 0 && !building}
+        onTidy={onTidy}
         onReplaced={onReplaced}
         problems={building ? undefined : problemButton}
       />
