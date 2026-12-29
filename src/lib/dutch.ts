@@ -70,6 +70,12 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   dismiss: "Sluiten",
   done: "Klaar",
   dragDistance: "Afstand tot slepen begint",
+  draw: "Tekenen",
+  "draw.clear": "Je tekeningen op dit canvas wissen",
+  "draw.help": "Teken op het canvas. Druk op Escape om te stoppen.",
+  "draw.undo": "Je laatste tekening ongedaan maken",
+  "draw.unseen":
+    "De app van je vriend is een oudere versie, die geen tekeningen laat zien. Al het andere werkt.",
   "edit.copy": "Kopiëren",
   "edit.cut": "Knippen",
   "edit.delete": "Verwijderen",
@@ -91,6 +97,8 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   factory: "Fabriek",
   friend: "Vriend",
   friendAt: "Je vriend is in",
+  friendInside: "Vriend is hierin",
+  friendThere: "Je vriend is daar, of vanaf daar in een andere buitenpost",
   Full: "Vol",
   gameData: "Spelgegevens",
   "gameData.broken":
@@ -111,6 +119,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "grid.waypoints": "Tussenpunten op een raster",
   "grid.x": "Horizontaal",
   "grid.y": "Verticaal",
+  goToFriend: "Naar je vriend gaan",
   groupIntoOutpost: "Samenvoegen tot buitenpost",
   heldHelp:
     "De verbonden machines houden deze tegen. Kies de rekenmethode “{solver}” in de instellingen om te zien om welk onderdeel het gaat.",

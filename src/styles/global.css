@@ -372,6 +372,17 @@ label {
   background: var(--invalid);
 }
 
+/* The colour of a pointer or drawing is that of who it belongs to. */
+[data-player="host"] {
+  --player: var(--host);
+  --player-text: var(--host-text);
+}
+
+[data-player="guest"] {
+  --player: var(--guest);
+  --player-text: var(--guest-text);
+}
+
 /* Red wins: a negative value also differs from the entered one. */
 [data-mismatch] {
   color: var(--mismatch-text);

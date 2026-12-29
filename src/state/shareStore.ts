@@ -19,6 +19,14 @@ import {
 import { logErr } from "../lib/log";
 import { readPlan, SharedPlan } from "../plan/shared";
 import type { Plan, Point } from "../plan/types";
+import {
+  extend,
+  isPlace,
+  isText,
+  readStroke,
+  useDrawStore,
+  type Stroke,
+} from "./drawStore";
 import { useFileStore } from "./fileStore";
 import { usePlanStore, type PlanState } from "./planStore";
 import { useRecipeStore } from "./recipeStore";
@@ -42,6 +50,8 @@ interface ShareState {
   /** Why it ended or could not begin, or what happened. */
   reason: string | null;
   friend: Friend | null;
+  /** The app of the friend is older, and does not show what is drawn. */
+  blind: boolean;
   /** What a guest had when it ended, to keep a copy of. */
   copy: Plan | null;
   /** Goes up when the plan makes way for another one. */
@@ -67,6 +77,21 @@ const STATE = 1;
 const ANSWER = 2;
 const UPDATE = 3;
 const POINTER = 4;
+/**
+ * A piece of a stroke, which strokes are gone, or from the host that the guest's
+ * go too. Apps of before leave this out,
+ * so a side that knows it says so in its `HELLO`.
+ */
+const DRAW = 5;
+
+/** Of one `DRAW`: more than a whole stroke takes. */
+const MAX_DRAW = 64 * 1024;
+/**
+ * How many of those count in a while: all strokes at once after a connection,
+ * and then as fast as they are gathered. The rest is no drawing of ours.
+ */
+const MAX_DRAWS = 600;
+const DRAWS_MS = 10_000;
 
 interface Live {
   host: boolean;
@@ -78,6 +103,14 @@ interface Live {
   outbox: { kind: number; body: Uint8Array }[];
   sending: boolean;
   pointer: Friend;
+  /** Of each own stroke, how much of it the friend has. */
+  drawn: Map<string, number>;
+  /** How many `DRAW` came in since then. */
+  heard: { since: number; count: number };
+  /** The host has another factory, which the guest has to hear. */
+  wiping: boolean;
+  /** What a guest had drawn on its own plan. */
+  strokes: Stroke[];
   detach: () => void;
 }
 
@@ -89,6 +122,7 @@ export const useShareStore = create<ShareState>((set) => ({
   invite: null,
   reason: null,
   friend: null,
+  blind: false,
   copy: null,
   session: 0,
   open: false,
@@ -151,6 +185,48 @@ async function sendAll(at: Live) {
 /** What the user changed goes in before anything else does. */
 const flush = ({ shared }: Live) => shared.write(usePlanStore.getState().plan);
 
+/** Bring what the friend has of the own strokes up to date. */
+function sendStrokes(at: Live) {
+  if (!at.ready || useShareStore.getState().blind) return;
+  if (at.wiping) {
+    // shortcut: lost if the line breaks right now, and then the guest's drawings
+    // come back until it clears them; needs an answer from the guest to do better.
+    post(at, DRAW, encode({ wipe: true }));
+    at.wiping = false;
+  }
+  const { own } = useDrawStore.getState();
+  const kept = new Set(own.map((s) => s.id));
+  const gone = [...at.drawn.keys()].filter((id) => !kept.has(id));
+  for (const id of gone) at.drawn.delete(id);
+  if (gone.length) post(at, DRAW, encode({ gone }));
+  for (const stroke of own) {
+    const { length } = stroke.points;
+    const from = at.drawn.get(stroke.id) ?? 0;
+    if (from === length) continue;
+    const points = stroke.points.slice(from);
+    post(at, DRAW, encode({ ...stroke, points }));
+    at.drawn.set(stroke.id, length);
+  }
+}
+
+function receiveStrokes(at: Live, body: Uint8Array) {
+  const now = Date.now();
+  if (now - at.heard.since > DRAWS_MS) at.heard = { since: now, count: 0 };
+  if (++at.heard.count > MAX_DRAWS || body.length > MAX_DRAW) return;
+  const sent = decode(body) as Partial<
+    Stroke & { gone: unknown; wipe: unknown }
+  >;
+  const { gone, wipe } = sent;
+  // Before it is inside, what a guest drew is about its own plan.
+  if (wipe === true && at.own) useDrawStore.setState({ own: [] });
+  const stroke = readStroke(sent);
+  useDrawStore.setState(({ friend }) => {
+    if (stroke) return { friend: extend(friend, stroke) };
+    if (!Array.isArray(gone)) return {};
+    return { friend: friend.filter((s) => !gone.includes(s.id)) };
+  });
+}
+
 /** Let the plan store work with the document, until `detach`. */
 function attach(at: Live) {
   const { shared } = at;
@@ -188,9 +264,23 @@ function attach(at: Live) {
       flush(at);
     }, GATHER_MS);
   });
+  let pen: ReturnType<typeof setTimeout> | undefined;
+  const drawSoon = () => {
+    pen ??= setTimeout(() => {
+      pen = undefined;
+      // On a slow line the rest of a stroke goes over as one piece.
+      if (at.outbox.length) drawSoon();
+      else sendStrokes(at);
+    }, GATHER_MS);
+  };
+  const undraw = useDrawStore.subscribe(
+    ({ own }, old) => own !== old.own && drawSoon(),
+  );
   at.detach = () => {
     unsubscribe();
+    undraw();
     clearTimeout(timer);
+    clearTimeout(pen);
   };
   publish();
 }
@@ -207,6 +297,7 @@ function finish(at: Live, reason: string | null) {
     const { past, future, ...kept } = own ?? { past: [], future: [] };
     usePlanStore.setState({ shared: null, group: null, past, future, ...kept });
   }
+  useDrawStore.setState({ friend: [], ...(own && { own: at.strokes }) });
   set(({ session, open }) => ({
     status: "off",
     invite: null,
@@ -233,6 +324,8 @@ async function enter(at: Live) {
   if (!kept) return finish(at, "notSaved");
   const { plan: old, past, future } = usePlanStore.getState();
   at.own = { plan: old, past, future };
+  at.strokes = useDrawStore.getState().own;
+  useDrawStore.setState({ own: [] });
   attach(at);
   usePlanStore.setState({ plan, group: null });
   set(({ session }) => ({ status: "connected", session: session + 1 }));
@@ -243,15 +336,17 @@ async function receive(at: Live, message: Uint8Array) {
   const { shared } = at;
   const inside = at.host || !!at.own;
   if (message[0] === HELLO) {
-    const { data } = decode(body) as { data?: unknown };
+    const { data, draws } = decode(body) as Record<string, unknown>;
     if (data !== gameData()) return finish(at, "gameData");
     at.ready = true;
+    set({ blind: draws !== true });
     if (inside) {
       flush(at);
       set({ status: "connected" });
     }
     post(at, STATE, Y.encodeStateVector(shared.doc));
     post(at, POINTER, encode(at.pointer));
+    if (inside) sendStrokes(at);
     return;
   }
   if (!at.ready) return;
@@ -267,12 +362,15 @@ async function receive(at: Live, message: Uint8Array) {
       if (inside) usePlanStore.setState({ plan: shared.read() });
       else if (message[0] === ANSWER) await enter(at);
       break;
+    case DRAW:
+      receiveStrokes(at, body);
+      break;
     case POINTER: {
       const { level, at: spot } = decode(body) as Partial<Friend>;
-      const known = Number.isFinite(spot?.x) && Number.isFinite(spot?.y);
+      const known = isPlace(spot?.x) && isPlace(spot?.y);
       set({
         friend: {
-          level: typeof level === "string" ? level : null,
+          level: isText(level) ? level : null,
           at: known ? { x: spot!.x, y: spot!.y } : null,
         },
       });
@@ -292,8 +390,12 @@ async function run(at: Live) {
         case "connected":
           at.ready = false;
           at.outbox = [];
+          // Both send all of theirs again.
+          at.drawn.clear();
+          at.heard = { since: Date.now(), count: 0 };
+          useDrawStore.setState({ friend: [] });
           set({ reason: null });
-          post(at, HELLO, encode({ data: gameData() }));
+          post(at, HELLO, encode({ data: gameData(), draws: true }));
           break;
         case "lost":
           at.ready = false;
@@ -305,6 +407,7 @@ async function run(at: Live) {
         case "left":
           at.ready = false;
           set({ friend: null, status: "waiting", reason: "friendLeft" });
+          useDrawStore.setState({ friend: [] });
           break;
         case "ended":
           finish(at, event.reason);
@@ -333,6 +436,10 @@ async function begin(host: boolean, connect: () => Promise<Invite | null>) {
     outbox: [],
     sending: false,
     pointer: { level: view.level, at: null },
+    drawn: new Map(),
+    heard: { since: 0, count: 0 },
+    wiping: false,
+    strokes: [],
     detach: () => undefined,
   };
   live = at;
@@ -380,4 +487,19 @@ export function pointAt(pointer: Friend) {
     moving = undefined;
     if (live?.ready) post(live, POINTER, encode(live.pointer));
   }, GATHER_MS);
+}
+
+/** Another factory took the place of this one, which the drawings were about. */
+export function wipeDrawings() {
+  if (live?.host) live.wiping = true;
+  useDrawStore.setState({ own: [], friend: [] });
+  if (live?.host) sendStrokes(live);
+}
+
+/** Whose colour is whose; alone one is the host. */
+export function usePlayers() {
+  const guest = usePlanStore((s) => !!s.shared?.guest);
+  return guest
+    ? ({ me: "guest", friend: "host" } as const)
+    : ({ me: "host", friend: "guest" } as const);
 }

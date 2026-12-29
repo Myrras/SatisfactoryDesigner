@@ -1,0 +1,28 @@
+.drawings {
+  position: absolute;
+  z-index: 999;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* The same line, a little wider: it shows on machines and floor alike. */
+.edge {
+  stroke: var(--player-text);
+  stroke-width: calc(var(--pen) * 1.5);
+}
+
+.line {
+  stroke: var(--player);
+  stroke-width: var(--pen);
+}
+
+/* The floor has its cursor on a `::before`. */
+:global(.react-flow)[data-drawing] :global(.react-flow__renderer) *,
+:global(.react-flow)[data-drawing] :global(.react-flow__pane)::before {
+  cursor: crosshair;
+}

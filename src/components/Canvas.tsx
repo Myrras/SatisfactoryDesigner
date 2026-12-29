@@ -56,6 +56,7 @@ import {
   hasLimit,
   matchingPort,
   movePort,
+  outpostsTo,
   partAt,
   patchOutpost,
   portCount,
@@ -88,10 +89,11 @@ import {
 } from "../plan/problems";
 import { tidy, type Box } from "../plan/tidy";
 import type { NodeKind, Plan, PlanNode, Point, PortRef } from "../plan/types";
+import { useDrawStore } from "../state/drawStore";
 import { useFileStore } from "../state/fileStore";
 import { useOptimiserStore } from "../state/optimiserStore";
 import { MOVE, usePlanStore } from "../state/planStore";
-import { pointAt, useShareStore } from "../state/shareStore";
+import { pointAt, useShareStore, wipeDrawings } from "../state/shareStore";
 import { factorySize, useSettingsStore } from "../state/settingsStore";
 import { useSummaryStore } from "../state/summaryStore";
 import AppMenu, { type ProblemButton } from "./AppMenu";
@@ -100,6 +102,7 @@ import BuildPanel, { type Spot } from "./BuildPanel";
 import Chooser from "./Chooser";
 import { describe as describeNode } from "./describe";
 import { explain, TITLES } from "./explain";
+import Drawings from "./Drawings";
 import Floor from "./Floor";
 import FriendPointer from "./FriendPointer";
 import MachineNode, { type Machine } from "./MachineNode";
@@ -325,12 +328,15 @@ export default function Canvas(props: RecipeList) {
         spots.reduce((sum, p) => sum + p[axis], 0) / (spots.length || 1);
       next = { level, at: { x: between("x"), y: between("y") }, id: line.id };
     }
-    const above: string[] = [];
-    for (let id = next.level; id !== null; id = at(id).parent) {
-      above.unshift(id);
-    }
-    go(above);
+    go(outpostsTo(nodes, next.level)!.map((n) => n.id));
     setGoal(next);
+  };
+  const visit = () => {
+    const { friend } = useShareStore.getState();
+    const way = friend && outpostsTo(nodes, friend.level);
+    if (!way) return;
+    go(way.map((n) => n.id));
+    if (friend.at) setGoal({ level: friend.level, at: friend.at, id: "" });
   };
   const level = path[path.length - 1] ?? null;
   const tally = count(problems);
@@ -368,7 +374,9 @@ export default function Canvas(props: RecipeList) {
           }
           onEnter={(id) => go([...path, id])}
           onLeave={(depth) => go(path.slice(0, depth))}
+          onVisit={visit}
           onReplaced={() => {
+            wipeDrawings();
             views.clear();
             setImports((n) => n + 1);
             go([]);
@@ -409,6 +417,7 @@ function Graph({
   onOffset,
   onEnter,
   onLeave,
+  onVisit,
   onReplaced,
 }: RecipeList & {
   /** The recipes by name. */
@@ -429,10 +438,17 @@ function Graph({
   onEnter: (outpost: string) => void;
   /** With how many outposts deep to go to. */
   onLeave: (depth: number) => void;
+  /** Go to where the friend is. */
+  onVisit: () => void;
   onReplaced: () => void;
 }) {
-  const { plan, result, building, update, endGroup, undo, redo } =
-    usePlanStore();
+  const store = usePlanStore();
+  const { plan, result, building, endGroup, undo, redo } = store;
+  const drawing = useDrawStore((s) => s.drawing);
+  /** While drawing, no key or button may change what is drawn on. */
+  const update: typeof store.update = drawing ? nothing : store.update;
+  /** Nothing can be selected or edited. */
+  const locked = building || drawing;
   const {
     screenToFlowPosition,
     getIntersectingNodes,
@@ -624,11 +640,12 @@ function Graph({
 
   const [renaming, setRenaming] = useState<string | null>(null);
 
-  if (building && (selected.size || chooser || renaming)) {
+  if (locked && (selected.size || chooser || renaming)) {
     setSelected(new Set());
     setChooser(null);
     setRenaming(null);
   }
+  if (drawing && menu) setMenu(null);
   /** Before the click that may turn out to be the first of a double one. */
   const unchecked = useRef<ReturnType<typeof usePlanStore.getState> | null>(
     null,
@@ -688,15 +705,20 @@ function Graph({
   };
 
   const editing: EditActions = {
-    undo: () => rearrange(undo),
-    redo: () => rearrange(redo),
-    selectAll: () => !building && setSelected(new Set(here.map((n) => n.id))),
+    undo: drawing
+      ? () => useDrawStore.getState().undo(level)
+      : () => rearrange(undo),
+    redo: drawing ? nothing : () => rearrange(redo),
+    selectAll: () => !locked && setSelected(new Set(here.map((n) => n.id))),
     copy: () => copyText(plan, chosen()),
     remove: () => update((p) => removeNodes(p, recipes, chosen())),
     save: () => void save(),
-    leave: () => titles.length && onLeave(titles.length - 1),
+    leave: () => {
+      if (drawing) useDrawStore.setState({ drawing: false });
+      else if (titles.length) onLeave(titles.length - 1);
+    },
     paste: (text) => {
-      if (building) return;
+      if (locked) return;
       const bounds = root.current!.getBoundingClientRect();
       const mouse = pointer.current ?? {
         x: bounds.left + bounds.width / 2,
@@ -1402,7 +1424,7 @@ function Graph({
         }
         dropped ||= !dragging;
       } else if (change.type === "select") {
-        if (building) continue;
+        if (locked) continue;
         setSelected((old) => {
           const next = new Set(old);
           if (change.selected) next.add(change.id);
@@ -1686,7 +1708,7 @@ function Graph({
             connectionPart(plan, recipes, ...ends(c)) !== null
           }
           connectOnClick={false}
-          nodesDraggable={!building}
+          nodesDraggable={!locked}
           // Lines only take clicks when there is something to call.
           onEdgeClick={building ? nothing : undefined}
           ariaLabelConfig={
@@ -1702,7 +1724,7 @@ function Graph({
           // Automatic raising would draw a selected node's lines over their labels.
           zIndexMode="manual"
           deleteKeyCode={
-            building || chooser || menu || appMenu || settingsOpen || optimising
+            locked || chooser || menu || appMenu || settingsOpen || optimising
               ? null
               : ["Delete", "Backspace"]
           }
@@ -1719,17 +1741,19 @@ function Graph({
           onMoveEnd={() => setBusy(false)}
         >
           <Floor spread={spread} />
+          <Drawings level={level} spread={spread} />
           <FriendPointer level={level} spread={spread} />
         </ReactFlow>
       </div>
       {!here.length && !chooser && (
         <p className={styles.hint}>{t("emptyCanvas")}</p>
       )}
-      {level && <Breadcrumb titles={titles} onOpen={onLeave} />}
+      {level && <Breadcrumb level={level} titles={titles} onOpen={onLeave} />}
       <AppMenu
         editing={editing}
         hasSelection={chosen().size > 0}
-        hasNodes={here.length > 0 && !building}
+        hasNodes={here.length > 0 && !locked}
+        onVisit={onVisit}
         onTidy={onTidy}
         onReplaced={onReplaced}
         onPicture={

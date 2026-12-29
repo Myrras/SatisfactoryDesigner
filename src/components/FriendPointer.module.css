@@ -8,8 +8,8 @@
 
 .pointer svg {
   display: block;
-  fill: var(--friend);
-  stroke: var(--friend-text);
+  fill: var(--player);
+  stroke: var(--player-text);
   stroke-width: 1.5;
 }
 
@@ -18,10 +18,21 @@
   top: 16px;
   left: 14px;
   padding: 1px 6px;
-  color: var(--friend-text);
-  background: var(--friend);
+  color: var(--player-text);
+  background: var(--player);
   border-radius: var(--radius-sm);
   font-family: var(--font-condensed);
   font-size: var(--fs-sm);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Around the outpost that the friend is in. */
+.inside {
+  position: absolute;
+  z-index: 998;
+  outline: 4px solid var(--player);
+  outline-offset: 4px;
+  border-radius: var(--radius-lg);
+  pointer-events: none;
 }

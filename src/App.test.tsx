@@ -16,9 +16,11 @@ import {
   removeNodes,
   specialKind,
 } from "./plan/operations";
+import { boxOf } from "./lib/view";
 import type { RecipeList, Remark } from "./ipc/types";
 import type { CalcResult, NodeKind, Plan, Issue } from "./plan/types";
 import { MOVE, usePlanStore } from "./state/planStore";
+import { useDrawStore } from "./state/drawStore";
 import { useFileStore } from "./state/fileStore";
 import { useRecipeStore } from "./state/recipeStore";
 import { DEFAULTS, useSettingsStore } from "./state/settingsStore";
@@ -154,6 +156,7 @@ beforeEach(() => {
   useFileStore.setState(useFileStore.getInitialState());
   usePlanStore.setState(usePlanStore.getInitialState());
   useShareStore.setState(useShareStore.getInitialState());
+  useDrawStore.setState(useDrawStore.getInitialState());
   invoke.mockReset();
   invoke.mockImplementation(backend);
 });
@@ -1809,4 +1812,344 @@ test("gives a guest nothing to save or import", async () => {
   }
   expect(item(/^Undo/)).toBeEnabled();
   expect(item(/^Export…/)).toBeEnabled();
+});
+
+/** The hall holds a shed, and that holds the plate. Another one is beside it. */
+const nested: Plan = {
+  ...emptyPlan,
+  nodes: [
+    node("hall", specialKind("outpost")),
+    node("yard", specialKind("outpost")),
+    { ...node("shed", specialKind("outpost")), parent: "hall" },
+    { ...node("plate", specialKind("sink")), parent: "shed" },
+  ].map((n) =>
+    n.kind.type === "outpost"
+      ? { ...n, kind: { ...n.kind, title: `The ${n.id}` } }
+      : n,
+  ),
+};
+
+test("shows in which outpost the friend is, and goes there", async () => {
+  stored = nested;
+  await canvas();
+  const friendIn = (level: string | null) =>
+    act(() =>
+      useShareStore.setState({
+        status: "connected",
+        friend: { level, at: { x: 5, y: 5 } },
+      }),
+    );
+  const marked = () => screen.queryByText("Friend is inside");
+  const path = () => screen.getByRole("navigation", { name: "Path" });
+
+  friendIn(null);
+  expect(screen.getByText("Friend")).toBeInTheDocument();
+  // However deep it is.
+  for (const level of ["hall", "shed"]) {
+    friendIn(level);
+    expect(marked()).toBeInTheDocument();
+  }
+  // One that is gone, or not here yet.
+  friendIn("unknown");
+  expect(marked()).not.toBeInTheDocument();
+
+  friendIn("shed");
+  await userEvent.click(
+    screen.getByRole("button", { name: /^Share with a friend/ }),
+  );
+  expect(
+    screen.getByText("Your friend is in: Factory / The hall / The shed"),
+  ).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Go to your friend" }),
+  );
+  expect(usePlanStore.getState().view.level).toBe("shed");
+  expect(within(path()).queryByText("Friend")).not.toBeInTheDocument();
+  expect(screen.getByText("Friend")).toBeInTheDocument();
+  expect(marked()).not.toBeInTheDocument();
+
+  // Further up, or off to the side: the way there starts on the path.
+  friendIn("hall");
+  expect(
+    within(path()).getByRole("button", { name: "The hall Friend" }),
+  ).toBeInTheDocument();
+  friendIn("yard");
+  expect(
+    within(path()).getByRole("button", { name: "Factory Friend" }),
+  ).toBeInTheDocument();
+
+  // Nobody knows where that is, so there is no way to it.
+  friendIn("unknown");
+  expect(within(path()).queryByText("Friend")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Your friend is in/)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Go to your friend" }),
+  ).not.toBeInTheDocument();
+  expect(usePlanStore.getState().view.level).toBe("shed");
+});
+
+test("edits nothing while drawing", async () => {
+  stored = oreAndPlate;
+  const pane = await canvas();
+  const { plan } = usePlanStore.getState();
+  const ore = pane
+    .closest(".react-flow")!
+    .querySelector<HTMLElement>('.react-flow__node[data-id="ore"]')!;
+  const selected = () =>
+    document.querySelectorAll(".react-flow__node.selected").length;
+  editMenu("selectAll");
+  expect(selected()).toBe(2);
+  const text = clipboard("copy", pane);
+
+  const tool = screen.getByRole("button", { name: "Draw" });
+  await userEvent.click(tool);
+  expect(selected()).toBe(0);
+  await userEvent.keyboard("{Delete}{Backspace}");
+  editMenu("selectAll");
+  await userEvent.keyboard("{Control>}a{/Control}{Meta>}a{/Meta}{Delete}");
+  expect(selected()).toBe(0);
+  clipboard("cut", pane);
+  clipboard("paste", pane, text);
+  rightClick(pane);
+  rightClick(ore);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  // By keyboard a machine still gets the focus, and a field the text.
+  act(() => ore.focus());
+  await userEvent.keyboard("{Enter}{ArrowRight}{Delete}");
+  await userEvent.type(screen.getByLabelText("Limit: Ore"), "5");
+  await act(async () => {});
+  expect(planNow()).toBe(plan);
+  expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  for (const name of [/^Cut/, /^Paste/, /^Select all/, /^Optimiser/]) {
+    expect(screen.getByRole("menuitem", { name })).toBeDisabled();
+  }
+
+  // The first one closes the menu.
+  await userEvent.keyboard("{Escape}");
+  expect(tool).toHaveAttribute("aria-pressed", "true");
+  await userEvent.keyboard("{Escape}");
+  expect(tool).toHaveAttribute("aria-pressed", "false");
+  editMenu("selectAll");
+  await userEvent.keyboard("{Delete}");
+  await act(async () => {});
+  expect(planNow().nodes).toEqual([]);
+});
+
+test("draws on the canvas, and leaves the factory alone", async () => {
+  stored = oreAndPlate;
+  const pane = await canvas();
+  const machine = pane
+    .closest(".react-flow")!
+    .querySelector('.react-flow__node[data-id="ore"]')!;
+  const own = () => useDrawStore.getState().own;
+  const { plan } = usePlanStore.getState();
+  const mouse = { button: 0, isPrimary: true, pointerId: 1 };
+  const drag = (target: Element) => {
+    fireEvent.pointerDown(target, { ...mouse, clientX: 10, clientY: 10 });
+    // Without the tool React Flow gets it, which jsdom is no match for.
+    if (useDrawStore.getState().drawing) fireEvent.mouseDown(target);
+    for (const clientX of [11, 20, 30]) {
+      const held = { ...mouse, buttons: 1, clientX, clientY: 10 };
+      fireEvent.pointerMove(target, held);
+    }
+    fireEvent.pointerUp(target, mouse);
+    fireEvent.click(target);
+  };
+  const pressed = vi.fn();
+  machine.addEventListener("mousedown", pressed);
+  drag(pane);
+  expect(own()).toEqual([]);
+
+  const tool = screen.getByRole("button", { name: "Draw" });
+  await userEvent.click(tool);
+  expect(tool).toHaveAttribute("aria-pressed", "true");
+  drag(pane);
+  drag(machine);
+  fireEvent.doubleClick(pane);
+  // The first move was too small to count.
+  expect(own().map((s) => s.points.length / 2)).toEqual([3, 3]);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(pressed).not.toHaveBeenCalled();
+
+  await userEvent.keyboard("{Control>}z{/Control}{Meta>}z{/Meta}");
+  expect(own()).toHaveLength(1);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Undo your last drawing" }),
+  );
+  expect(own()).toHaveLength(0);
+  drag(pane);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Clear your drawings on this canvas" }),
+  );
+  expect(own()).toHaveLength(0);
+  expect(usePlanStore.getState()).toMatchObject({ plan, past: [] });
+
+  // One that is taken back halfway stays away: the rest is a new one.
+  const move = (clientX: number) =>
+    fireEvent.pointerMove(pane, { ...mouse, buttons: 1, clientX, clientY: 0 });
+  fireEvent.pointerDown(pane, { ...mouse, clientX: 0, clientY: 0 });
+  move(10);
+  const [{ id }] = own();
+  await userEvent.keyboard("{Control>}z{/Control}{Meta>}z{/Meta}");
+  expect(own()).toHaveLength(0);
+  move(20);
+  move(30);
+  fireEvent.pointerUp(pane, mouse);
+  expect(own()).toHaveLength(1);
+  expect(own()[0].id).not.toBe(id);
+  expect(own()[0].points).toHaveLength(4);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Undo your last drawing" }),
+  );
+
+  drag(pane);
+  await userEvent.keyboard("{Escape}");
+  expect(tool).toHaveAttribute("aria-pressed", "false");
+  // What was drawn stays, and the mouse does what it did before.
+  expect(own()).toHaveLength(1);
+  drag(pane);
+  expect(own()).toHaveLength(1);
+  fireEvent.doubleClick(pane);
+  expect(screen.getByRole("dialog", { name: "Add machine" })).toBeVisible();
+});
+
+test.each([75, 120, 175])(
+  "shows and draws the same places when machines are drawn at %i%%",
+  async (factorySize) => {
+    const [ore, plate] = oreAndPlate.nodes;
+    // Close together, so that the canvas has to move them apart.
+    const nodes = [ore, { ...plate, x: 0, y: 60 }];
+    stored = { ...oreAndPlate, nodes, connections: [] };
+    const pane = await canvas();
+    act(() => useSettingsStore.getState().change({ factorySize }));
+    const size = (factorySize / 100) * 1.2;
+    /** The middle of each machine, on the plan and as drawn. */
+    const [from, to] = nodes.map(({ id, x, y }, i) => {
+      const { width, height, lift } = boxOf("recipe", i, 1);
+      const [left, top] = document
+        .querySelector<HTMLElement>(`[data-id="${id}"]`)!
+        .style.transform.match(/-?[\d.]+/g)!
+        .map(Number);
+      return {
+        plan: { x: x + width / 4, y: y + (height / 2 - lift) / 2 },
+        drawn: { x: left + (width * size) / 2, y: top + (height * size) / 2 },
+      };
+    });
+    const apart = (to.drawn.y - from.drawn.y) / (to.plan.y - from.plan.y);
+    if (factorySize === 75) expect(apart).toBeCloseTo(2);
+    else expect(apart).toBeGreaterThan(2.1);
+
+    act(() => {
+      useShareStore.setState({
+        status: "connected",
+        friend: { level: null, at: to.plan },
+      });
+      const points = [from.plan.x, from.plan.y, to.plan.x, to.plan.y];
+      useDrawStore.setState({ friend: [{ id: "line", level: null, points }] });
+    });
+    const numbers = (text: string) => text.match(/-?[\d.]+/g)!.map(Number);
+    const pointer = screen.getByText("Friend").parentElement!;
+    const shown = [
+      ...numbers(pointer.style.translate),
+      ...numbers(
+        document.querySelector("[data-player=guest] path")!.getAttribute("d")!,
+      ),
+    ];
+    [to, from, to].forEach(({ drawn }, i) => {
+      expect(shown[2 * i]).toBeCloseTo(drawn.x);
+      expect(shown[2 * i + 1]).toBeCloseTo(drawn.y);
+    });
+
+    // And back: from one machine to the other gives their places on the plan.
+    act(() => useDrawStore.setState({ drawing: true }));
+    const { transform } = document.querySelector<HTMLElement>(
+      ".react-flow__viewport",
+    )!.style;
+    const [left, top, zoom] = numbers(transform);
+    const at = ({ drawn }: typeof from) => ({
+      button: 0,
+      buttons: 1,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: left + drawn.x * zoom,
+      clientY: top + drawn.y * zoom,
+    });
+    fireEvent.pointerDown(pane, at(from));
+    fireEvent.pointerMove(pane, at(to));
+    fireEvent.pointerUp(pane, at(to));
+    const [{ points }] = useDrawStore.getState().own;
+    [from.plan.x, from.plan.y, to.plan.x, to.plan.y].forEach((v, i) =>
+      expect(Math.abs(points[i] - v)).toBeLessThan(0.1),
+    );
+  },
+);
+
+/** Drags the ore a bit to the right, without letting go. */
+async function dragOre(open = true) {
+  if (open) {
+    stored = { ...oreAndPlate, connections: [] };
+    await canvas();
+  }
+  mouse("mouseDown", screen.getByAltText("Ore"), 0);
+  for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
+}
+
+test("taking the pencil during a drag leaves nothing held", async () => {
+  await dragOre();
+  const { nodes } = planNow();
+  const pencil = (drawing: boolean) =>
+    act(() => useDrawStore.setState({ drawing }));
+  const at = () => planNow().nodes[0].x;
+
+  pencil(true);
+  mouse("mouseMove", window, 90);
+  expect(planNow().nodes).toEqual(nodes);
+  mouse("mouseUp", window, 90);
+  expect(document.querySelector("[data-busy]")).toBeNull();
+  pencil(false);
+  const before = at();
+  await dragOre(false);
+  mouse("mouseUp", window, 60);
+  expect(at()).toBeGreaterThan(before);
+
+  // The same when a friend deletes what is dragged.
+  await dragOre(false);
+  pencil(true);
+  const { update } = usePlanStore.getState();
+  act(() => update((p) => ({ ...p, nodes: p.nodes.slice(1) })));
+  expect(document.querySelector("[data-busy]")).toBeNull();
+  fireEvent.pointerUp(window);
+  mouse("mouseUp", window, 60);
+  await act(() => new Promise((done) => setTimeout(done)));
+  pencil(false);
+  act(() => update((p) => ({ ...p, nodes })));
+  const again = at();
+  await dragOre(false);
+  mouse("mouseUp", window, 60);
+  expect(at()).toBeGreaterThan(again);
+});
+
+test("another factory comes without the drawings of the last one", async () => {
+  await canvas();
+  const stroke = { level: null, points: [1, 1] };
+  act(() =>
+    useDrawStore.setState({
+      own: [{ ...stroke, id: "own" }],
+      friend: [{ ...stroke, id: "friend" }],
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Import file…" }));
+  await act(async () => {});
+  expect(planNow().nodes).toHaveLength(2);
+  expect(useDrawStore.getState()).toMatchObject({ own: [], friend: [] });
+});
+
+test("tells who draws that the friend's older app does not show it", async () => {
+  await canvas();
+  act(() => useShareStore.setState({ status: "connected", blind: true }));
+  await userEvent.click(screen.getByRole("button", { name: "Draw" }));
+  expect(screen.getByRole("alert")).toHaveTextContent(/older version/);
 });

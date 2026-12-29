@@ -69,6 +69,12 @@ export const ENGLISH = {
   dismiss: "Dismiss",
   done: "Done",
   dragDistance: "Move before a drag starts",
+  draw: "Draw",
+  "draw.clear": "Clear your drawings on this canvas",
+  "draw.help": "Draw on the canvas. Press Escape to stop.",
+  "draw.undo": "Undo your last drawing",
+  "draw.unseen":
+    "Your friend’s app is an older version, which does not show drawings. Everything else works.",
   "edit.copy": "Copy",
   "edit.cut": "Cut",
   "edit.delete": "Delete",
@@ -90,6 +96,8 @@ export const ENGLISH = {
   factory: "Factory",
   friend: "Friend",
   friendAt: "Your friend is in",
+  friendInside: "Friend is inside",
+  friendThere: "Your friend is there, or in another outpost from there",
   Full: "Full",
   gameData: "Game data",
   "gameData.broken":
@@ -109,6 +117,7 @@ export const ENGLISH = {
   "grid.waypoints": "Waypoints snap to a grid",
   "grid.x": "Horizontal",
   "grid.y": "Vertical",
+  goToFriend: "Go to your friend",
   groupIntoOutpost: "Group into outpost",
   heldHelp:
     "The machines connected to it hold it back. Choose the “{solver}” solver in the settings to see which part it is about.",
