@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 ### Added
 
 - Build a factory on a canvas: place machines from a searchable recipe list,
