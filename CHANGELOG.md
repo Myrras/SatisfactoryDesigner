@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - Optimiser: choose what you want to make and get the best factory for it, as an outpost
