@@ -74,7 +74,9 @@
   font-weight: 600;
 }
 
+/* Not inline: an exported picture takes the `src` off, and with it the size. */
 .rates img {
+  display: inline-block;
   width: 1.1em;
   height: 1.1em;
   margin-right: 0.15em;
