@@ -147,3 +147,17 @@ export function spreadOf(
   }
   return Math.min(spread, size);
 }
+
+/**
+ * Below this zoom most text on machines is too small to read, and they show
+ * large icons, their name and their number instead. For machines of size 1.
+ */
+const FAR = 0.7;
+/** And below this one their names, in one or two lines, too. */
+const NAMELESS = 0.47;
+
+/** Give the canvas the view for machines that show this large. */
+export function showFar(canvas: Element, shown: number) {
+  canvas.toggleAttribute("data-far", shown < FAR);
+  canvas.toggleAttribute("data-named", shown < FAR && shown >= NAMELESS);
+}

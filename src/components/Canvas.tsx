@@ -15,6 +15,7 @@ import type { RecipeList } from "../ipc/types";
 import { formatAmount } from "../lib/amount";
 import * as q from "../lib/fraction";
 import { useT } from "../lib/i18n";
+import { picture } from "../lib/picture";
 import {
   boxOf,
   extentOf,
@@ -22,6 +23,7 @@ import {
   machineToView,
   PANEL_BOX,
   SCALE,
+  showFar,
   spreadOf,
   toPlan,
   toView,
@@ -204,14 +206,6 @@ const handleId = (ref: PortRef, end: Side) =>
   `${portSide(ref, end)}:${ref.port}`;
 
 const FIT = { maxZoom: 1 };
-
-/**
- * Below this zoom most text on machines is too small to read, and they show
- * large icons, their name and their number instead. For machines of size 1.
- */
-const FAR = 0.7;
-/** And below this one their names, in one or two lines, too. */
-const NAMELESS = 0.47;
 
 /** From how many connections on a canvas their dashes move only close by. */
 const CROWDED = 100;
@@ -468,6 +462,7 @@ function Graph({
   const closeMenu = useRef(() => setMenu(null)).current;
   const appMenu = useFileStore((s) => s.menu);
   const save = useFileStore((s) => s.save);
+  const exportPicture = useFileStore((s) => s.exportPicture);
   const settingsOpen = useSettingsStore((s) => s.open);
   const optimising = useOptimiserStore((s) => s.open);
   const drag = useSettingsStore((s) => s.settings.dragSensitivity);
@@ -640,15 +635,9 @@ function Graph({
   const setBusy = (busy: boolean) =>
     root.current?.toggleAttribute("data-busy", busy);
 
-  const setFar = (zoom: number) => {
-    const shown = zoom * size;
-    root.current?.toggleAttribute("data-far", shown < FAR);
-    root.current?.toggleAttribute(
-      "data-named",
-      shown < FAR && shown >= NAMELESS,
-    );
-  };
-  useLayoutEffect(() => setFar(getViewport().zoom));
+  const setFar = (zoom: number) =>
+    root.current && showFar(root.current, zoom * size);
+  useLayoutEffect(() => void setFar(getViewport().zoom));
 
   /** Adds copied machines, the top left one at `corner`, and selects them. */
   const put = (text: string, corner: Point) => {
@@ -1709,6 +1698,19 @@ function Graph({
         hasNodes={here.length > 0 && !building}
         onTidy={onTidy}
         onReplaced={onReplaced}
+        onPicture={
+          here.length
+            ? () =>
+                void exportPicture(() =>
+                  picture(
+                    root.current!.querySelector<HTMLElement>(".react-flow")!,
+                    getViewport().zoom,
+                    size,
+                    spread,
+                  ),
+                )
+            : undefined
+        }
         problems={building ? undefined : problemButton}
       />
       {boxStart && boxEnd && (
