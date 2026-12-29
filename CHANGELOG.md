@@ -17,6 +17,9 @@ request adds its entry under `## [Unreleased]`.
   app. Factories keep machines whose recipe is gone, and you can always go back to
   the built-in data. In the open factory, an imported machine that the app did not
   know gets its connections at the right ports.
+- Tidy up the layout of a factory or outpost with one click: the machines go in
+  columns, so that their lines cross as little as possible. One undo brings the old
+  layout back.
 
 ### Changed
 
