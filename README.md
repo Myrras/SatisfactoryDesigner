@@ -177,6 +177,8 @@ Click the button with the three boxes, or choose **Tidy up layout** in the menu,
 up all machines on the canvas you are looking at, so that lines cross as little as
 possible. It replaces the waypoints you made there, and you can undo it.
 
+![A messy factory that is lined up with one click](docs/media/tidy.gif)
+
 Double-click the number on a line to add a waypoint, and drag it to lead the line
 around something. Double-right-click a waypoint to remove it. On a line without
 waypoints, that removes the line.
@@ -238,6 +240,8 @@ own changes.
 - **Draw:** click the pencil and draw on the canvas to show what you mean. Your friend
   sees it right away. The buttons beside it undo or clear your own drawings, and
   Escape stops. Drawings are not saved, and also work when you don't share.
+
+![Finding a friend inside an outpost, who then draws a circle around a machine](docs/media/find-and-draw.gif)
 
 Good to know:
 
@@ -332,14 +336,15 @@ can undo it.
 
 ## Settings
 
-![The settings screen](docs/media/settings.png)
+![The top of the settings screen, with the sizes and the game data](docs/media/settings.png)
 
 - **General:** language, theme, interface size, the size of factories, waypoints and icons,
-  how far the mouse moves before a drag starts, and whether to check for updates.
-- **Game data:** which recipes and machines the app uses, see [Game data](#game-data).
-- **Solver:** how the numbers are worked out. Leave it on **Full**. **Basic** is a
+  how far the mouse moves before a drag starts, the solver, and whether to check for
+  updates.
+  The **solver** is how the numbers are worked out. Leave it on **Full**. **Basic** is a
   simpler way, **Manual** only works out what follows from the numbers you enter, and
   **None** turns the numbers off.
+- **Game data:** which recipes and machines the app uses, see [Game data](#game-data).
 - **Layout:** the shape of the lines, and the grids.
 - **Machine defaults:** what new machines start with, such as the type of miner. One
   click changes the machines you already have. This is also where you set the cost
@@ -347,6 +352,14 @@ can undo it.
 - **Saves:** how often to save, and how many backups to keep.
 - **Numbers:** fractions or decimals, how many decimals and how to round, for each
   place that shows numbers.
+
+Factories, waypoints and icons each have their own size:
+
+| Normal | Larger factories |
+| --- | --- |
+| ![Everything at 100%](docs/media/size-normal.png) | ![Factories at 150%](docs/media/size-factories.png) |
+| **Larger waypoints** | **Larger icons** |
+| ![Waypoints at 150%](docs/media/size-waypoints.png) | ![Icons at 150%](docs/media/size-icons.png) |
 
 The app is in **English and Dutch**, and has a **light and a dark** theme. At first it
 follows your system. Names from the game stay in English.

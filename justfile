@@ -22,3 +22,7 @@ game-data docs:
 # Run the opt-in speed tests (#[ignore]d; only meaningful in release). Run by the nightly workflow.
 test-integration:
     cargo test --release -p designer-solver -- --ignored
+
+# Make the pictures and films of the README again, all or by name. Needs Google Chrome and ffmpeg.
+readme-media *names:
+    node scripts/readme-media/make.mjs {{ names }}

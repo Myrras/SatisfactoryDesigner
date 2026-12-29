@@ -68,6 +68,19 @@ when it:
 Skip it for frontend-only, docs-only and purely cross-platform logic changes. If unsure, add it: `main` runs Windows after the merge anyway, and a failure there blocks the release.
 <!-- rust-base:end -->
 
+## README and its pictures
+
+After **every** user-visible change, check the README text **and** its screenshots and
+GIFs in `docs/media/`, and update what is outdated or missing in the same PR.
+
+- `just readme-media <name...>` makes them again (no name: all, takes a few minutes).
+  It needs Google Chrome and ffmpeg, and opens no windows. The names are the file names;
+  what each shows is in `scripts/readme-media/scenes.mjs`. Add a scene for a new feature
+  if a picture helps.
+- Look at every image you made, also at frames of the GIFs, before you commit it. Commit
+  only the ones your change affects.
+- Only made-up factories: no real saves, names or paths.
+
 ## Layout
 
 - `crates/designer-core/`: game data and domain logic, no Tauri dependency.
