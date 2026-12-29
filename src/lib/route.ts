@@ -136,8 +136,14 @@ export function curvePath(
   /** Which way the line runs at each point. */
   const ways = points.map((_, i) => {
     if (i === 0 || i === points.length - 1) return { x: 1, y: 0 };
-    const x = points[i + 1].x - points[i - 1].x;
-    const y = points[i + 1].y - points[i - 1].y;
+    const [before, at, after] = points.slice(i - 1);
+    // A level piece stays level, or it would sag into what is beside it.
+    const level = (a: Point, b: Point) =>
+      Math.abs(a.y - b.y) <= 1 ? Math.sign(b.x - a.x) : 0;
+    const way = level(at, after) || level(before, at);
+    if (way) return { x: way, y: 0 };
+    const x = after.x - before.x;
+    const y = after.y - before.y;
     const length = Math.hypot(x, y) || 1;
     return { x: x / length, y: y / length };
   });

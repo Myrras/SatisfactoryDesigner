@@ -79,6 +79,7 @@ import {
   problemsInside,
   type Problem,
 } from "../plan/problems";
+import { tidy, type Box } from "../plan/tidy";
 import type { NodeKind, PlanNode, Point, PortRef } from "../plan/types";
 import { useFileStore } from "../state/fileStore";
 import { MOVE, usePlanStore } from "../state/planStore";
@@ -182,6 +183,8 @@ const nodeId = (ref: PortRef, end: Side) =>
 
 const handleId = (ref: PortRef, end: Side) =>
   `${portSide(ref, end)}:${ref.port}`;
+
+const FIT = { maxZoom: 1 };
 
 /** Below this zoom machines show their icon and number only. */
 const FAR = 0.35;
@@ -371,8 +374,14 @@ function Graph({
 }) {
   const { plan, result, building, update, endGroup, undo, redo } =
     usePlanStore();
-  const { screenToFlowPosition, getIntersectingNodes, getViewport, setCenter } =
-    useReactFlow();
+  const {
+    screenToFlowPosition,
+    getIntersectingNodes,
+    getViewport,
+    setCenter,
+    fitView,
+    getInternalNode,
+  } = useReactFlow();
   const screenToPlan = (p: Point) => toPlan(screenToFlowPosition(p));
   const known = useMemo(
     () => ({ recipes, machines: new Map(machines.map((m) => [m.name, m])) }),
@@ -526,6 +535,40 @@ function Graph({
     },
   };
   useEditKeys(editing);
+
+  const onTidy = () => {
+    const grids = { machines: machineGrid, waypoints: waypointGrid };
+    const highest = Math.min(...here.map((n) => n.y));
+    const box = (id: string): Box | null => {
+      const drawn = getInternalNode(id);
+      const { width, height } = drawn?.measured ?? {};
+      if (!drawn || !width || !height) return null;
+      const corner = toPlan(drawn.internals.positionAbsolute);
+      const own = here.find((n) => n.id === id);
+      const size = toPlan({ x: width, y: height });
+      const ports = (side: "source" | "target") =>
+        (drawn.internals.handleBounds?.[side] ?? [])
+          .map((port) => toPlan({ x: 0, y: port.y + port.height / 2 }).y)
+          .sort((a, b) => a - b);
+      return {
+        left: own ? corner.x - own.x : 0,
+        top: corner.y - (own?.y ?? highest),
+        width: size.x,
+        height: size.y,
+        ports: { in: ports("target"), out: ports("source") },
+      };
+    };
+    const labels = [
+      ...root.current!.querySelectorAll<HTMLElement>("[data-connection]"),
+    ].map((e) => toPlan({ x: e.offsetWidth, y: e.offsetHeight }));
+    const label = {
+      width: Math.max(0, ...labels.map((l) => l.x)),
+      height: Math.max(0, ...labels.map((l) => l.y)),
+    };
+    update((p) => tidy(p, recipes, level, grids, { box, label }));
+    // Once the machines are where they go.
+    requestAnimationFrame(() => void fitView(FIT));
+  };
 
   const local = ({ x, y }: Point): Point => {
     const bounds = root.current!.getBoundingClientRect();
@@ -1434,7 +1477,7 @@ function Graph({
           }
           defaultViewport={view}
           fitView={fitOnOpen}
-          fitViewOptions={{ maxZoom: 1 }}
+          fitViewOptions={FIT}
           minZoom={0.05}
           maxZoom={2}
           onMove={(_, { zoom }) => setFar(zoom)}
@@ -1456,6 +1499,7 @@ function Graph({
         editing={editing}
         hasSelection={chosen().size > 0}
         hasNodes={here.length > 0 && !building}
+        onTidy={onTidy}
         onReplaced={onReplaced}
         problems={building ? undefined : problemButton}
       />
