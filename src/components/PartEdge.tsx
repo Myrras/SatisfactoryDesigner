@@ -166,6 +166,7 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
         <path
           d={path}
           className={styles.flow}
+          data-editing
           data-dark={isPale(color) || undefined}
           style={{ animationDuration: `${pace(amount)}s` }}
         />
@@ -205,7 +206,7 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
               </span>
             )}
             {built !== undefined && (
-              <span className={styles.check}>
+              <span className={styles.check} data-editing>
                 {built && <Glyph name="tick" />}
               </span>
             )}
@@ -216,6 +217,7 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
                 <div
                   key={i}
                   className={`nopan ${styles.point} ${selected ? styles.shown : ""}`}
+                  data-editing
                   {...grip(point, i)}
                 />
               ),

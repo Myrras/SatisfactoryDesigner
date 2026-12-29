@@ -46,6 +46,7 @@ export default function AppMenu({
   onTidy,
   onReplaced,
   onVisit,
+  onPicture,
   problems,
 }: {
   editing: EditActions;
@@ -56,6 +57,8 @@ export default function AppMenu({
   onReplaced: () => void;
   /** Go to where the friend is. */
   onVisit: () => void;
+  /** Left out if there is nothing on the canvas. */
+  onPicture?: () => void;
   /** Left out if there is nothing to list. */
   problems?: ProblemButton;
 }) {
@@ -166,6 +169,11 @@ export default function AppMenu({
       run: editing.save,
     },
     { label: `${t("export")}…`, run: () => void file.exportFile() },
+    {
+      label: `${t("picture")}…`,
+      disabled: !onPicture || file.picturing,
+      run: () => onPicture?.(),
+    },
     {
       label: `${t("import.file")}…`,
       // It would replace the factory of the friend.

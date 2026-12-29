@@ -12,6 +12,8 @@ request adds its entry under `## [Unreleased]`.
 
 ### Added
 
+- Save a picture of your factory, or of the outpost you have open, as a PNG to
+  share, with **Export picture** in the menu.
 - See where your friend is while you share: the outpost your friend is inside of is
   marked with their pointer, also from further up, and so is the way there in the
   path at the top left. **Go to your friend** in the share panel takes you there.

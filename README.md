@@ -323,6 +323,7 @@ Your factory is saved every few minutes, when you close the app and when you cho
 **Save**. Older versions are kept as backups. Go back to one with **Import backup**.
 
 With **Export** you save your factory as a file, to keep or to give to someone.
+**Export picture** saves all of the factory, or of the outpost you have open, as a PNG to share.
 **Import file** opens such a file. It also opens `.sfmd` files. The app then lists what
 it could not take over. An import takes the place of the factory you have open, and you
 can undo it.

@@ -15,6 +15,7 @@ import type { RecipeList } from "../ipc/types";
 import { formatAmount } from "../lib/amount";
 import * as q from "../lib/fraction";
 import { useT } from "../lib/i18n";
+import { picture } from "../lib/picture";
 import {
   machineToPlan,
   machineToView,
@@ -416,6 +417,7 @@ function Graph({
   const closeMenu = useRef(() => setMenu(null)).current;
   const appMenu = useFileStore((s) => s.menu);
   const save = useFileStore((s) => s.save);
+  const exportPicture = useFileStore((s) => s.exportPicture);
   const settingsOpen = useSettingsStore((s) => s.open);
   const optimising = useOptimiserStore((s) => s.open);
   const drag = useSettingsStore((s) => s.settings.dragSensitivity);
@@ -1570,6 +1572,17 @@ function Graph({
         onVisit={onVisit}
         onTidy={onTidy}
         onReplaced={onReplaced}
+        onPicture={
+          here.length
+            ? () =>
+                void exportPicture(() =>
+                  picture(
+                    root.current!.querySelector<HTMLElement>(".react-flow")!,
+                    getViewport().zoom,
+                  ),
+                )
+            : undefined
+        }
         problems={building ? undefined : problemButton}
       />
       {boxStart && boxEnd && (
