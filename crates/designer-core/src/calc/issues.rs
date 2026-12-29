@@ -9,7 +9,7 @@ use num_traits::Signed;
 use serde::Serialize;
 
 use super::{half, Draft, Half, Numbers, Scope};
-use crate::plan::{NodeKind, Plan};
+use crate::plan::{NodeKind, Plan, PlanConnection, PlanNode};
 use crate::GameData;
 
 /// Mirrors `src/plan/types.ts`.
@@ -18,7 +18,10 @@ use crate::GameData;
 pub enum IssueKind {
     /// The game data does not have it, so that it is left out.
     UnknownRecipe,
-    /// Nor its variant, capacity or number of Somersloops.
+    /// The recipe has another part at `port` than the connection carries, or no such
+    /// port, so that the connection is left out.
+    WrongPart,
+    /// The game data do not have its variant, capacity or number of Somersloops.
     UnknownSetting,
     /// No steady state was found.
     Unsolved,
@@ -55,6 +58,43 @@ pub struct Issue {
     pub connections: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub port: Option<IssuePort>,
+}
+
+/// Whether a connection that carries `part` can be at this port. A saved factory can
+/// be older than the recipe. Unknown recipes have an issue of their own.
+fn fits(node: &PlanNode, data: &GameData, output: bool, port: u32, part: &str) -> bool {
+    let NodeKind::Recipe { recipe } = &node.kind else {
+        return true;
+    };
+    let Some(recipe) = data.recipes.iter().find(|r| r.name == *recipe) else {
+        return true;
+    };
+    let mut side = (recipe.parts.iter()).filter(|p| p.amount.0.is_negative() != output);
+    side.nth(port as usize)
+        .is_some_and(|own| part.is_empty() || own.part == part)
+}
+
+/// The issue of a connection that does not fit the recipe at one of its ends.
+pub(crate) fn misfit(
+    connection: &PlanConnection,
+    [from, to]: [&PlanNode; 2],
+    data: &GameData,
+) -> Option<Issue> {
+    let PlanConnection { part, .. } = connection;
+    let ends = [
+        (from, true, connection.from.port),
+        (to, false, connection.to.port),
+    ];
+    let wrong = ends.into_iter();
+    let wrong = wrong.filter(|&(node, output, port)| !fits(node, data, output, port, part));
+    let wrong: Vec<_> = wrong.collect();
+    let &(_, output, port) = wrong.first()?;
+    Some(Issue {
+        kind: IssueKind::WrongPart,
+        nodes: wrong.iter().map(|(node, ..)| node.id.clone()).collect(),
+        connections: vec![connection.id.clone()],
+        port: Some(IssuePort { output, port }),
+    })
 }
 
 /// Nodes that hang together through edges.
@@ -117,6 +157,7 @@ impl Draft {
         held: &[Option<(bool, usize)>],
     ) -> Vec<Issue> {
         let mut issues = self.left_out(plan, data, scope);
+        issues.extend(self.misfits.iter().cloned());
         issues.append(&mut self.without_number(plan, numbers, unsolved));
         if numbers.problem.mode == Mode::Manual {
             issues.append(&mut self.negative(plan, numbers));

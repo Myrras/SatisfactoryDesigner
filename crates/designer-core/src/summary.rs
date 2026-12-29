@@ -8,6 +8,7 @@ use num_traits::{One, Signed, ToPrimitive, Zero};
 use serde::{Deserialize, Serialize};
 
 use crate::amount::parse_typed;
+use crate::calc::issues::misfit;
 use crate::calc::{machine, Built, CalcResult};
 use crate::plan::{NodeKind, Plan, PlanError, PlanNode, PortRef};
 use crate::settings::SummaryScope;
@@ -361,6 +362,10 @@ pub fn summarise(
     let mut totals: BTreeMap<&str, PartTotals> = BTreeMap::new();
     for connection in &plan.connections {
         let (from, to) = (&connection.from, &connection.to);
+        let ends = [from, to].map(|end| nodes[end.node.as_str()]);
+        if misfit(connection, ends, data).is_some() {
+            continue;
+        }
         let part = connection.part.as_str();
         if !part.is_empty() {
             for (end, from) in [(from, true), (to, false)] {

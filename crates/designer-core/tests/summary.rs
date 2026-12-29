@@ -509,6 +509,25 @@ fn counts_sinks_and_storage() {
 }
 
 #[test]
+fn a_sink_gets_nothing_from_a_connection_that_does_not_fit() {
+    let mut plan = with_parts(plan(
+        vec![
+            node("miner", json!("Ore"), json!({"limit": "90"})),
+            node("sink", json!("sink"), json!({"limit": "1"})),
+        ],
+        &["miner:0 sink:0"],
+    ));
+    assert_eq!(parts(&all(&plan)).len(), 1);
+    assert_ne!(all(&plan).points.to_string(), "0");
+    // The recipe made this when the factory was saved.
+    plan.connections[0].part = "Rod".into();
+    let summary = all(&plan);
+    assert_eq!(parts(&summary), ["Ore: mined=90 unused=90"]);
+    assert_eq!(summary.points.to_string(), "0");
+    assert_eq!(summary.nodes["sink"].input_points.to_string(), "0");
+}
+
+#[test]
 fn leaves_out_what_has_no_number() {
     let summary = all(&plan(
         vec![

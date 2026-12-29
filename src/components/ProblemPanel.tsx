@@ -91,7 +91,13 @@ export default function ProblemPanel({
                             type="button"
                             className="ghost"
                             title={t("showOnCanvas")}
-                            onClick={() => onShow({ node: node.id })}
+                            onClick={() =>
+                              onShow(
+                                kind === "wrongPart" && problem.connections[0]
+                                  ? { connection: problem.connections[0] }
+                                  : { node: node.id },
+                              )
+                            }
                           >
                             <img
                               src={iconSrc(

@@ -1,9 +1,12 @@
 //! IPC command modules. Each command is a thin (de)serialization shim over
 //! `designer_core`; no domain logic lives here.
 
-use std::{path::PathBuf, sync::OnceLock};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+};
 
-use designer_core::GameData;
+use game_data::InUse;
 use tauri::{path::BaseDirectory, AppHandle, Manager};
 
 use crate::error::IpcError;
@@ -22,12 +25,23 @@ fn game_dir(app: &AppHandle) -> Result<PathBuf, IpcError> {
         .map_err(|e| IpcError::new("internal", e.to_string()))
 }
 
+/// The game data that come with the app.
+fn built_in(app: &AppHandle) -> Result<PathBuf, IpcError> {
+    Ok(game_dir(app)?.join("game_data.json"))
+}
+
+/// The game data in use, once they were asked for.
+#[derive(Default)]
+pub struct Held(Mutex<Option<Arc<InUse>>>);
+
 /// Read once; an error is not kept.
-fn game_data(app: &AppHandle) -> Result<&GameData, IpcError> {
-    let cell = app.state::<OnceLock<GameData>>().inner();
-    if let Some(data) = cell.get() {
-        return Ok(data);
+fn game_data(app: &AppHandle) -> Result<Arc<InUse>, IpcError> {
+    let held = app.state::<Held>();
+    let mut held = held.0.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(data) = &*held {
+        return Ok(Arc::clone(data));
     }
-    let data = GameData::load(&game_dir(app)?.join("game_data.json"))?;
-    Ok(cell.get_or_init(|| data))
+    let data = Arc::new(game_data::load(&built_in(app)?, &plan::data_dir(app)?)?);
+    *held = Some(Arc::clone(&data));
+    Ok(data)
 }

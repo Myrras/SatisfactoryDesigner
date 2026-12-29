@@ -115,6 +115,14 @@ test("calculates again for what matters, undo and another file", () => {
           nodes: p.nodes.map((n) => ({ ...n, clock: "50" })),
         })),
     ],
+    [
+      "part",
+      () =>
+        store().update((p) => ({
+          ...p,
+          connections: p.connections.map((c) => ({ ...c, part: "Wire" })),
+        })),
+    ],
     ["other file", () => store().reset(emptyPlan)],
   ];
   for (const [what, change] of changes) {

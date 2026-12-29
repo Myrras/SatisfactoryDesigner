@@ -1,8 +1,11 @@
-//! `game/game_data.json`, typed and reference-checked. `just game-data` writes it.
+//! `game/game_data.json`, or what the user loaded from the game in its place, typed
+//! and checked. `crates/game-data` makes both.
 
 use std::collections::HashSet;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
+use num_rational::BigRational;
 use num_traits::Signed;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
@@ -197,6 +200,14 @@ impl GameData {
         Ok(data)
     }
 
+    /// The same for two apps of one version if all their data are the same.
+    pub fn fingerprint(&self) -> String {
+        let mut hasher = DefaultHasher::new();
+        let json = serde_json::to_string(self).expect("game data always serialises");
+        json.hash(&mut hasher);
+        format!("{:016x}", hasher.finish())
+    }
+
     fn check_references(&self) -> Result<(), DataError> {
         let parts: HashSet<&str> = self.parts.iter().map(|p| p.name.as_str()).collect();
         let machines: HashSet<&str> = self.machines.iter().map(|m| m.name.as_str()).collect();
@@ -214,6 +225,23 @@ impl GameData {
         };
 
         for machine in &self.machines {
+            // From 1 to 2 in the game. A whole number of thousands would make the
+            // exact numbers of the summary too large for the memory.
+            let exponents = [
+                &machine.overclock_power_exponent,
+                &machine.production_shard_power_exponent,
+            ];
+            for Amount(exponent) in exponents.into_iter().flatten() {
+                if exponent.is_negative() || *exponent > BigRational::from_integer(10.into()) {
+                    let problem = format!("exponent {exponent}");
+                    return fail("machine", &machine.name, problem);
+                }
+            }
+            // At most 4 in the game. The UI draws each of them.
+            if let Some(shards @ 101..) = machine.max_production_shards {
+                let problem = format!("{shards} Somersloops");
+                return fail("machine", &machine.name, problem);
+            }
             for cost in &machine.cost {
                 if !parts.contains(cost.part.as_str()) {
                     return fail(

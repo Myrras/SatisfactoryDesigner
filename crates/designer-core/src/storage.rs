@@ -174,7 +174,8 @@ fn back_up(dir: &Path, bytes: &[u8], mut time: u64) -> io::Result<()> {
     write_atomic(&path(time), bytes)
 }
 
-fn millis(time: SystemTime) -> u64 {
+/// Milliseconds since 1970.
+pub fn millis(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as u64)
 }

@@ -1,5 +1,9 @@
+use std::sync::atomic::AtomicBool;
+
+use designer_core::calc::{calculate, Issue, IssueKind};
 use designer_core::import::{import, Code, Imported};
 use designer_core::plan::{NodeKind, PlanError, PlanNode, Point, PortRef, StorageMode};
+use designer_core::settings::Solver;
 use designer_core::GameData;
 use serde_json::{json, Value};
 
@@ -45,7 +49,13 @@ fn data() -> GameData {
 
 fn read(file: &Value) -> Result<Imported, PlanError> {
     let data = data();
-    import(file.to_string().as_bytes(), || Ok::<_, PlanError>(&data))
+    let imported = import(file.to_string().as_bytes(), || Ok::<_, PlanError>(&data))?;
+    // Whatever comes in, its connections carry the parts of the recipes.
+    let never = AtomicBool::new(false);
+    let result = calculate(&imported.plan, &data, Solver::Full, &never).unwrap();
+    let wrong = |issue: &&Issue| issue.kind == IssueKind::WrongPart;
+    assert_eq!(result.issues.iter().find(wrong), None, "{file}");
+    Ok(imported)
 }
 
 fn sfmd(nodes: Value) -> Value {

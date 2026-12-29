@@ -32,6 +32,19 @@ fn lists_exact_rates_per_minute() {
     assert_eq!(json["inputs"][0]["perMinute"], "50/3");
 }
 
+/// Two apps that share a factory compare it: power counts too, not only recipes.
+#[test]
+fn the_fingerprint_is_of_all_data() {
+    let of = |json: &str| GameData::from_json(json).unwrap().fingerprint();
+    assert_eq!(of(FIXTURE), of(&FIXTURE.replace("  ", " ")));
+    for (from, to) in [
+        ("\"averagePower\": \"-4\"", "\"averagePower\": \"-5\""),
+        ("\"sinkPoints\": 2", "\"sinkPoints\": 3"),
+    ] {
+        assert_ne!(of(FIXTURE), of(&FIXTURE.replace(from, to)), "{to}");
+    }
+}
+
 #[test]
 fn errors_name_the_entry() {
     let cases = [
@@ -62,6 +75,12 @@ fn errors_name_the_entry() {
             "multi-machine \"Drill\"",
         ),
         ("\"72/5\"", "\"0\"", "batch time"),
+        ("\"1321929/1000000\"", "\"1000000\"", "exponent 1000000"),
+        (
+            "\"tier\": \"0-1\", \"overclock",
+            "\"tier\": \"0-1\", \"maxProductionShards\": 4000000000, \"overclock",
+            "4000000000 Somersloops",
+        ),
     ];
     for (from, to, expected) in cases {
         let message = error_with(from, to);
