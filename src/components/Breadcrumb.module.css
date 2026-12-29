@@ -33,8 +33,7 @@
   color: var(--text-muted);
 }
 
-.path span,
-.path button {
+.path span {
   max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -42,16 +41,16 @@
 }
 
 .path button {
-  display: block;
   font-size: inherit;
 }
 
-.path span {
+.path li > span {
   padding: 0 var(--sp-3);
   font-weight: 700;
 }
 
 .path i {
+  flex: none;
   margin-inline-start: var(--sp-2);
   padding: 1px 6px;
   color: var(--player-text);

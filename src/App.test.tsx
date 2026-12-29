@@ -1765,6 +1765,22 @@ test("draws on the canvas, and leaves the factory alone", async () => {
   expect(screen.getByRole("dialog", { name: "Add machine" })).toBeVisible();
 });
 
+test("another factory comes without the drawings of the last one", async () => {
+  await canvas();
+  const stroke = { level: null, points: [1, 1] };
+  act(() =>
+    useDrawStore.setState({
+      own: [{ ...stroke, id: "own" }],
+      friend: [{ ...stroke, id: "friend" }],
+    }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Import file…" }));
+  await act(async () => {});
+  expect(planNow().nodes).toHaveLength(2);
+  expect(useDrawStore.getState()).toMatchObject({ own: [], friend: [] });
+});
+
 test("tells who draws that the friend's older app does not show it", async () => {
   await canvas();
   act(() => useShareStore.setState({ status: "connected", blind: true }));

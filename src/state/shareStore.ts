@@ -78,7 +78,8 @@ const ANSWER = 2;
 const UPDATE = 3;
 const POINTER = 4;
 /**
- * A piece of a stroke, or which strokes are gone. Apps of before leave this out,
+ * A piece of a stroke, which strokes are gone, or from the host that the guest's
+ * go too. Apps of before leave this out,
  * so a side that knows it says so in its `HELLO`.
  */
 const DRAW = 5;
@@ -106,6 +107,8 @@ interface Live {
   drawn: Map<string, number>;
   /** How many `DRAW` came in since then. */
   heard: { since: number; count: number };
+  /** The host has another factory, which the guest has to hear. */
+  wiping: boolean;
   /** What a guest had drawn on its own plan. */
   strokes: Stroke[];
   detach: () => void;
@@ -185,6 +188,12 @@ const flush = ({ shared }: Live) => shared.write(usePlanStore.getState().plan);
 /** Bring what the friend has of the own strokes up to date. */
 function sendStrokes(at: Live) {
   if (!at.ready || useShareStore.getState().blind) return;
+  if (at.wiping) {
+    // shortcut: lost if the line breaks right now, and then the guest's drawings
+    // come back until it clears them; needs an answer from the guest to do better.
+    post(at, DRAW, encode({ wipe: true }));
+    at.wiping = false;
+  }
   const { own } = useDrawStore.getState();
   const kept = new Set(own.map((s) => s.id));
   const gone = [...at.drawn.keys()].filter((id) => !kept.has(id));
@@ -204,8 +213,12 @@ function receiveStrokes(at: Live, body: Uint8Array) {
   const now = Date.now();
   if (now - at.heard.since > DRAWS_MS) at.heard = { since: now, count: 0 };
   if (++at.heard.count > MAX_DRAWS || body.length > MAX_DRAW) return;
-  const sent = decode(body) as Partial<Stroke & { gone: unknown }>;
-  const { gone } = sent;
+  const sent = decode(body) as Partial<
+    Stroke & { gone: unknown; wipe: unknown }
+  >;
+  const { gone, wipe } = sent;
+  // Before it is inside, what a guest drew is about its own plan.
+  if (wipe === true && at.own) useDrawStore.setState({ own: [] });
   const stroke = readStroke(sent);
   useDrawStore.setState(({ friend }) => {
     if (stroke) return { friend: extend(friend, stroke) };
@@ -425,6 +438,7 @@ async function begin(host: boolean, connect: () => Promise<Invite | null>) {
     pointer: { level: view.level, at: null },
     drawn: new Map(),
     heard: { since: 0, count: 0 },
+    wiping: false,
     strokes: [],
     detach: () => undefined,
   };
@@ -473,6 +487,13 @@ export function pointAt(pointer: Friend) {
     moving = undefined;
     if (live?.ready) post(live, POINTER, encode(live.pointer));
   }, GATHER_MS);
+}
+
+/** Another factory took the place of this one, which the drawings were about. */
+export function wipeDrawings() {
+  if (live?.host) live.wiping = true;
+  useDrawStore.setState({ own: [], friend: [] });
+  if (live?.host) sendStrokes(live);
 }
 
 /** Whose colour is whose; alone one is the host. */

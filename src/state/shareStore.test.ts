@@ -100,7 +100,7 @@ async function app(backend: Backend, plan: Plan, fingerprint = "ab12") {
   }));
   const { usePlanStore } = await import("./planStore");
   const { useFileStore, keepSaved } = await import("./fileStore");
-  const { useShareStore, pointAt } = await import("./shareStore");
+  const { useShareStore, pointAt, wipeDrawings } = await import("./shareStore");
   const { useRecipeStore } = await import("./recipeStore");
   const { useDrawStore } = await import("./drawStore");
   const list = { fingerprint } as RecipeList;
@@ -114,6 +114,7 @@ async function app(backend: Backend, plan: Plan, fingerprint = "ab12") {
     share: useShareStore.getState,
     file: useFileStore.getState,
     pointAt,
+    wipeDrawings,
     pen: useDrawStore.getState,
     ids: () => store().plan.nodes.map((n) => n.id),
     add: (id: string) =>
@@ -327,6 +328,50 @@ test("brings the drawings together again, and tidies them up at the end", async 
     friend: [],
   });
   expect(a.pen()).toMatchObject({ own: [stroke("s", [1, 1])], friend: [] });
+});
+
+test("another factory of the host leaves no drawings of either", async () => {
+  // Made before anyone was there: what the guest drew alone is not about it.
+  void a.share().start();
+  await until(() => a.share().status === "waiting");
+  a.wipeDrawings();
+  b.pen().draw(stroke("private", [0, 0]));
+  await together();
+  expect(b.pen().own).toEqual([]);
+
+  const both = async () => {
+    a.pen().draw(stroke("s", [1, 1]));
+    b.pen().draw(stroke("t", [2, 2], "hall"));
+    await wait();
+    expect([seen(a).length, seen(b).length]).toEqual([1, 1]);
+  };
+  const none = () =>
+    [a, b].every((x) => !x.pen().own.length && !x.pen().friend.length);
+  await both();
+  a.wipeDrawings();
+  await wait();
+  expect(none()).toBe(true);
+  await both();
+
+  // Also when the guest is away for a moment.
+  cut();
+  await wait();
+  a.wipeDrawings();
+  connectBoth(guest);
+  await until(() => b.share().status === "connected");
+  await wait();
+  expect(none()).toBe(true);
+
+  // A guest has no say over what the host drew.
+  await both();
+  const wipe = new TextEncoder().encode('{"wipe":true}');
+  host.tell({ type: "message", body: new Uint8Array([5, ...wipe]) });
+  await wait();
+  expect(a.pen().own).toHaveLength(1);
+
+  b.share().stop();
+  await wait(2000);
+  expect(b.pen().own).toEqual([stroke("private", [0, 0])]);
 });
 
 test("says so when the app of the friend knows no drawings", async () => {

@@ -87,7 +87,7 @@ import { useDrawStore } from "../state/drawStore";
 import { useFileStore } from "../state/fileStore";
 import { useOptimiserStore } from "../state/optimiserStore";
 import { MOVE, usePlanStore } from "../state/planStore";
-import { pointAt, useShareStore } from "../state/shareStore";
+import { pointAt, useShareStore, wipeDrawings } from "../state/shareStore";
 import { useSettingsStore } from "../state/settingsStore";
 import { useSummaryStore } from "../state/summaryStore";
 import AppMenu, { type ProblemButton } from "./AppMenu";
@@ -319,7 +319,7 @@ export default function Canvas(props: RecipeList) {
           onLeave={(depth) => go(path.slice(0, depth))}
           onVisit={visit}
           onReplaced={() => {
-            useDrawStore.setState({ own: [] });
+            wipeDrawings();
             views.clear();
             setImports((n) => n + 1);
             go([]);

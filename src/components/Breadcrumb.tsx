@@ -38,7 +38,7 @@ export default function Breadcrumb({
                 title={i === depth ? t("friendThere") : undefined}
                 onClick={() => onOpen(i)}
               >
-                {name}
+                <span>{name}</span>
                 {i === depth && " "}
                 {i === depth && <i data-player={player}>{t("friend")}</i>}
               </button>

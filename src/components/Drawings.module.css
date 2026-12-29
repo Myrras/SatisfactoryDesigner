@@ -21,6 +21,8 @@
   stroke-width: var(--pen);
 }
 
-:global(.react-flow)[data-drawing] :global(.react-flow__renderer) * {
+/* The floor has its cursor on a `::before`. */
+:global(.react-flow)[data-drawing] :global(.react-flow__renderer) *,
+:global(.react-flow)[data-drawing] :global(.react-flow__pane)::before {
   cursor: crosshair;
 }
