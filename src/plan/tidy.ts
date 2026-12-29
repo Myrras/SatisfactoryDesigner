@@ -8,7 +8,6 @@
  */
 
 import type { Grid } from "../ipc/types";
-import { LOOP } from "../lib/route";
 import { onGrid, snapped } from "./layout";
 import {
   portCount,
@@ -37,6 +36,8 @@ export interface Sizes {
   box: (id: string) => Box | null;
   /** The largest label of a line. */
   label: { width: number; height: number };
+  /** How far below a machine a line back to itself goes. */
+  loop: number;
 }
 
 const UNMEASURED = { left: 0, top: 0, width: 96, height: 54 };
@@ -194,7 +195,7 @@ function read(
     const [from, to] = [find(line.from, "out"), find(line.to, "in")];
     if (!from || !to) continue;
     lines.add(line);
-    if (from === to) from.below = LOOP;
+    if (from === to) from.below = sizes.loop;
     else join({ from, to, out: line.from.port, in: line.to.port, line });
   }
 

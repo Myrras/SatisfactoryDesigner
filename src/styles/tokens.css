@@ -68,9 +68,16 @@
 
   /* The icons, as set in the settings: 0.75 to 1.75 */
   --icon-size: 1;
-  /* On a port, up to what its place of 48px has room for, and the port itself. */
-  --part-icon: min(34px, 26px * var(--icon-size));
-  --port: calc(var(--part-icon) + 6px);
+  /* Machines, and what is on the lines: 1.2 times what the settings say. */
+  --factory-size: 1.2;
+  --waypoint-size: 1.2;
+  /* A pixel on a machine, and one on a line. */
+  --u: calc(1px * var(--factory-size));
+  --w: calc(1px * var(--waypoint-size));
+  /* On a port, up to what its place of 48 has room for, and the port itself. */
+  --part-icon: min(34 * var(--u), 26 * var(--icon-size) * var(--u));
+  --rim: calc(6 * var(--u));
+  --port: calc(var(--part-icon) + var(--rim));
 
   /* Typography */
   --font-sans:

@@ -7,12 +7,14 @@
   width: var(--port);
   height: var(--port);
   /* A place of 48px for each. */
-  margin: calc((48px - var(--port)) / 2) 2px;
+  margin: calc((48 * var(--u) - var(--port)) / 2) calc(2 * var(--u));
   /* In the colour of the part, with a rim that shows on any floor. */
-  border: 3px solid;
-  border-radius: 8px;
+  border: calc(3 * var(--u)) solid;
+  display: grid;
+  place-content: center;
+  border-radius: calc(8 * var(--u));
   background: var(--chip);
-  box-shadow: 0 0 0 2px var(--casing);
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--casing);
   cursor: crosshair;
   pointer-events: all;
 }
@@ -26,12 +28,12 @@
 .port::before {
   content: "";
   position: absolute;
-  inset: calc((var(--part-icon) - 46px) / 2) -5px;
+  inset: min(0px, (var(--part-icon) - 46 * var(--u)) / 2) calc(-5 * var(--u));
 }
 
 .port:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: calc(3 * var(--u)) solid var(--focus);
+  outline-offset: calc(3 * var(--u));
 }
 
 :global([data-building]) .port {
@@ -51,7 +53,7 @@
 .port[data-sort="held"] {
   z-index: 1;
   box-shadow:
-    0 0 0 3px var(--accent),
+    0 0 0 calc(3 * var(--u)) var(--accent),
     var(--shadow-md);
   cursor: grabbing;
 }
@@ -77,23 +79,23 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  padding: 0 6px;
+  padding: 0 calc(6 * var(--u));
   color: var(--port-text);
   border-radius: var(--radius-sm);
   font-family: var(--font-condensed);
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
   font-weight: 700;
-  line-height: 22px;
+  line-height: calc(22 * var(--u));
   white-space: nowrap;
 }
 
 /* Outside the node: past the rim, and in a panel past its other side. */
 .in .amount {
-  right: calc(100% + 7px + var(--beside, 0px));
+  right: calc(100% + 7 * var(--u) + var(--beside, 0px));
   background: var(--port-in);
 }
 
 .out .amount {
-  left: calc(100% + 7px + var(--beside, 0px));
+  left: calc(100% + 7 * var(--u) + var(--beside, 0px));
   background: var(--port-out);
 }

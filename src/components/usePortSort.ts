@@ -7,9 +7,9 @@ import {
 } from "react";
 import { useReactFlow, useUpdateNodeInternals } from "@xyflow/react";
 
-import { useSettingsStore } from "../state/settingsStore";
+import { factorySize, useSettingsStore } from "../state/settingsStore";
 
-/** How far the middle of a port may stray from its side, in canvas units. */
+/** How far the middle of a port may stray from its side, at size 1. */
 const REACH = 34;
 
 interface Sort {
@@ -79,7 +79,9 @@ export function usePortSort(node: string, handles: string[]) {
       const { top, height } = c.getBoundingClientRect();
       return (top + height / 2) / zoom;
     });
-    const threshold = useSettingsStore.getState().settings.dragSensitivity;
+    const { settings } = useSettingsStore.getState();
+    const threshold = settings.dragSensitivity;
+    const reach = REACH * factorySize(settings);
     // From the side: near the edge of the window React Flow pans the canvas.
     const place = (e: { clientX: number; clientY: number }) => {
       const { left, top } = chip.parentElement!.getBoundingClientRect();
@@ -99,9 +101,9 @@ export function usePortSort(node: string, handles: string[]) {
       // A port of another machine can be this close too.
       const onto = (e.target as Element).closest?.(".react-flow__handle");
       const beside =
-        Math.abs(x) <= REACH &&
-        middle >= places[0] - REACH &&
-        middle <= places[places.length - 1] + REACH &&
+        Math.abs(x) <= reach &&
+        middle >= places[0] - reach &&
+        middle <= places[places.length - 1] + reach &&
         (!onto || chip.parentElement!.contains(onto));
       if (beside) {
         const to = nearest(places, middle);

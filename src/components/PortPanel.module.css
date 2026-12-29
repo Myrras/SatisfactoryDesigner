@@ -1,13 +1,13 @@
 /* Twice as large as in an imported plan, see `lib/view`. */
 .panel {
   /* From a chip to the far side of the panel. */
-  --beside: calc(54px - var(--port));
+  --beside: calc(54 * var(--u) - var(--port));
 
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 56px;
-  padding: 64px 0 12px;
+  width: calc(56 * var(--u));
+  padding: calc(64 * var(--u)) 0 calc(12 * var(--u));
 }
 
 /* The ports stick out of it by half, towards the machines. */
@@ -24,11 +24,11 @@
 }
 
 .panel[data-side="in"]::before {
-  right: 18px;
+  right: calc(18 * var(--u));
 }
 
 .panel[data-side="out"]::before {
-  left: 18px;
+  left: calc(18 * var(--u));
 }
 
 /* Also what the panel is dragged by. */
@@ -38,8 +38,8 @@ button.add:active:not(:disabled) {
   position: absolute;
   top: 0;
   left: 0;
-  width: 38px;
-  height: 56px;
+  width: calc(38 * var(--u));
+  height: calc(56 * var(--u));
   padding: 0;
   color: var(--node-text);
   background: none;
@@ -48,12 +48,12 @@ button.add:active:not(:disabled) {
 }
 
 .panel[data-side="out"] button.add {
-  left: 18px;
+  left: calc(18 * var(--u));
 }
 
 .add svg {
-  width: 26px;
-  height: 26px;
+  width: calc(26 * var(--u));
+  height: calc(26 * var(--u));
   fill: none;
   stroke: currentcolor;
   stroke-width: 1.5;

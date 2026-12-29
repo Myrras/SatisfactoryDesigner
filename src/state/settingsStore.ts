@@ -5,6 +5,7 @@ import type { Settings, Solver } from "../ipc/types";
 import { TWO_DECIMALS } from "../lib/amount";
 import { pickLanguage, type Language } from "../lib/language";
 import { logErr } from "../lib/log";
+import { FACTORY_SIZE, WAYPOINT_SIZE } from "../lib/view";
 
 const hover = { ...TWO_DECIMALS, style: "fraction" as const };
 
@@ -15,6 +16,8 @@ export const DEFAULTS: Settings = {
   checkUpdates: true,
   uiSize: 100,
   iconSize: 100,
+  factorySize: 100,
+  waypointSize: 100,
   dragSensitivity: 4,
   solver: "full",
   autosave: true,
@@ -97,6 +100,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     show: (open) => set({ open }),
   };
 });
+
+/** How large machines, and the labels and points on lines, are drawn. */
+export const factorySize = (s: Settings) =>
+  (s.factorySize * FACTORY_SIZE) / 100;
+export const waypointSize = (s: Settings) =>
+  (s.waypointSize * WAYPOINT_SIZE) / 100;
 
 /** Which solver to calculate with. */
 export const useSolver = (): Solver =>
