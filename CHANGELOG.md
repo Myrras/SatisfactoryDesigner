@@ -17,6 +17,12 @@ request adds its entry under `## [Unreleased]`.
   or in the menu. While it is on, **Tidy up layout** is off there, so that everything
   stays on its place.
 
+### Fixed
+
+- The menu scrolls when the window is too low for all of it.
+
+## [0.2.4] - 2026-12-29
+
 ### Changed
 
 - Build mode shows what to build. Each machine says how many to place, the clock
