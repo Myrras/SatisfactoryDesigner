@@ -3,6 +3,7 @@
 Factory planner for the game Satisfactory. Rust + Tauri 2 + React.
 
 <!-- rust-base:start -->
+<!-- Synced from rust-base. Do not edit this block here; change it in rust-base. -->
 ## Shared CI and recipes (rust-base)
 
 CI, release and installer builds come from
