@@ -14,14 +14,6 @@ request adds its entry under `## [Unreleased]`.
 
 - Sliders for the size of factories and of waypoints, next to the one for icons,
   under Settings, General. Icons on the canvas can grow along with the factories.
-- Optimiser: choose what you want to make and get the best factory for it, as an outpost
-  or blueprint on the canvas. Compare the designs with the fewest resources, the fewest
-  machines and the least power. Enter amounts per minute, or the resources you have to
-  make as much as possible.
-- The optimiser reads the alternate recipes you unlocked from your save of the game. You
-  can also tick them yourself, or allow them all.
-- The optimiser can avoid parts, use parts from another factory, keep to a tier and a
-  clock speed, and round the products off to amounts with few decimals.
 
 ### Changed
 
@@ -31,6 +23,19 @@ request adds its entry under `## [Unreleased]`.
 - Zoomed out, a factory shows large icons of what goes in and what it makes, with
   the number of machines clearly below its own icon. This starts sooner, and the
   name stays above them for as long as you can read it.
+
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- Optimiser: choose what you want to make and get the best factory for it, as an outpost
+  or blueprint on the canvas. Compare the designs with the fewest resources, the fewest
+  machines and the least power. Enter amounts per minute, or the resources you have to
+  make as much as possible.
+- The optimiser reads the alternate recipes you unlocked from your save of the game. You
+  can also tick them yourself, or allow them all.
+- The optimiser can avoid parts, use parts from another factory, keep to a tier and a
+  clock speed, and round the products off to amounts with few decimals.
 
 ## [0.1.3] - 2026-12-29
 
