@@ -12,8 +12,6 @@ request adds its entry under `## [Unreleased]`.
 
 ### Added
 
-- Sliders for the size of factories and of waypoints, next to the one for icons,
-  under Settings, General. Icons on the canvas can grow along with the factories.
 - See where your friend is while you share: the outpost your friend is inside of is
   marked with their pointer, also from further up, and so is the way there in the
   path at the top left. **Go to your friend** in the share panel takes you there.
@@ -23,14 +21,24 @@ request adds its entry under `## [Unreleased]`.
 
 ### Changed
 
+- You and your friend each have a colour that is the same on both screens: blue for
+  who shares, purple for who joins.
+
+## [0.2.2] - 2026-12-29
+
+### Added
+
+- Sliders for the size of factories and of waypoints, next to the one for icons,
+  under Settings, General. Icons on the canvas can grow along with the factories.
+
+### Changed
+
 - Factories, and the labels and points on lines, are 20% larger. Where factories
   stand close together, the canvas moves them apart so that they do not overlap;
   your factory itself does not change.
 - Zoomed out, a factory shows large icons of what goes in and what it makes, with
   the number of machines clearly below its own icon. This starts sooner, and the
   name stays above them for as long as you can read it.
-- You and your friend each have a colour that is the same on both screens: blue for
-  who shares, purple for who joins.
 
 ## [0.2.1] - 2026-12-29
 
