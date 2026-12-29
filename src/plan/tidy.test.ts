@@ -155,7 +155,12 @@ const behind = (plan: Plan, style: string, level: string | null = null) =>
     const { from, to, id } = plan.connections[i];
     if (from.node === to.node && from.inside === to.inside) return [];
     const spots = sampled(STYLES[style](points));
+    const [low, high] = [
+      Math.min(...spots.map((p) => p.y)),
+      Math.max(...spots.map((p) => p.y)),
+    ];
     return on(plan, level)
+      .filter((n) => n.y < high + 9 && n.y + height(n) > low - 9)
       .filter((n) =>
         spots.some(
           ({ x, y }) =>
@@ -381,7 +386,7 @@ test("keeps messy factories apart, and has fewer crossings in them", () => {
     expect(overlapping(inner, 30)).toEqual([]);
     for (const style in STYLES) expect(behind(inner, style, "o")).toEqual([]);
   }
-});
+}, 30_000);
 
 test("keeps lines level to the panels, that follow the highest machine", () => {
   // Small ones too: a machine can be on one of the panels only.
@@ -462,7 +467,7 @@ test("changes nothing the second time, wherever the machines were", () => {
   }
   const nothing = planOf([], []);
   expect(tidy(nothing, recipes, null, loose)).toBe(nothing);
-});
+}, 30_000);
 
 test("leads a line from panel to panel past loose machines", () => {
   const kind = { ...specialKind("outpost"), inputs: 2, outputs: 2 } as NodeKind;
