@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-29
+
 ### Changed
 
 - Build mode shows what to build. Each machine says how many to place, the clock
