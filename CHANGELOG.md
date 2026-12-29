@@ -12,14 +12,6 @@ request adds its entry under `## [Unreleased]`.
 
 ### Added
 
-- Optimiser: choose what you want to make and get the best factory for it, as an outpost
-  or blueprint on the canvas. Compare the designs with the fewest resources, the fewest
-  machines and the least power. Enter amounts per minute, or the resources you have to
-  make as much as possible.
-- The optimiser reads the alternate recipes you unlocked from your save of the game. You
-  can also tick them yourself, or allow them all.
-- The optimiser can avoid parts, use parts from another factory, keep to a tier and a
-  clock speed, and round the products off to amounts with few decimals.
 - See where your friend is while you share: the outpost your friend is inside of is
   marked with their pointer, also from further up, and so is the way there in the
   path at the top left. **Go to your friend** in the share panel takes you there.
@@ -31,6 +23,19 @@ request adds its entry under `## [Unreleased]`.
 
 - You and your friend each have a colour that is the same on both screens: blue for
   who shares, purple for who joins.
+
+## [0.2.0] - 2026-12-29
+
+### Added
+
+- Optimiser: choose what you want to make and get the best factory for it, as an outpost
+  or blueprint on the canvas. Compare the designs with the fewest resources, the fewest
+  machines and the least power. Enter amounts per minute, or the resources you have to
+  make as much as possible.
+- The optimiser reads the alternate recipes you unlocked from your save of the game. You
+  can also tick them yourself, or allow them all.
+- The optimiser can avoid parts, use parts from another factory, keep to a tier and a
+  clock speed, and round the products off to amounts with few decimals.
 
 ## [0.1.3] - 2026-12-29
 
