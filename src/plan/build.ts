@@ -148,6 +148,8 @@ export interface ToBuild {
   clock?: string;
   /** Such as the purity of the node it stands on. */
   capacity?: string;
+  /** Its limit counts parts per minute, and not machines. */
+  rated?: { fluid: boolean };
   /** Of each. */
   takes: Rate[];
   gives: Rate[];
@@ -197,9 +199,14 @@ export function toBuild(
         : { part, fluid: fluids.has(part), amount: value };
     return { ...none, count: storage ? "1" : undefined, through };
   }
-  const { clockable, capacity } = facts(node, context);
+  const { clockable, capacity, ppm, recipe } = facts(node, context);
+  const main = recipe?.outputs[0] ?? recipe?.inputs[0];
   const needed = q.parse(machines?.count);
-  const all = { ...none, capacity: capacity?.name };
+  const all = {
+    ...none,
+    capacity: capacity?.name,
+    rated: ppm ? { fluid: fluids.has(main?.part ?? "") } : undefined,
+  };
   if (!needed) return { ...all, count: null };
   const whole = q.fraction(q.ceil(needed));
   if (!whole.n) return { ...all, count: "0" };
@@ -270,7 +277,7 @@ export function lineFor(
   return { count: Number(count), mark: mark + 1, pipe, most: marks[mark] };
 }
 
-/** What all lines of a group carry together, for the belt between them. */
+/** The most that lines of a group carry together, for the belt between them. */
 export interface GroupTotal {
   /** The first of its lines. */
   id: string;
@@ -322,14 +329,19 @@ export function groupTotals(
   return [...groups.values()].flatMap((lines) => {
     const amounts = lines.map((c) => q.parse(flows[c.id]));
     if (amounts.some((a) => !a)) return [];
-    /** Of the lines with this end at a machine: between splitters is counted. */
-    const sum = (end: "from" | "to") =>
-      lines.reduce(
-        (all, c, i) => (junction(c[end]) ? all : q.add(all, amounts[i]!)),
-        q.fraction(0n),
-      );
-    // They differ if a splitter gives or takes parts that no line has.
-    const total = atLeast(sum("from"), sum("to"));
+    /**
+     * Out of all machines, into all of them, and through each splitter: more if
+     * some comes back in a loop, or if it gives or takes parts that no line has.
+     */
+    const sums = new Map<string, q.Fraction>();
+    for (const [i, line] of lines.entries()) {
+      for (const end of ["from", "to"] as const) {
+        const key = `${end}:${junction(line[end]) ? line[end].node : ""}`;
+        const old = sums.get(key) ?? q.fraction(0n);
+        sums.set(key, q.add(old, amounts[i]!));
+      }
+    }
+    const total = [...sums.values()].reduce(atLeast);
     if (amounts.some((a) => q.same(atLeast(a!, total), a!))) return [];
     const [{ id, from, part }] = lines;
     return [

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { ToBuild } from "../plan/build";
@@ -39,4 +39,18 @@ test("shows the number that was entered beside the one that contradicts it", () 
   expect(screen.getByText("3×")).toHaveAttribute("data-mismatch");
   expect(screen.getByText("3×")).toHaveAttribute("title", "You entered 2");
   expect(screen.getByText("≠ 2")).toHaveAttribute("title", "You entered 2");
+});
+
+test("tells an entered rate from a number of machines", () => {
+  const show = (fluid: boolean) => {
+    const build = { ...nothing, count: "3", rated: { fluid } };
+    render(
+      <BuildInfo iconDir="/" build={build} narrow={false} entered="100" />,
+    );
+  };
+  show(false);
+  expect(screen.getByText("≠ 100")).toHaveTextContent("≠ 100/min");
+  cleanup();
+  show(true);
+  expect(screen.getByText("≠ 100")).toHaveTextContent("≠ 100m³/min");
 });

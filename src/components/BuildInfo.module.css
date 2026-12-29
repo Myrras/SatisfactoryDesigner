@@ -33,6 +33,13 @@
   white-space: nowrap;
 }
 
+/* Below the number: there is no room beside it. */
+.entered small {
+  display: block;
+  font-size: calc(11 * var(--u));
+  text-align: center;
+}
+
 .each {
   grid-area: 4 / 1 / auto / -1;
   display: flex;
@@ -175,7 +182,12 @@
 :global([data-far]:not([data-named])) .entered {
   grid-area: 1 / 1;
   justify-self: center;
-  font-size: min(24 * var(--u), calc(70 * 1.85 * var(--u) / var(--chars)));
+  font-size: min(22 * var(--u), calc(48 * 1.85 * var(--u) / var(--chars)));
+}
+
+:global([data-far]:not([data-named])) .entered small {
+  display: inline;
+  font-size: 0.75em;
 }
 
 :global([data-far]:not([data-named])) .each {

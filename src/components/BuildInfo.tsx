@@ -89,6 +89,7 @@ export default function BuildInfo({
           title={reason}
         >
           ≠ {entered}
+          {build.rated && <small>{unitOf(build.rated)}</small>}
         </div>
       )}
       <div

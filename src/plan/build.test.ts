@@ -249,6 +249,19 @@ test("rounds machines up, all at one lower clock speed", () => {
   expect(power).toMatchObject({ count: "2", clock: "75", power: "225/2" });
 });
 
+test("knows whether the limit counts machines or parts per minute", () => {
+  const rated = (ppm: boolean, fluids: string[]) => {
+    const machine = { ...node("a", ore), ppm };
+    const ports = { in: [], out: [] };
+    const parts = new Set(fluids);
+    return toBuild(machine, context, parts, "20", summed("1"), ports).rated;
+  };
+  expect(rated(false, ["Ore"])).toBeUndefined();
+  // Of what it makes, not of what it takes in.
+  expect(rated(true, ["Rock"])).toEqual({ fluid: false });
+  expect(rated(true, ["Ore"])).toEqual({ fluid: true });
+});
+
 test("says what a machine does at most if it cannot run any slower", () => {
   const sink = build({ type: "sink" }, "90", summed("3/2"), ["90", null]);
   expect(sink).toEqual({
@@ -384,6 +397,20 @@ test("takes the most a group carries if a splitter gives or takes some", () => {
   expect(network(nodes, more)).toEqual([[null, "60", 4]]);
   const less = { "a>s": "10", "b>s": "10", "s>x": "40", "s>y": "40" };
   expect(network(nodes, less)).toEqual([[null, "80", 4]]);
+});
+
+test("counts what comes back to a splitter in a balancer", () => {
+  const splurgers = ["m", "s", "r"].map((id) => node(id, { type: "splurger" }));
+  // Two makers of 55, five that take 22, and a sixth of all goes around.
+  const flows = {
+    ...{ "a>m": "55", "b>m": "55", "r>m": "22", "m>s": "66", "m>r": "66" },
+    ...{ "s>c": "22", "s>x": "22", "s>y": "22", "r>p": "22", "r>q": "22" },
+  };
+  const nodes = [...makers, ...splurgers, node("p", ore), node("q", ore)];
+  expect(network(nodes, flows)).toEqual([[null, "132", 10]]);
+  // A line that has all of the loop as well needs no total.
+  const one = { "a>m": "90", "r>m": "10", "m>r": "100", "r>x": "90" };
+  expect(network(nodes, one)).toEqual([]);
 });
 
 test("ends a group at the border of an outpost", () => {
