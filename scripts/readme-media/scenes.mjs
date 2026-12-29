@@ -256,7 +256,7 @@ export const PICTURES = {
   light: { width: 1000, height: 460, dark: false, plan: COMPACT },
   dutch: {
     width: 1000,
-    height: 600,
+    height: 700,
     language: "nl",
     plan: COMPACT,
     run: async (page) => page.click(await page.button("Menu")),

@@ -1768,8 +1768,9 @@ function Graph({
           defaultViewport={view}
           fitView={fitOnOpen}
           fitViewOptions={FIT}
-          // Far enough to see all of the map.
-          minZoom={(mapped ? 0.03 : 0.05) / spread}
+          // On the top level far enough to see all of the map, also with it
+          // off: outposts stay as far apart, and so does a view from afar.
+          minZoom={(level === null ? 0.03 : 0.05) / spread}
           maxZoom={2}
           onMove={(_, { zoom }) => setFar(zoom)}
           onMoveStart={() => {

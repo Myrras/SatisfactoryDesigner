@@ -698,6 +698,35 @@ test("shows the world map on the top level only, where nothing is tidied up", as
   expect(tidy()).toBeEnabled();
 });
 
+test("keeps the view from afar when the world map goes off", async () => {
+  const block = {
+    type: "outpost",
+    title: "Block",
+    blueprint: false,
+    inputs: 0,
+    outputs: 0,
+  } as const;
+  stored = { ...emptyPlan, nodes: [node("block", block)] };
+  const flow = (await canvas()).closest(".react-flow")!;
+  const view = () =>
+    document.querySelector<HTMLElement>(".react-flow__viewport")!.style
+      .transform;
+  const map = screen.getByRole("button", { name: "World map" });
+  await userEvent.click(map);
+  const pane = flow.querySelector(".react-flow__pane")!;
+  for (let i = 0; i < 12; i++) {
+    fireEvent.wheel(pane, { deltaY: 400, clientX: 300, clientY: 200 });
+  }
+  const afar = view();
+  expect(afar).toContain("scale(0.03)");
+
+  await userEvent.click(map);
+  fireEvent.doubleClick(flow.querySelector('[data-id="block"]')!);
+  expect(view()).not.toBe(afar);
+  await userEvent.keyboard("{Escape}");
+  expect(view()).toBe(afar);
+});
+
 test("spreads the canvas again when the layout changes as a whole", async () => {
   const [ore, plate] = oreAndPlate.nodes;
   stored = {
