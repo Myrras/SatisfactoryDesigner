@@ -149,6 +149,8 @@ pub struct Settings {
     /// By multi-machine name, `"Storage Container"`, or `""` for all other
     /// machines.
     pub machines: BTreeMap<String, MachineDefaults>,
+    /// The alternate recipes that are unlocked in the user's game.
+    pub alternates: Vec<String>,
 }
 
 impl Default for Settings {
@@ -182,6 +184,7 @@ impl Default for Settings {
             machine_grid: grid,
             waypoint_grid: grid,
             machines: BTreeMap::new(),
+            alternates: Vec::new(),
             numbers: Numbers {
                 machine: shown,
                 connection: shown,
@@ -383,6 +386,7 @@ mod tests {
         let mut settings = Settings {
             language: Some("nl".into()),
             solver: Solver::None,
+            alternates: vec!["Cast Screw".into()],
             ..Settings::default()
         };
         save(&dir, &settings).unwrap();

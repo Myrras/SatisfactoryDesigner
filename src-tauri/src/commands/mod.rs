@@ -12,6 +12,7 @@ use tauri::{path::BaseDirectory, AppHandle, Manager};
 use crate::error::IpcError;
 
 pub mod calc;
+pub mod optimise;
 pub mod plan;
 pub mod recipes;
 pub mod release;

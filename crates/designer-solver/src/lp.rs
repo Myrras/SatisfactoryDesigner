@@ -1,20 +1,21 @@
 //! Exact sparse simplex on a dictionary: every basic variable is written as
 //! `constant + Σ coefficient · nonbasic`, with all nonbasic variables at zero.
+//! For [`Lp::maximize`] all bounds must hold there, [`Lp::cheapest`] sees to that itself.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::Sum;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use num_traits::{One, Signed, Zero};
+use num_traits::{One, Signed, ToPrimitive, Zero};
 
 use crate::{SolveError, Q};
 
-pub(crate) type Var = usize;
-pub(crate) type Terms = BTreeMap<Var, Q>;
+pub type Var = usize;
+pub type Terms = BTreeMap<Var, Q>;
 
 /// `finite + infinite · ∞`. The field order makes the comparison lexicographic.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Amount {
+pub struct Amount {
     pub infinite: Q,
     pub finite: Q,
 }
@@ -29,6 +30,14 @@ impl From<Q> for Amount {
 }
 
 impl Amount {
+    /// No limit at all.
+    pub fn infinite() -> Self {
+        Self {
+            infinite: Q::one(),
+            finite: Q::zero(),
+        }
+    }
+
     fn is_zero(&self) -> bool {
         self.infinite.is_zero() && self.finite.is_zero()
     }
@@ -98,8 +107,8 @@ impl Row {
 }
 
 /// Variables are ≥ 0 in [`Lp::maximize`]; `equation` alone does not care about signs.
-#[derive(Default)]
-pub(crate) struct Lp {
+#[derive(Clone, Default)]
+pub struct Lp {
     rows: BTreeMap<Var, Row>,
     /// For each nonbasic variable the basic variables whose row mentions it.
     columns: Vec<BTreeSet<Var>>,
@@ -116,6 +125,12 @@ impl Lp {
         self.flipped.push(false);
         self.frozen.push(false);
         self.upper.len() - 1
+    }
+
+    /// From now on it is 0, once [`Lp::cheapest`] has run again. Only for a variable
+    /// without an upper bound.
+    pub fn forbid(&mut self, var: Var) {
+        self.upper[var] = Some(Amount::default());
     }
 
     fn reduce(&self, constant: Amount, terms: &Terms) -> Row {
@@ -155,8 +170,13 @@ impl Lp {
 
     /// Adds a variable equal to `Σ terms`.
     pub fn define(&mut self, terms: &Terms) -> Var {
-        let row = self.reduce(Amount::default(), terms);
-        let var = self.var(None);
+        self.bounded(Q::zero(), terms, None)
+    }
+
+    /// Adds a variable equal to `constant + Σ terms`.
+    pub fn bounded(&mut self, constant: Q, terms: &Terms, upper: Option<Amount>) -> Var {
+        let row = self.reduce(constant.into(), terms);
+        let var = self.var(upper);
         self.insert(var, row);
         var
     }
@@ -268,6 +288,71 @@ impl Lp {
         Ok(())
     }
 
+    /// Keeps to all bounds at the lowest cost: `goals` are defined variables that hold
+    /// minus the costs, the most important first, and cost nothing where all variables
+    /// are zero. Returns false if the bounds contradict each other. This is the dual
+    /// simplex: it starts from what is cheapest, and mends one broken bound at a time.
+    pub fn cheapest(&mut self, goals: &[Var], cancel: &AtomicBool) -> Result<bool, SolveError> {
+        let zero = Amount::default();
+        for steps in 0_u32.. {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(SolveError::Cancelled);
+            }
+            let broken = self.rows.iter().filter_map(|(&var, row)| {
+                if goals.contains(&var) {
+                    return None;
+                }
+                let below = zero.clone().minus(&row.constant);
+                if below > zero {
+                    return Some((var, false, below, row));
+                }
+                let above = row.constant.clone().minus(self.upper[var].as_ref()?);
+                (above > zero).then_some((var, true, above, row))
+            });
+            // As in `maximize`: the first one is slow, but cannot go on for ever.
+            let worst = if steps > 2000 {
+                broken.min_by_key(|b| b.0)
+            } else {
+                // How far all variables have to move to mend it. Rounding is harmless
+                // here: any order leads to the same answer, this one just fast.
+                let distance = |(_, _, by, row): &(Var, bool, Amount, &Row)| {
+                    let float = |q: &Q| q.to_f64().unwrap_or(f64::MAX);
+                    let slopes = row.terms.values().map(|slope| float(slope).powi(2));
+                    float(&by.finite).powi(2) / slopes.sum::<f64>()
+                };
+                let far = broken.map(|b| (distance(&b), b));
+                let worst = far.max_by(|a, b| a.0.total_cmp(&b.0).then(b.1 .0.cmp(&a.1 .0)));
+                worst.map(|(_, broken)| broken)
+            };
+            let worst = worst.map(|(var, above, ..)| (var, above));
+            let Some((leaving, above)) = worst else {
+                return Ok(true);
+            };
+            if above {
+                self.flip(leaving);
+            }
+            let costs = |var: Var, slope: &Q| -> Vec<Q> {
+                let costs = goals.iter().map(|goal| self.rows[goal].terms.get(&var));
+                costs
+                    .map(|c| c.map_or_else(Q::zero, |c| c / slope))
+                    .collect()
+            };
+            let terms = self.rows[&leaving].terms.iter();
+            let entering = terms
+                .filter(|(&var, slope)| {
+                    slope.is_positive() && self.upper[var].as_ref() != Some(&zero)
+                })
+                .map(|(&var, slope)| (costs(var, slope), var))
+                .max_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+            let Some((_, entering)) = entering else {
+                return Ok(false);
+            };
+            let row = self.remove(leaving);
+            self.solve_for(row, entering, Some(leaving));
+        }
+        unreachable!("the loop only ends by returning")
+    }
+
     /// The value with all nonbasic variables at zero.
     pub fn value(&self, var: Var) -> Amount {
         let row = self.rows.get(&var);
@@ -283,5 +368,74 @@ impl Lp {
     pub fn determined(&self, var: Var) -> Option<Q> {
         let row = self.rows.get(&var)?;
         row.terms.is_empty().then(|| row.constant.finite.clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn q(n: i64) -> Q {
+        Q::from_integer(n.into())
+    }
+
+    /// The cheapest diet: `x` and `y` cost 3 and 2 and must give what is asked.
+    fn diet(least: [i64; 3], most_y: Option<i64>) -> Option<(Q, Q)> {
+        let mut lp = Lp::default();
+        let x = lp.var(None);
+        let y = lp.var(most_y.map(|most| q(most).into()));
+        let rows = [[2, 1], [1, 1], [1, 3]];
+        for ([a, b], least) in rows.into_iter().zip(least) {
+            lp.bounded(-q(least), &Terms::from([(x, q(a)), (y, q(b))]), None);
+        }
+        let costs = lp.define(&Terms::from([(x, q(-3)), (y, q(-2))]));
+        let found = lp.cheapest(&[costs], &AtomicBool::new(false)).unwrap();
+        found.then(|| (lp.value(x).finite, lp.value(y).finite))
+    }
+
+    #[test]
+    fn finds_the_cheapest() {
+        // Where 2x + y = 10 and x + y = 8 cross.
+        assert_eq!(diet([10, 8, 9], None), Some((q(2), q(6))));
+        assert_eq!(diet([0, 0, 0], None), Some((q(0), q(0))));
+        // With at most 4 of y the rest has to come from x.
+        assert_eq!(diet([10, 8, 9], Some(4)), Some((q(4), q(4))));
+        assert_eq!(diet([0, 0, 10], Some(3)), Some((q(1), q(3))));
+    }
+
+    #[test]
+    fn says_when_there_is_nothing() {
+        let mut lp = Lp::default();
+        let x = lp.var(Some(q(3).into()));
+        lp.bounded(q(-4), &Terms::from([(x, q(1))]), None);
+        let costs = lp.define(&Terms::from([(x, q(-1))]));
+        assert!(!lp.cheapest(&[costs], &AtomicBool::new(false)).unwrap());
+    }
+
+    #[test]
+    fn the_second_goal_settles_a_tie_and_what_is_forbidden_goes() {
+        let mut lp = Lp::default();
+        let vars = [(1, 5), (1, 2), (4, 1)].map(|costs| (lp.var(None), costs));
+        let all = |of: fn((i64, i64)) -> i64| -> Terms {
+            vars.iter()
+                .map(|(var, costs)| (*var, q(-of(*costs))))
+                .collect()
+        };
+        let sum = vars.iter().map(|(var, _)| (*var, q(1))).collect();
+        lp.bounded(q(-7), &sum, Some(Amount::default()));
+        let goals = [lp.define(&all(|c| c.0)), lp.define(&all(|c| c.1))];
+        let cancel = AtomicBool::new(false);
+        for chosen in [1, 0, 2] {
+            assert!(lp.cheapest(&goals, &cancel).unwrap());
+            for (i, (var, _)) in vars.iter().enumerate() {
+                let expected = if i == chosen { 7 } else { 0 };
+                assert_eq!(lp.value(*var).finite, q(expected));
+            }
+            lp.forbid(vars[chosen].0);
+        }
+        assert!(!lp.cheapest(&goals, &cancel).unwrap());
+        cancel.store(true, Ordering::Relaxed);
+        let stopped = lp.cheapest(&goals, &cancel);
+        assert!(matches!(stopped, Err(SolveError::Cancelled)));
     }
 }

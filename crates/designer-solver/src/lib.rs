@@ -1,7 +1,7 @@
 //! Exact steady-state material flow in a factory graph.
 
 mod full;
-mod lp;
+pub mod lp;
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};

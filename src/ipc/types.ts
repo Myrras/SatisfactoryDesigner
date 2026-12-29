@@ -3,7 +3,7 @@
  * `src-tauri` / `designer-core` (camelCase): change them only in lockstep.
  */
 
-import type { Plan, StorageMode } from "../plan/types";
+import type { Multipliers, Plan, StorageMode } from "../plan/types";
 
 /** An exact fraction such as `"25/12"`. */
 export type Amount = string;
@@ -191,6 +191,8 @@ export interface Settings {
   summary: { open: boolean; scope: SummaryScope };
   /** See `defaultsKey` in `plan/machines`. */
   machines: Record<string, MachineDefaults>;
+  /** The names of the alternate recipes that are unlocked in the user's game. */
+  alternates: string[];
 }
 
 export type SummaryScope =
@@ -265,3 +267,81 @@ export interface Summary {
   /** Machines in the scope that are left out: they have no number. */
   unknown: number;
 }
+
+/** What can be asked of the optimiser. */
+export interface Catalogue {
+  products: string[];
+  /** What comes out of the ground. */
+  raw: string[];
+  /** The highest there is. */
+  tier: number;
+}
+
+/** An amount per minute as typed, `""` for no limit. */
+export interface Entry {
+  part: string;
+  perMinute: string;
+}
+
+export interface OptimiseRequest {
+  /** With `available` only the proportions between them count. */
+  products: Entry[];
+  /** Make as much as possible from these, and from no other resources. */
+  available: Entry[] | null;
+  /** Parts from another factory. */
+  elsewhere: Entry[];
+  avoid: string[];
+  /** The alternate recipes that may be used, `null` for all. */
+  alternates: string[] | null;
+  maxTier: number | null;
+  /** The highest clock speed in percent, as typed. */
+  clock: string;
+  /** Go to amounts that all have at most this many decimals. */
+  round: { decimals: number; up: boolean } | null;
+  blueprint: boolean;
+  multipliers: Multipliers | undefined;
+}
+
+export type Goal = "resources" | "machines" | "power";
+
+/** A factory that is the best at its goal. */
+export interface Design {
+  goal: Goal;
+  products: PartRate[];
+  /** `over` is how much of it is more than there is. */
+  supplied: (PartRate & { over: Amount; raw: boolean })[];
+  /** Made, but not asked for. */
+  left: (PartRate & { fluid: boolean })[];
+  recipes: {
+    recipe: string;
+    machine: string;
+    alternate: boolean;
+    count: Amount;
+    /** Percent. */
+    clock: Amount;
+  }[];
+  machines: Amount;
+  /** On average: a fraction, or a decimal if inexact. */
+  power: string;
+  cost: PartAmount[];
+  /** The outpost or blueprint, on an empty canvas. */
+  plan: Plan;
+}
+
+export type Outcome =
+  /** One for each goal. */
+  | { type: "designs"; designs: Design[] }
+  /** It takes all of `needs`, which the request does not allow. */
+  | {
+      type: "impossible";
+      part: string;
+      needs: {
+        type: "alternate" | "avoided" | "tier" | "resource" | "supply";
+        name: string;
+      }[];
+    }
+  /** The limits of `parts` are enough for this part of it. */
+  | { type: "short"; percent: Amount; parts: string[] }
+  | { type: "unlimited" }
+  /** Rounded down nothing is left. These are the least amounts. */
+  | { type: "nothing"; least: Amount[] };

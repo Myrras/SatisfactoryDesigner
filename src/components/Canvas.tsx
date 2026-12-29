@@ -82,6 +82,7 @@ import {
 import { tidy, type Box } from "../plan/tidy";
 import type { NodeKind, PlanNode, Point, PortRef } from "../plan/types";
 import { useFileStore } from "../state/fileStore";
+import { useOptimiserStore } from "../state/optimiserStore";
 import { MOVE, usePlanStore } from "../state/planStore";
 import { pointAt, useShareStore } from "../state/shareStore";
 import { useSettingsStore } from "../state/settingsStore";
@@ -405,6 +406,7 @@ function Graph({
   const appMenu = useFileStore((s) => s.menu);
   const save = useFileStore((s) => s.save);
   const settingsOpen = useSettingsStore((s) => s.open);
+  const optimising = useOptimiserStore((s) => s.open);
   const drag = useSettingsStore((s) => s.settings.dragSensitivity);
   const machineGrid = useSettingsStore((s) => s.settings.machineGrid);
   const waypointGrid = useSettingsStore((s) => s.settings.waypointGrid);
@@ -506,6 +508,17 @@ function Graph({
     root.current?.toggleAttribute("data-far", zoom < FAR);
   useLayoutEffect(() => void setFar(getViewport().zoom), [getViewport]);
 
+  /** Adds copied machines, the top left one at `corner`, and selects them. */
+  const put = (text: string, corner: Point) => {
+    // The plan of now: reading the clipboard from the menu can take a while.
+    const now = usePlanStore.getState().plan;
+    const newId = () => crypto.randomUUID();
+    const pasted = pasteText(now, text, corner, newId, level);
+    if (!pasted) return;
+    update(() => settle(pasted.plan, pasted.ids, machineGrid));
+    setSelected(new Set(pasted.ids));
+  };
+
   const editing: EditActions = {
     undo,
     redo,
@@ -524,17 +537,26 @@ function Graph({
         },
       );
       // The mouse ends up in the middle of the first machine, as when placing.
-      const corner = { x: at.x - 48, y: at.y - 22 };
-      // The plan of now: reading the clipboard from the menu can take a while.
-      const now = usePlanStore.getState().plan;
-      const newId = () => crypto.randomUUID();
-      const pasted = pasteText(now, text, corner, newId, level);
-      if (!pasted) return;
-      update(() => settle(pasted.plan, pasted.ids, machineGrid));
-      setSelected(new Set(pasted.ids));
+      put(text, { x: at.x - 48, y: at.y - 22 });
     },
   };
   useEditKeys(editing);
+
+  const placing = useOptimiserStore((s) => s.placing);
+  useEffect(() => {
+    if (!placing) return;
+    useOptimiserStore.setState({ placing: null });
+    // Under all that is here, and into view.
+    const corner = here.length
+      ? {
+          x: Math.min(...here.map((n) => n.x)),
+          y: Math.max(...here.map((n) => n.y)) + 300,
+        }
+      : { x: 0, y: 0 };
+    put(placing, corner);
+    const { x, y } = toView({ x: corner.x + 55, y: corner.y + 75 });
+    void setCenter(x, y, { zoom: getViewport().zoom });
+  });
 
   const onTidy = () => {
     const grids = { machines: machineGrid, waypoints: waypointGrid };
@@ -1502,7 +1524,7 @@ function Graph({
           // Automatic raising would draw a selected node's lines over their labels.
           zIndexMode="manual"
           deleteKeyCode={
-            building || chooser || menu || appMenu || settingsOpen
+            building || chooser || menu || appMenu || settingsOpen || optimising
               ? null
               : ["Delete", "Backspace"]
           }

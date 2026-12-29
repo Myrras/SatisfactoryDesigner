@@ -33,6 +33,7 @@ pub fn run() {
         )
         .manage(commands::plan::Draft::default())
         .manage(commands::calc::Running::default())
+        .manage(commands::optimise::Designing::default())
         .manage(commands::share::Sharing::default())
         .manage(commands::Held::default())
         .manage(quit::Dutch::default())
@@ -48,6 +49,10 @@ pub fn run() {
             commands::calc::plan_calculate,
             commands::calc::plan_calculate_stop,
             commands::calc::plan_summary,
+            commands::optimise::optimise,
+            commands::optimise::optimise_catalogue,
+            commands::optimise::optimise_stop,
+            commands::optimise::unlocked_import,
             commands::plan::plan_load,
             commands::plan::plan_sync,
             commands::plan::plan_save,

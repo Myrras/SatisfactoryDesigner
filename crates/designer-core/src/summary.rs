@@ -176,6 +176,11 @@ fn raise(base: &Q, exponent: &Q) -> Result<Q, f64> {
     }
 }
 
+/// MW that a machine still uses while it stands still, at any clock speed.
+pub(crate) fn standby() -> Q {
+    Q::new(1.into(), 10.into())
+}
+
 /// Of one machine: its power, on average and at its peak.
 #[derive(Default)]
 struct Draw {
@@ -228,8 +233,7 @@ fn draw(
     let mut scale = built.power_ratio.clone();
     let mut idle = Watts::default();
     if !made {
-        // 0.1 MW at any clock speed.
-        idle.exact = multiplier / Q::from_integer(10.into());
+        idle.exact = multiplier * standby();
         let shards = Q::from_integer(node.shards.unwrap_or(0).into());
         let boost = amount(&member.production_shard_multiplier).unwrap_or_default();
         let power = amount(&member.production_shard_power_exponent).unwrap_or_else(Q::one);
