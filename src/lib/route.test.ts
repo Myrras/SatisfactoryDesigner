@@ -91,4 +91,7 @@ test("curves through every waypoint, level at the ports", () => {
   // The first handle lies level with the source, the last with the target.
   expect(path).toMatch(/^M 0,0 C [\d.]+,0 /);
   expect(path).toMatch(/,0 300,0$/);
+  // As is a level piece between, so that it does not sag.
+  const long = curvePath(source, at(900, 0), [at(150, 90), at(750, 90)]);
+  expect(long).toContain("150,90 C 350,90 550,90 750,90");
 });

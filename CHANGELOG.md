@@ -12,6 +12,9 @@ request adds its entry under `## [Unreleased]`.
 
 ### Added
 
+- Tidy up the layout of a factory or outpost with one click: the machines go in
+  columns, so that their lines cross as little as possible. One undo brings the old
+  layout back.
 - See where your friend is while you share: the outpost your friend is inside of is
   marked with their pointer, also from further up, and so is the way there in the
   path at the top left. **Go to your friend** in the share panel takes you there.

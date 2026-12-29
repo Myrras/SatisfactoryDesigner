@@ -153,7 +153,11 @@ export function portOrder(node: PlanNode, side: Side, count: number): number[] {
 }
 
 /** The node with this order, left out when it is the normal one. */
-function withOrder(node: PlanNode, side: Side, order: number[]): PlanNode {
+export function withOrder(
+  node: PlanNode,
+  side: Side,
+  order: number[],
+): PlanNode {
   const key = side === "in" ? "inputOrder" : "outputOrder";
   const next = { ...node, [key]: order };
   if (order.every((port, i) => port === i)) delete next[key];

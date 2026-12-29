@@ -41,6 +41,7 @@ export default function AppMenu({
   editing,
   hasSelection,
   hasNodes,
+  onTidy,
   onReplaced,
   onVisit,
   problems,
@@ -48,6 +49,7 @@ export default function AppMenu({
   editing: EditActions;
   hasSelection: boolean;
   hasNodes: boolean;
+  onTidy: () => void;
   /** Another factory was imported. */
   onReplaced: () => void;
   /** Go to where the friend is. */
@@ -153,6 +155,7 @@ export default function AppMenu({
       disabled: !hasNodes,
       run: editing.selectAll,
     },
+    { label: t("tidy"), disabled: !hasNodes, run: onTidy },
     null,
     {
       label: t("save"),
@@ -268,6 +271,16 @@ export default function AppMenu({
           {(status !== "off" || ended) && (
             <i data-share={ended ? "ended" : status} />
           )}
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={t("tidy")}
+          title={t("tidy")}
+          disabled={!hasNodes}
+          onClick={onTidy}
+        >
+          <Glyph name="tidy" />
         </button>
         <button
           type="button"
