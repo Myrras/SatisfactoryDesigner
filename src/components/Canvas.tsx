@@ -226,6 +226,8 @@ const nothing = () => {};
 interface Layout {
   size: number;
   spread: number;
+  /** How many ports a machine has can differ with other game data. */
+  recipes: Recipes;
   /** Where the machines were that `spread` was taken for, or moved since. */
   known: ReadonlyMap<string, Point>;
 }
@@ -233,21 +235,23 @@ interface Layout {
 /** The ports on one side of a node, from top to bottom. */
 function portsOn(plan: Plan, recipes: Recipes, node: PlanNode, side: Side) {
   const end = side === "in" ? "to" : "from";
-  // A recipe that the game data lacks, from an import: the ports that
-  // something is connected to, with their part.
   const { kind } = node;
-  const unknown = kind.type === "recipe" && !recipes.has(kind.recipe);
+  const count = portCount(kind, recipes, side);
+  // What is connected to ports that the recipe does not have, or no longer:
+  // without a port the line would not show. All of them if the game data lack
+  // the recipe, as after an import.
   const used = new Map(
-    unknown
+    kind.type === "recipe"
       ? plan.connections
-          .filter((c) => c[end].node === node.id)
+          .filter((c) => c[end].node === node.id && c[end].port >= count)
           .map((c) => [c[end].port, c.part])
       : [],
   );
   // Listed, not counted: a file can name any port number.
-  const order = unknown
-    ? [...used.keys()].sort((a, b) => a - b)
-    : portOrder(node, side, portCount(kind, recipes, side));
+  const order = [
+    ...portOrder(node, side, count),
+    ...[...used.keys()].sort((a, b) => a - b),
+  ];
   return { order, used };
 }
 
@@ -500,26 +504,28 @@ function Graph({
       const by = { x: x - (old?.x ?? x), y: y - (old?.y ?? y) };
       return Math.hypot(by.x, by.y) > ROUNDING ? [by] : [];
     });
+    const drawn = last.size === size && last.recipes === recipes;
     const same = !added && !moves.length && last.known.size === here.length;
-    if (last.size === size && same) return last;
+    if (drawn && same) return last;
     // Tidied up, or that undone; what is dragged together moves as one.
     const rearranged = moves.some(
       ({ x, y }) => Math.hypot(x - moves[0].x, y - moves[0].y) > 1,
     );
     let { spread } = last;
-    if (last.size !== size || rearranged) spread = spreadNow();
+    if (!drawn || rearranged) spread = spreadNow();
     // What is pasted can be closer together than the rest. Not for one that is
     // placed by hand, or for a move: the canvas must not shift under the mouse.
     else if (added > 1) {
       spread = Math.max(added < ids.length ? spread : 1, spreadNow());
     }
-    return { size, spread, known: new Map(places) };
+    return { size, spread, recipes, known: new Map(places) };
   };
   const [{ view, initial }] = useState(() => {
     const last = views.get(level);
     // With another size it no longer shows the same.
     if (last?.size !== size) {
-      return { initial: { size, spread: spreadNow(), known: new Map(places) } };
+      const known = new Map(places);
+      return { initial: { size, spread: spreadNow(), recipes, known } };
     }
     // Machines can have come in while another level was open.
     const initial = grown(last);
@@ -647,7 +653,7 @@ function Graph({
     redo,
     selectAll: () => !building && setSelected(new Set(here.map((n) => n.id))),
     copy: () => copyText(plan, chosen()),
-    remove: () => update((p) => removeNodes(p, chosen())),
+    remove: () => update((p) => removeNodes(p, recipes, chosen())),
     save: () => void save(),
     leave: () => titles.length && onLeave(titles.length - 1),
     paste: (text) => {
@@ -786,7 +792,7 @@ function Graph({
       const id = handle.getAttribute("data-handleid")!;
       const { node: outpost, port } = portRef(node, id);
       const side = id.startsWith("in") ? "in" : "out";
-      update((p) => removePort(p, outpost, side, port));
+      update((p) => removePort(p, recipes, outpost, side, port));
     } else activate(target, client);
   };
 
@@ -806,7 +812,9 @@ function Graph({
     setMenu(null);
     const { id, index } = last.grip;
     update((p) =>
-      index === null ? disconnect(p, id) : removeWaypoint(p, id, index),
+      index === null
+        ? disconnect(p, recipes, id)
+        : removeWaypoint(p, id, index),
     );
   };
 
@@ -1022,7 +1030,12 @@ function Graph({
   const troubles = new Map<string, Problem[]>();
   /** Per connection. */
   const reasons = new Map<string, string>();
+  /** The connections that no longer fit a recipe, which nothing goes through. */
+  const misfits = new Set<string>();
   for (const problem of problems) {
+    if (problem.kind === "wrongPart") {
+      problem.connections.forEach((id) => misfits.add(id));
+    }
     for (const id of problem.nodes) {
       troubles.set(id, [...(troubles.get(id) ?? []), problem]);
     }
@@ -1149,7 +1162,12 @@ function Graph({
       const connected =
         optional(key) ||
         plan.connections.some(
-          ({ [end]: c }) => c.node === node.id && c.port === port && !c.inside,
+          ({ id, [end]: c }) =>
+            c.node === node.id &&
+            c.port === port &&
+            !c.inside &&
+            // What the port needs shows beside it, unless there is no port.
+            (used.has(port) || !misfits.has(id)),
         );
       const total = copy ? undefined : amount("ports", key);
       return {
@@ -1298,6 +1316,7 @@ function Graph({
       spread,
       selected: selected.has(c.from.node) || selected.has(c.to.node),
       highlighted: goal?.id === c.id,
+      misfit: misfits.has(c.id),
       built: building ? !!c.built : undefined,
       crowded: shown.length > CROWDED,
     },
@@ -1356,7 +1375,7 @@ function Graph({
     }
     // A drag, or one press of an arrow key, is over.
     if (dropped) endGroup();
-    if (removed.size) update((p) => removeNodes(p, removed));
+    if (removed.size) update((p) => removeNodes(p, recipes, removed));
   };
 
   const onConnectEnd: OnConnectEnd = (event, state) => {
@@ -1479,7 +1498,9 @@ function Graph({
       label: "edit.delete",
       danger: true,
       run: () =>
-        update((p) => removeNodes(p, inSelection ? chosen() : new Set([id]))),
+        update((p) =>
+          removeNodes(p, recipes, inSelection ? chosen() : new Set([id])),
+        ),
     });
     return items;
   };
@@ -1498,7 +1519,7 @@ function Graph({
     items.push({
       label: "deleteConnection",
       danger: true,
-      run: () => update((p) => disconnect(p, id)),
+      run: () => update((p) => disconnect(p, recipes, id)),
     });
     return items;
   };
@@ -1523,6 +1544,7 @@ function Graph({
       const known = amounts.map(q.parse).filter((n) => n !== null);
       return known.length < amounts.length ? null : q.text(known.reduce(q.add));
     };
+    const count = portCount(owner.kind, recipes, side);
     const linksOf = ({ port }: PortData) => {
       const isIt = (end: PortRef, as: Side) =>
         end.node === ref.node &&
@@ -1530,7 +1552,10 @@ function Graph({
         !!end.inside === !!ref.inside &&
         portSide(end, as) === side;
       return plan.connections.filter(
-        (c) => isIt(c.from, "out") || isIt(c.to, "in"),
+        (c) =>
+          (isIt(c.from, "out") || isIt(c.to, "in")) &&
+          // As in `ports`.
+          (port >= count || !misfits.has(c.id)),
       );
     };
     const through = (p: PortData) => {

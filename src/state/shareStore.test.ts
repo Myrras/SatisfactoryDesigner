@@ -92,7 +92,7 @@ function cut() {
 }
 
 /** An app of its own: each has its own copy of all the stores. */
-async function app(backend: Backend, plan: Plan, recipes = "Ore") {
+async function app(backend: Backend, plan: Plan, fingerprint = "ab12") {
   vi.resetModules();
   vi.doMock("../ipc/commands", async (original) => ({
     ...(await original<typeof Commands>()),
@@ -102,7 +102,7 @@ async function app(backend: Backend, plan: Plan, recipes = "Ore") {
   const { useFileStore, keepSaved } = await import("./fileStore");
   const { useShareStore, pointAt } = await import("./shareStore");
   const { useRecipeStore } = await import("./recipeStore");
-  const list = { recipes: [recipes], machines: [] } as unknown as RecipeList;
+  const list = { fingerprint } as RecipeList;
   useRecipeStore.setState({ list });
   usePlanStore.getState().reset(plan);
   useFileStore.setState({ ready: true });
@@ -221,7 +221,7 @@ test("brings together what both did while the line was gone", async () => {
   expect(b.share().status).toBe("reconnecting");
   a.add("a");
   b.add("b");
-  b.store().update((p) => removeNodes(p, new Set(["ours"])));
+  b.store().update((p) => removeNodes(p, new Map(), new Set(["ours"])));
   await wait();
   connectBoth(guest);
   await until(() => b.share().status === "connected");
@@ -274,7 +274,7 @@ test("says why it does not work", async () => {
 });
 
 test("ends on both sides when the game data differ", async () => {
-  b = await app(guest, sink("mine"), "Other ore");
+  b = await app(guest, sink("mine"), "cd34");
   void a.share().start();
   await until(() => a.share().status === "waiting");
   void b.share().join("code");

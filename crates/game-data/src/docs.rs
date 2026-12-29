@@ -40,6 +40,15 @@ impl Class {
         decimal(text).ok_or_else(|| format!("{}: {key} is \"{text}\"", self.id()))
     }
 
+    /// For what is divided by.
+    pub fn positive(&self, key: &str) -> Result<Q> {
+        let number = self.number(key)?;
+        if number > Q::default() {
+            return Ok(number);
+        }
+        Err(format!("{}: {key} is {number}", self.id()))
+    }
+
     pub fn int(&self, key: &str) -> Result<i64> {
         let number = self.number(key)?.to_string();
         let whole = number.parse();
@@ -89,8 +98,12 @@ pub fn classes(text: &str) -> impl Iterator<Item = &str> {
         .filter_map(|path| Some(path.rsplit_once('.')?.1))
 }
 
-/// `-1.321929` exactly.
+/// `-1.321929` exactly. No number in the file has over 32 characters; one of a
+/// million digits would keep the app busy for hours.
 pub fn decimal(text: &str) -> Option<Q> {
+    if text.len() > 64 {
+        return None;
+    }
     let (whole, decimals) = text.split_once('.').unwrap_or((text, ""));
     format!("{whole}{decimals}/1{}", "0".repeat(decimals.len()))
         .parse()

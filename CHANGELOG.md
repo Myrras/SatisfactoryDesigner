@@ -14,6 +14,11 @@ request adds its entry under `## [Unreleased]`.
 
 - Sliders for the size of factories and of waypoints, next to the one for icons,
   under Settings, General. Icons on the canvas can grow along with the factories.
+- Load the game data from your own game, under Settings, Game data. After an update
+  of the game you can use its new recipes without waiting for a new version of the
+  app. Factories keep machines whose recipe is gone, and you can always go back to
+  the built-in data. In the open factory, an imported machine that the app did not
+  know gets its connections at the right ports.
 
 ### Changed
 
@@ -23,6 +28,11 @@ request adds its entry under `## [Unreleased]`.
 - Zoomed out, a factory shows large icons of what goes in and what it makes, with
   the number of machines clearly below its own icon. This starts sooner, and the
   name stays above them for as long as you can read it.
+- A connection that no longer fits its recipe, because an update of the game changed
+  the parts, is marked as a problem and left out of the numbers. Before, it counted
+  as if nothing had changed.
+- Sharing a factory needs the same game data on both sides, power and sink points
+  included.
 
 ## [0.1.2] - 2026-12-29
 

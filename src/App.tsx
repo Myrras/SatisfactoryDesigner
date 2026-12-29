@@ -5,6 +5,8 @@ import Canvas from "./components/Canvas";
 import Settings from "./components/Settings";
 import SummaryPanel from "./components/SummaryPanel";
 import { languageUse, toIpcError } from "./ipc/commands";
+import { t } from "./lib/i18n";
+import { keepIcons } from "./lib/icons";
 import { logErr } from "./lib/log";
 import { keepCalculated } from "./state/calculation";
 import { keepSaved, useFileStore } from "./state/fileStore";
@@ -32,6 +34,12 @@ export default function App() {
   const language = useSettingsStore((s) => s.language);
 
   useEffect(() => void loadSettings(), [loadSettings]);
+
+  const broken = list?.gameData.source === "broken";
+  useEffect(() => {
+    const { notice, notify } = useFileStore.getState();
+    if (ready && broken && !notice) notify(t("gameData.broken"));
+  }, [ready, broken]);
 
   const checking = useSettingsStore((s) => s.loaded && s.settings.checkUpdates);
   // Once the factory is open, whose own message goes first.
@@ -74,12 +82,14 @@ export default function App() {
   useEffect(() => (ready ? keepSaved() : undefined), [ready]);
 
   useEffect(() => keepSummarised(), []);
+  useEffect(() => keepIcons(), []);
 
   const solver = useSolver();
   const shown = ready && !!list;
+  // Again with other game data, which `list` stands for.
   useEffect(
     () => (shown ? keepCalculated(solver) : undefined),
-    [shown, solver],
+    [shown, solver, list],
   );
 
   const failure = error ?? loadError;

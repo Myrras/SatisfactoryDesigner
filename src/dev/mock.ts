@@ -5,7 +5,13 @@
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 
-import type { MachineInfo, Recipe, Settings, Summary } from "../ipc/types";
+import type {
+  MachineInfo,
+  Recipe,
+  RecipeList,
+  Settings,
+  Summary,
+} from "../ipc/types";
 import type { CalcResult, Plan } from "../plan/types";
 import { DEFAULTS } from "../state/settingsStore";
 
@@ -103,6 +109,14 @@ const machines: MachineInfo[] = [
   machine("Storage Container"),
   machine("Industrial Storage Container"),
 ];
+
+const list = (gameData: RecipeList["gameData"]): RecipeList => ({
+  iconDir: "/game/icons/",
+  recipes,
+  machines,
+  gameData,
+  fingerprint: "",
+});
 
 /** A small factory to try things on. */
 const node = (
@@ -205,7 +219,10 @@ export function mockTauri(): void {
         settings = (args as { settings: Settings }).settings;
         return null;
       case "recipe_list":
-        return { iconDir: "/game/icons/", recipes, machines };
+      case "game_data_reset":
+        return list({ source: "builtIn" });
+      case "game_data_load":
+        return list({ source: "own", loadedAt: Date.now() });
       case "plan_calculate":
         return result;
       case "plan_summary":

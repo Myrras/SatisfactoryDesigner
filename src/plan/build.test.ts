@@ -55,7 +55,7 @@ test("checks off a machine or a line, and undoes that", () => {
   const both = toggleBuilt(machine, "connection", "b");
   expect(built(both)).toEqual(["ore", "b"]);
   // The flag goes with the line.
-  expect(built(disconnect(both, "b"))).toEqual(["ore"]);
+  expect(built(disconnect(both, new Map(), "b"))).toEqual(["ore"]);
 });
 
 test("checks off an outpost by what is in it, however deep", () => {
