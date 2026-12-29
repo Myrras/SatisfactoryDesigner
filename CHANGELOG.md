@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-29
+
 ### Added
 
 - World map: show the map of the game behind the top level of your factory, and drag
