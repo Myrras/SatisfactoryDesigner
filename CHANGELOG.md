@@ -14,8 +14,6 @@ request adds its entry under `## [Unreleased]`.
 
 - Sliders for the size of factories and of waypoints, next to the one for icons,
   under Settings, General. Icons on the canvas can grow along with the factories.
-- Save a picture of your factory, or of the outpost you have open, as a PNG to
-  share, with **Export picture** in the menu.
 
 ### Changed
 
@@ -25,6 +23,13 @@ request adds its entry under `## [Unreleased]`.
 - Zoomed out, a factory shows large icons of what goes in and what it makes, with
   the number of machines clearly below its own icon. This starts sooner, and the
   name stays above them for as long as you can read it.
+
+## [0.2.1] - 2026-12-29
+
+### Added
+
+- Save a picture of your factory, or of the outpost you have open, as a PNG to
+  share, with **Export picture** in the menu.
 
 ## [0.2.0] - 2026-12-29
 
