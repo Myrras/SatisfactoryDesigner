@@ -105,7 +105,7 @@ const backend = async (
 ) => {
   if (command === "settings_load") return { ...DEFAULTS, checkUpdates };
   if (command === "recipe_list") {
-    return { iconDir: "/icons", recipes, machines };
+    return { iconDir: "/icons/", recipes, machines };
   }
   if (command === "plan_calculate") return numbers;
   if (command === "plan_load") return { plan: stored, damaged };

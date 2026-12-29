@@ -10,6 +10,10 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The icons of parts and machines show on Windows.
+
 ## [0.1.0] - 2026-12-29
 
 ### Added

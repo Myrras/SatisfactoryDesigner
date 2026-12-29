@@ -13,4 +13,4 @@ const OURS: Record<string, string> = {
 
 /** Icon of a part, machine or outpost; the "any part" icon for `""`. */
 export const iconSrc = (iconDir: string, name: string): string =>
-  OURS[name] ?? convertFileSrc(`${iconDir}/${name.replace(/ /g, "_")}.png`);
+  OURS[name] ?? convertFileSrc(`${iconDir}${name.replace(/ /g, "_")}.png`);

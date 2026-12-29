@@ -154,6 +154,14 @@ struct Raw {
     recipes: Vec<Value>,
 }
 
+/// Folder of the icons, for the UI to put a file name behind. It ends in the
+/// separator of the OS: Tauri's resource folder is `\\?\C:\…` on Windows, and in
+/// such a path `/` is an ordinary character.
+pub fn icon_dir(game_dir: &Path) -> String {
+    let dir = game_dir.join("icons").join("");
+    dir.to_string_lossy().into_owned()
+}
+
 /// Entry by entry, so an error can name the entry it came from.
 fn entries<T: DeserializeOwned>(
     section: &'static str,

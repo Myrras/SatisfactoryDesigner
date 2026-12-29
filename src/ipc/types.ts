@@ -58,6 +58,7 @@ export interface MachineInfo {
 }
 
 export interface RecipeList {
+  /** Ends in the separator of the OS. */
   iconDir: string;
   recipes: Recipe[];
   machines: MachineInfo[];
