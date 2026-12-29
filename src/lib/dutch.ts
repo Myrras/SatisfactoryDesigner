@@ -64,6 +64,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "cost.power": "Stroomverbruik (×)",
   "cost.recipes": "Kosten van recepten (×)",
   count: "Aantal",
+  cubicPerMinute: "m³/min",
   damaged: "Je opgeslagen fabriek kon niet worden gelezen.",
   "defaults.title": "Standaard voor machines",
   deleteConnection: "Verbinding verwijderen",
@@ -76,6 +77,9 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "draw.undo": "Je laatste tekening ongedaan maken",
   "draw.unseen":
     "De app van je vriend is een oudere versie, die geen tekeningen laat zien. Al het andere werkt.",
+  each: "elk",
+  eachGives: "Elk geeft",
+  eachTakes: "Elk neemt op",
   "edit.copy": "Kopiëren",
   "edit.cut": "Knippen",
   "edit.delete": "Verwijderen",
@@ -120,6 +124,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "grid.x": "Horizontaal",
   "grid.y": "Verticaal",
   goToFriend: "Naar je vriend gaan",
+  groupTotal: "Totaal van deze groep",
   groupIntoOutpost: "Samenvoegen tot buitenpost",
   heldHelp:
     "De verbonden machines houden deze tegen. Kies de rekenmethode “{solver}” in de instellingen om te zien om welk onderdeel het gaat.",
@@ -177,6 +182,8 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   markBuilt: "Markeren als gebouwd",
   markNotBuilt: "Markeren als niet gebouwd",
   menu: "Menu",
+  most: "max",
+  needed: "nodig",
   negativeHelp:
     "De ingevulde waarden passen alleen als dit achteruit draait, dus er staat een getal onder nul. Wijzig een van de waarden eromheen.",
   noBackups: "Nog geen back-ups",
@@ -322,6 +329,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
     "De lettertypes en iconen van de afbeelding zijn niet geladen.",
   perMinute: "Onderdelen per minuut",
   "perMinute.short": "/min",
+  pipe: "Pijp",
   portUnused: "Op deze poort is niets aangesloten, binnen noch buiten.",
   power: "Stroom",
   "power.boost": "Boost",
@@ -490,6 +498,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "update.onStart": "Bij het starten controleren op updates",
   "update.open": "Downloadpagina openen",
   "update.openFailed": "Kon de downloadpagina niet openen",
+  upTo: "tot",
   variant: "Variant",
   waitsHelp:
     "Dit hangt af van de blauwdruk “{name}”, en de inhoud daarvan heeft nog geen getallen. Open die blauwdruk en los het probleem daar op.",

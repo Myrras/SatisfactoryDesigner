@@ -62,6 +62,8 @@ export interface RecipeList {
   iconDir: string;
   recipes: Recipe[];
   machines: MachineInfo[];
+  /** The parts that go through pipes, and are counted in m³. */
+  fluids: string[];
   /** Where the data come from: the app, or the game of the user. */
   gameData:
     | { source: "builtIn" }

@@ -112,6 +112,7 @@ const designs: Outcome = {
 const list: RecipeList = {
   iconDir: "/icons/",
   machines: [],
+  fluids: [],
   recipes: [
     recipe("Iron Ingot", "Iron Ore", "Iron Ingot"),
     recipe("Pure Iron Ingot", "Iron Ore", "Iron Ingot"),

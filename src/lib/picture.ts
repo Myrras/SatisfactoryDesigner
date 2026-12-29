@@ -19,6 +19,7 @@ const CONTENT = [
   ".react-flow__node *",
   ".react-flow__edge path",
   ".react-flow__edgelabel-renderer [data-connection]",
+  "[data-total]",
 ].join();
 
 /** Floor around the factory, and the width of its tiles. */

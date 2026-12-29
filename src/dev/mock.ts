@@ -115,6 +115,7 @@ const list = (gameData: RecipeList["gameData"]): RecipeList => ({
   iconDir: "/game/icons/",
   recipes,
   machines,
+  fluids: [],
   gameData,
   fingerprint: "",
 });

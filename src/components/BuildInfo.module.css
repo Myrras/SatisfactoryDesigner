@@ -1,0 +1,206 @@
+/* All as large as fits in `--wide`, see `MachineNode`. */
+.count {
+  --most: 36;
+
+  grid-area: 3 / 1;
+  font-family: var(--font-condensed);
+  font-size: min(
+    var(--most) * var(--u),
+    calc((var(--wide) - 40) * 1.85 * var(--u) / var(--chars))
+  );
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.count[data-mismatch] {
+  justify-self: start;
+  padding: 0 calc(3 * var(--u));
+  margin-left: calc(-3 * var(--u));
+  border-radius: var(--radius-sm);
+}
+
+/* In the place of the building, see `MachineNode`. */
+.entered {
+  grid-area: 3 / 2;
+  padding: 0 calc(3 * var(--u));
+  background: var(--node-field);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-condensed);
+  font-size: min(18 * var(--u), calc(36 * 1.85 * var(--u) / var(--chars)));
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Below the number: there is no room beside it. */
+.entered small {
+  display: block;
+  font-size: calc(11 * var(--u));
+  text-align: center;
+}
+
+.each {
+  grid-area: 4 / 1 / auto / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-condensed);
+  font-size: calc(16 * var(--u));
+  font-weight: 700;
+  line-height: calc(18 * var(--u));
+  white-space: nowrap;
+}
+
+.each[data-long] {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* With more rows below it. */
+.count[data-long] {
+  --most: 31;
+}
+
+.count[data-many] {
+  --most: 29;
+}
+
+.each[data-many] {
+  font-size: calc(15 * var(--u));
+  line-height: calc(16 * var(--u));
+}
+
+.clock {
+  padding: 0 calc(4 * var(--u));
+  color: var(--node);
+  background: var(--node-muted);
+  border-radius: var(--radius-sm);
+}
+
+/* Something to set by hand. */
+.clock[data-changed] {
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+
+.far {
+  display: none;
+}
+
+.rates {
+  font-size: min(
+    16 * var(--u),
+    calc(var(--wide) * 1.95 * var(--u) / var(--chars))
+  );
+}
+
+.each small {
+  color: var(--node-muted);
+  font-size: 0.75em;
+  font-weight: 600;
+}
+
+/* Not inline: an exported picture takes the `src` off, and with it the size. */
+.rates img {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.15em;
+  background: var(--chip);
+  border-radius: calc(3 * var(--u));
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+:global([data-far]) .count {
+  justify-self: center;
+  margin-left: 0;
+  font-size: min(
+    40 * var(--u),
+    calc((var(--wide) - 30) * 1.85 * var(--u) / var(--chars))
+  );
+}
+
+:global([data-far]) .each {
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+  align-items: center;
+}
+
+:global([data-far]) .each[data-many] {
+  gap: 0;
+}
+
+:global([data-far]) .clock {
+  font-size: min(
+    23 * var(--u),
+    calc((var(--wide) - 8) * 1.7 * var(--u) / var(--chars))
+  );
+  line-height: 1.05;
+}
+
+:global([data-far]) .far {
+  display: inline;
+}
+
+:global([data-far]) .near {
+  display: none;
+}
+
+:global([data-far]) .rates {
+  font-size: min(
+    18 * var(--u),
+    calc(var(--wide) * 1.95 * var(--u) / var(--glanced, var(--chars)))
+  );
+}
+
+:global([data-far]) .through {
+  font-size: min(
+    32 * var(--u),
+    calc(var(--wide) * 1.85 * var(--u) / var(--chars))
+  );
+  line-height: 1;
+}
+
+:global([data-far]) .each[data-many] .through {
+  font-size: min(
+    20 * var(--u),
+    calc(var(--wide) * 1.85 * var(--u) / var(--chars))
+  );
+}
+
+/* Then only how many, and how fast. */
+:global([data-far]:not([data-named])) .count {
+  grid-area: 2 / 1;
+  font-size: min(
+    42 * var(--u),
+    calc(var(--wide) * 1.85 * var(--u) / var(--chars))
+  );
+}
+
+:global([data-far]:not([data-named])) .entered {
+  grid-area: 1 / 1;
+  justify-self: center;
+  font-size: min(22 * var(--u), calc(48 * 1.85 * var(--u) / var(--chars)));
+}
+
+:global([data-far]:not([data-named])) .entered small {
+  display: inline;
+  font-size: 0.75em;
+}
+
+:global([data-far]:not([data-named])) .each {
+  grid-area: 3 / 1;
+}
+
+:global([data-far]:not([data-named])) .clock {
+  font-size: min(
+    30 * var(--u),
+    calc((var(--wide) - 8) * 1.7 * var(--u) / var(--chars))
+  );
+}
+
+:global([data-far]:not([data-named])) .rates {
+  display: none;
+}

@@ -558,16 +558,22 @@ export const FILMS = {
     before: (page) =>
       page.drag([
         [580, 460],
-        [820, 460],
+        [880, 460],
       ]),
     run: async (page) => {
       const listed = (text) =>
         page.middle(
-          `[...document.querySelectorAll("aside button")].findLast((b) => b.innerText.includes("${text}"))`,
+          `[...document.querySelectorAll("aside button")].find((b) => b.innerText.startsWith("${text}"))`,
         );
       await page.click(await page.button("Build mode"));
+      await page.move([800, 440]);
+      await page.say("How many to place, how fast, and on which belt");
+      await page.hold(2200);
+      await page.move(await page.query("[data-total]"));
+      await page.say("Σ: what lines carry together, for the belt between them");
+      await page.hold(2200);
       await page.say("Click what you have built");
-      await page.hold(500);
+      await page.hold(300);
       await page.click(await page.machine("ore"));
       await page.click(await page.query('[data-connection="ore > ingot"]'));
       await page.click(await page.machine("ingot"));

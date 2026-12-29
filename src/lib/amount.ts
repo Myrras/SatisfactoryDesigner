@@ -1,4 +1,5 @@
 import type { NumberFormat } from "../ipc/types";
+import * as q from "./fraction";
 
 export const TWO_DECIMALS: NumberFormat = {
   style: "decimal",
@@ -45,3 +46,22 @@ export function formatAmount(
   const whole = (units / scale).toLocaleString("en-US");
   return `${sign}${whole}${fraction && `.${fraction}`}`;
 }
+
+/** Whether the text of an amount is not exactly it. */
+export function isRounded(amount: string, format?: NumberFormat): boolean {
+  // Fractions have no sign: compare the sizes.
+  const size = (text: string) => q.parse(text.replace(/^-|,/g, ""));
+  const shown = size(formatAmount(amount, format));
+  return !shown || !q.same(size(amount)!, shown);
+}
+
+/** With `≈` in front if it is rounded, for what is built after it. */
+export const formatHonest = (amount: string, format?: NumberFormat) =>
+  `${isRounded(amount, format) ? "≈" : ""}${formatAmount(amount, format)}`;
+
+/** As exact as the game takes a clock speed. Up: never too slow. */
+export const CLOCK: NumberFormat = {
+  style: "decimal",
+  decimals: 4,
+  rounding: "up",
+};

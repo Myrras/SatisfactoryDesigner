@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { formatAmount } from "./amount";
+import { CLOCK, formatAmount, formatHonest } from "./amount";
 
 test("shows at most two decimals", () => {
   const cases = {
@@ -62,4 +62,15 @@ test("shows the exact fraction", () => {
   const fraction = { ...decimal(2), style: "fraction" as const };
   expect(formatAmount("-50/3", fraction)).toBe("-50/3");
   expect(formatAmount("30/1", fraction)).toBe("30");
+});
+
+test("says when a number is rounded", () => {
+  expect(formatHonest("75/2")).toBe("37.5");
+  expect(formatHonest("50/3")).toBe("≈16.67");
+  expect(formatHonest("1600")).toBe("1,600");
+  expect(formatHonest("-50/3")).toBe("≈-16.67");
+  // A clock speed as exact as the game takes it, and never too low.
+  expect(formatHonest("100/3", CLOCK)).toBe("≈33.3334");
+  expect(formatHonest("1375/20", CLOCK)).toBe("68.75");
+  expect(formatHonest("50/3", { ...CLOCK, style: "fraction" })).toBe("50/3");
 });

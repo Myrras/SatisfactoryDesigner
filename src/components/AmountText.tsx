@@ -1,5 +1,5 @@
 import type { Place } from "../ipc/types";
-import { formatAmount } from "../lib/amount";
+import { formatAmount, formatHonest } from "../lib/amount";
 import { useT } from "../lib/i18n";
 import { useSettingsStore } from "../state/settingsStore";
 
@@ -8,11 +8,14 @@ export default function AmountText({
   amount,
   place,
   reason,
+  honest,
 }: {
   amount: string | null;
   place: Place;
   /** Why it is missing, or not what was asked for. */
   reason?: string;
+  /** Say so if it is rounded. */
+  honest?: boolean;
 }) {
   const t = useT();
   const format = useSettingsStore((s) => s.settings.numbers[place]);
@@ -32,7 +35,9 @@ export default function AmountText({
           : [formatAmount(amount, hover), reason].filter(Boolean).join("\n")
       }
     >
-      {amount === null ? "?" : formatAmount(amount, format)}
+      {amount === null
+        ? "?"
+        : (honest ? formatHonest : formatAmount)(amount, format)}
     </span>
   );
 }

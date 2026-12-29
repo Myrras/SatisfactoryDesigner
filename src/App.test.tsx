@@ -114,6 +114,7 @@ const recipeList = (all = recipes): RecipeList => ({
   iconDir: "/icons/",
   recipes: all,
   machines,
+  fluids: ["Water"],
   gameData,
   fingerprint: "",
 });
@@ -1632,6 +1633,13 @@ test("marks a limit that is reached, and in manual mode a value that differs", a
     nodes: oreAndPlate.nodes.map((n) => ({ ...n, limit: "2" })),
   };
   numbers = { ...noNumbers, values: { ore: "2", plate: "3/2" } };
+  const summed = { clock: "100", power: null, inputPoints: "0", cost: [] };
+  const plate = { ...summed, count: "3/2", outputPoints: "0" };
+  invoke.mockImplementation(async (command: string, args?: never) =>
+    command === "plan_summary"
+      ? { nodes: { plate }, parts: [] }
+      : backend(command, args),
+  );
   await canvas();
   const limit = (name: string) => screen.getByLabelText(`Limit: ${name}`);
   expect(limit("Ore")).toHaveAttribute("data-reached");
@@ -1648,6 +1656,16 @@ test("marks a limit that is reached, and in manual mode a value that differs", a
   expect(screen.getByText("1.5").parentElement).toHaveAttribute(
     "data-mismatch",
   );
+
+  // Also when building after it, where the limit itself does not show.
+  act(() => usePlanStore.setState({ building: true }));
+  const count = await screen.findByText("2×");
+  expect(count).toHaveAttribute("data-mismatch");
+  expect(count).toHaveAttribute(
+    "title",
+    expect.stringMatching(/You entered 2,/),
+  );
+  expect(screen.getByText("≠ 2")).toBeInTheDocument();
 });
 
 test("adds up what the panel asks for, and remembers the panel", async () => {
@@ -1772,6 +1790,78 @@ test("checks off what is built in build mode, and edits nothing", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Done" }));
   expect(panel).not.toBeInTheDocument();
   expect(document.querySelector("[data-built]")).toBeNull();
+});
+
+test("tells in build mode what to place, and not outside it", async () => {
+  stored = {
+    ...oreAndPlate,
+    nodes: oreAndPlate.nodes.map((n) => ({ ...n, limit: "9/4" })),
+  };
+  const [ore, plate] = stored.nodes.map((n) => n.id);
+  const [from, to] = [ore, plate].map((id) => ({ node: id, port: 0 }));
+  stored.connections = [{ id: "line", from, to, part: "Ore" }];
+  numbers = {
+    ...noNumbers,
+    values: { [ore]: "9/4", [plate]: "9/4" },
+    flows: { line: "1300" },
+    ports: { [`${ore}:out:0`]: "45", [`${plate}:out:0`]: "7" },
+  };
+  const machine = { clock: "100", power: null, inputPoints: "0" };
+  const summed = { ...machine, count: "9/4", outputPoints: "0", cost: [] };
+  invoke.mockImplementation(async (command: string, args?: never) =>
+    command === "plan_summary"
+      ? { nodes: { [ore]: summed, [plate]: summed }, parts: [] }
+      : backend(command, args),
+  );
+  await canvas();
+  const text = (id: string) =>
+    document.querySelector(`.react-flow__node[data-id="${id}"]`)!.textContent;
+  expect(text(ore)).toContain("2.25");
+
+  act(() => usePlanStore.setState({ building: true }));
+  expect(text(ore)).toContain("3×75%");
+  expect(text(ore)).toContain("each 15/min");
+  expect(text(plate)).toContain("each ≈2.33/min");
+  expect(text(ore)).not.toContain("2.25");
+  // jsdom draws no lines: as the list has it.
+  const panel = screen.getByRole("complementary", { name: "Build mode" });
+  await userEvent.click(within(panel).getByRole("button", { name: /^Ore/ }));
+  expect(within(panel).getByText("2× Mk.5")).toBeInTheDocument();
+
+  act(() => usePlanStore.setState({ building: false }));
+  expect(text(ore)).toContain("2.25");
+});
+
+test("shows in build mode what the lines of a group carry together", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [ore, plate, { ...plate, id: "second", y: plate.y + 200 }],
+    connections: [plate.id, "second"].map((id) => ({
+      id: `to ${id}`,
+      from: { node: ore.id, port: 0 },
+      to: { node: id, port: 0 },
+      part: "Ore",
+    })),
+  };
+  const flows = { [`to ${plate.id}`]: "45", "to second": "45" };
+  numbers = { ...noNumbers, flows };
+  await canvas();
+  expect(screen.queryByTitle(/^Total of this group/)).not.toBeInTheDocument();
+
+  act(() => usePlanStore.setState({ building: true }));
+  const total = screen.getByTitle(/^Total of this group: 90\/min Ore/);
+  expect(total).toHaveTextContent("Mk.290/min");
+  // It is no line to check off.
+  await userEvent.click(total);
+  expect(planNow().connections.some((c) => c.built)).toBe(false);
+  const panel = screen.getByRole("complementary", { name: "Build mode" });
+  await userEvent.click(
+    within(panel).getByRole("button", { name: /^Ore.*2×/ }),
+  );
+  expect(
+    within(panel).getByText("Total of this group: 90/min"),
+  ).toBeInTheDocument();
 });
 
 test("shares the factory with a code, and stops again", async () => {

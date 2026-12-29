@@ -31,9 +31,11 @@ import {
 import { LOOP } from "../lib/route";
 import {
   canvasFinder,
+  groupTotals,
   isBuilt,
   isMachine,
   progress,
+  toBuild,
   toggleBuilt,
 } from "../plan/build";
 import { copyText, pasteText } from "../plan/clipboard";
@@ -117,6 +119,7 @@ import PortPanel, { type Panel } from "./PortPanel";
 import { useEditKeys, type EditActions } from "./useEditKeys";
 import { useNoNumbers } from "./useNoNumbers";
 import { useStable } from "./useStable";
+import Totals from "./Totals";
 import WorldMap from "./WorldMap";
 import styles from "./Canvas.module.css";
 
@@ -386,7 +389,12 @@ export default function Canvas(props: RecipeList) {
       </ReactFlowProvider>
       <div className={styles.side} data-below={level !== null || undefined}>
         {building && (
-          <BuildPanel iconDir={props.iconDir} recipes={recipes} onShow={show} />
+          <BuildPanel
+            iconDir={props.iconDir}
+            fluids={props.fluids}
+            recipes={recipes}
+            onShow={show}
+          />
         )}
         {listing && !building && (
           <ProblemPanel
@@ -407,6 +415,7 @@ function Graph({
   recipes: list,
   known: recipes,
   machines,
+  fluids: fluid,
   goal,
   onGoalSeen,
   problems,
@@ -463,6 +472,7 @@ function Graph({
     [recipes, machines],
   );
   const context = { ...known, multipliers: plan.multipliers };
+  const fluids = useMemo(() => new Set(fluid), [fluid]);
   const defaults = useSettingsStore((s) => s.settings.machines);
 
   const root = useRef<HTMLDivElement>(null);
@@ -1262,6 +1272,24 @@ function Graph({
       all: machines.all + lines.all,
     };
   };
+  const summed = useSummaryStore((s) =>
+    building ? s.summary?.nodes : undefined,
+  );
+  const buildOf = (node: PlanNode) =>
+    // Without a calculation the limits are all there is.
+    building && result && (node.kind.type !== "outpost" || node.kind.blueprint)
+      ? toBuild(
+          node,
+          context,
+          fluids,
+          amount("values", node.id),
+          summed?.[node.id],
+          {
+            in: ports(node, "in"),
+            out: ports(node, "out"),
+          },
+        )
+      : undefined;
   const spoken = (node: PlanNode) => {
     const { name } = describe(node);
     const built = builtOf(node);
@@ -1282,6 +1310,7 @@ function Graph({
       ...describe(node),
       outpost: !isMachine(node),
       built: builtOf(node),
+      build: buildOf(node),
       in: ports(node, "in"),
       out: ports(node, "out"),
       limit: hasLimit(node.kind) ? node.limit : null,
@@ -1386,9 +1415,15 @@ function Graph({
       highlighted: goal?.id === c.id,
       misfit: misfits.has(c.id),
       built: building ? !!c.built : undefined,
+      fluid: fluids.has(c.part),
       crowded: shown.length > CROWDED,
     },
   }));
+
+  const totals =
+    building && result && result !== "unknown"
+      ? groupTotals(plan, result.flows).filter((g) => g.level === level)
+      : [];
 
   /** The arrow keys step as far on the plan as React Flow does on the screen. */
   const stepped = (id: string, to: Point): Point => {
@@ -1745,6 +1780,14 @@ function Graph({
         >
           <Floor spread={spread} />
           {mapped && <WorldMap iconDir={iconDir} spread={spread} />}
+          {totals.length > 0 && (
+            <Totals
+              totals={totals}
+              nodes={nodes}
+              edges={edges}
+              iconDir={iconDir}
+            />
+          )}
           <Drawings level={level} spread={spread} />
           <FriendPointer level={level} spread={spread} />
         </ReactFlow>

@@ -1,6 +1,10 @@
 /** The geometry of a connection, from the source's right to the target's left. */
 
+import { getBezierPath, Position } from "@xyflow/react";
+
+import type { Settings } from "../ipc/types";
 import type { Point } from "../plan/types";
+import { SCALE, toPlan, toView } from "./view";
 
 /** How far a line sticks out of a port before it turns. */
 const STUB = 20;
@@ -185,4 +189,57 @@ export function halfway(points: Point[]): Point {
     left -= length;
   }
   return points[0];
+}
+
+/** Which waypoint carries the label. The others are small handles. */
+export const labelledOf = (waypoints: Point[]) =>
+  Math.floor((waypoints.length - 1) / 2);
+
+/** A line on the canvas, for machines of this size, and where its label goes. */
+export function drawLine(
+  style: Settings["connectionStyle"],
+  size: number,
+  source: Point,
+  target: Point,
+  waypoints: Point[] = [],
+  self = false,
+): { path: string; middle: Point; label: Point } {
+  const line = (path: string, middle: Point) => ({
+    path,
+    middle,
+    label: waypoints[labelledOf(waypoints)] ?? middle,
+  });
+  if (style !== "curves") {
+    const route = style === "2d" ? route2d : routeDirect;
+    const points = route(
+      toPlan(source, size),
+      toPlan(target, size),
+      waypoints.map((p) => toPlan(p, size)),
+      self,
+    ).map((p) => toView(p, size));
+    return line(linePath(points), halfway(points));
+  }
+  const [path, x, y] = getBezierPath({
+    sourceX: source.x,
+    sourceY: source.y,
+    sourcePosition: Position.Right,
+    targetX: target.x,
+    targetY: target.y,
+    targetPosition: Position.Left,
+  });
+  if (waypoints.length) {
+    return line(curvePath(source, target, waypoints), { x, y });
+  }
+  if (!self) return line(path, { x, y });
+  // A machine feeding itself would draw a line straight behind it: loop below.
+  const middle = {
+    x: (source.x + target.x) / 2,
+    y: Math.max(source.y, target.y) + LOOP * SCALE * size,
+  };
+  return line(
+    `M ${source.x},${source.y} ` +
+      `C ${source.x + 100},${source.y} ${source.x + 100},${middle.y} ${middle.x},${middle.y} ` +
+      `S ${target.x - 100},${target.y} ${target.x},${target.y}`,
+    middle,
+  );
 }
