@@ -1,0 +1,385 @@
+/**
+ * Building one factory with a friend: the host's plan is shared over a line
+ * that the backend keeps, and the guest gets it in place of its own until it
+ * leaves. See `plan/shared` for how changes come together.
+ */
+
+import { create } from "zustand";
+import * as Y from "yjs";
+
+import type { Invite } from "../ipc/types";
+import {
+  shareJoin,
+  shareNext,
+  shareSend,
+  shareStart,
+  shareStop,
+  toIpcError,
+} from "../ipc/commands";
+import { logErr } from "../lib/log";
+import { readPlan, SharedPlan } from "../plan/shared";
+import type { Plan, Point } from "../plan/types";
+import { useFileStore } from "./fileStore";
+import { usePlanStore, type PlanState } from "./planStore";
+import { useRecipeStore } from "./recipeStore";
+
+/** Where the mouse of the friend is. */
+interface Friend {
+  /** The outpost that is open there, `null` for the top level. */
+  level: string | null;
+  /** On the plan; `null` while the mouse is off the canvas. */
+  at: Point | null;
+}
+
+/** Each is the end of a text key `SHARE_…`, as is `reason`. */
+type ShareStatus =
+  "off" | "starting" | "waiting" | "joining" | "connected" | "reconnecting";
+
+interface ShareState {
+  status: ShareStatus;
+  /** For the friend, while hosting. */
+  invite: Invite | null;
+  /** Why it ended or could not begin, or what happened. */
+  reason: string | null;
+  friend: Friend | null;
+  /** What a guest had when it ended, to keep a copy of. */
+  copy: Plan | null;
+  /** Goes up when the plan makes way for another one. */
+  session: number;
+  /** The panel shows. */
+  open: boolean;
+  show: (open: boolean) => void;
+  start: () => Promise<void>;
+  join: (code: string) => Promise<void>;
+  /** End it, or call off what is not there yet. */
+  stop: () => void;
+}
+
+/** How long changes and mouse moves are gathered before they are sent. */
+const GATHER_MS = 50;
+/** After the end, for what is still on its way: closing drops it. */
+const LINGER_MS = 1000;
+
+/** The first byte of a message. */
+const HELLO = 0;
+/** What one side has, and the answer to that: what it lacks. */
+const STATE = 1;
+const ANSWER = 2;
+const UPDATE = 3;
+const POINTER = 4;
+
+interface Live {
+  host: boolean;
+  shared: SharedPlan;
+  /** The friend is there and has the same game data. */
+  ready: boolean;
+  /** What a guest had open before, once the plan of the host is there. */
+  own: Pick<PlanState, "plan" | "past" | "future"> | null;
+  outbox: { kind: number; body: Uint8Array }[];
+  sending: boolean;
+  pointer: Friend;
+  detach: () => void;
+}
+
+/** What goes on now. Whatever waited compares it, to see if it still counts. */
+let live: Live | null = null;
+
+export const useShareStore = create<ShareState>((set) => ({
+  status: "off",
+  invite: null,
+  reason: null,
+  friend: null,
+  copy: null,
+  session: 0,
+  open: false,
+  show: (open) => set({ open }),
+  start: () => begin(true, shareStart),
+  join: (code) => begin(false, () => shareJoin(code).then(() => null)),
+  stop: () => {
+    if (live) finish(live, null);
+  },
+}));
+const set = useShareStore.setState;
+
+const encode = (value: unknown) =>
+  new TextEncoder().encode(JSON.stringify(value));
+const decode = (body: Uint8Array): unknown =>
+  JSON.parse(new TextDecoder().decode(body));
+
+/** The same on both sides if the numbers will be too. */
+async function gameData() {
+  const { list } = useRecipeStore.getState();
+  const text = encode([list?.recipes, list?.machines]);
+  const hash = await crypto.subtle.digest("SHA-256", text);
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16)).join(" ");
+}
+
+/** Whether the own plan is on disk, before anything takes its place. */
+async function keepOwn() {
+  const file = useFileStore.getState;
+  while (usePlanStore.getState().plan !== file().saved) {
+    const { plan } = usePlanStore.getState();
+    await file().save();
+    if (file().saved !== plan) return false;
+  }
+  return true;
+}
+
+function post(at: Live, kind: number, body: Uint8Array) {
+  const last = at.outbox[at.outbox.length - 1];
+  if (last?.kind === kind && kind === UPDATE) {
+    last.body = Y.mergeUpdates([last.body, body]);
+  } else if (last?.kind === kind && kind === POINTER) last.body = body;
+  else at.outbox.push({ kind, body });
+  void sendAll(at);
+}
+
+/** One by one: the order counts, and more than fits waits here, put together. */
+async function sendAll(at: Live) {
+  if (at.sending) return;
+  at.sending = true;
+  try {
+    for (let next; (next = at.outbox.shift());) {
+      const message = new Uint8Array(next.body.length + 1);
+      message[0] = next.kind;
+      message.set(next.body, 1);
+      await shareSend(message);
+    }
+  } catch (e) {
+    const { kind, message } = toIpcError(e);
+    logErr("share_send", message);
+    finish(at, kind === "tooLarge" ? kind : "failed");
+  }
+  at.sending = false;
+}
+
+/** What the user changed goes in before anything else does. */
+const flush = ({ shared }: Live) => shared.write(usePlanStore.getState().plan);
+
+/** Let the plan store work with the document, until `detach`. */
+function attach(at: Live) {
+  const { shared } = at;
+  const { history, doc } = shared;
+  const travel = (go: () => void) => {
+    flush(at);
+    go();
+    usePlanStore.setState({ plan: shared.read(), group: null });
+  };
+  const publish = () =>
+    usePlanStore.setState({
+      shared: {
+        guest: !at.host,
+        canUndo: history.canUndo(),
+        canRedo: history.canRedo(),
+        step: () => {
+          flush(at);
+          history.stopCapturing();
+        },
+        undo: () => travel(() => history.undo()),
+        redo: () => travel(() => history.redo()),
+      },
+    });
+  history.on("stack-item-added", publish);
+  history.on("stack-item-popped", publish);
+  history.on("stack-cleared", publish);
+  doc.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin !== at && at.ready) post(at, UPDATE, update);
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const unsubscribe = usePlanStore.subscribe(({ plan }, old) => {
+    if (plan === old.plan) return;
+    timer ??= setTimeout(() => {
+      timer = undefined;
+      flush(at);
+    }, GATHER_MS);
+  });
+  at.detach = () => {
+    unsubscribe();
+    clearTimeout(timer);
+  };
+  publish();
+}
+
+/** `reason` is `null` when the user ended it. */
+function finish(at: Live, reason: string | null) {
+  if (live !== at) return;
+  live = null;
+  const { own } = at;
+  const { plan, shared } = usePlanStore.getState();
+  if (shared) {
+    if (!reason) flush(at);
+    at.detach();
+    const { past, future, ...kept } = own ?? { past: [], future: [] };
+    usePlanStore.setState({ shared: null, group: null, past, future, ...kept });
+  }
+  set(({ session, open }) => ({
+    status: "off",
+    invite: null,
+    friend: null,
+    reason: reason ?? (own && "youLeft"),
+    copy: own && plan.nodes.length ? plan : null,
+    session: own ? session + 1 : session,
+    open: open || !!reason,
+  }));
+  setTimeout(() => {
+    if (live) return;
+    shareStop().catch((e: unknown) =>
+      logErr("share_stop", toIpcError(e).message),
+    );
+  }, LINGER_MS);
+}
+
+/** The first plan of the host is there: it takes the place of the own one. */
+async function enter(at: Live) {
+  // Refuse it now if it is no plan.
+  const plan = at.shared.read();
+  const kept = await keepOwn();
+  if (live !== at) return;
+  if (!kept) return finish(at, "notSaved");
+  const { plan: old, past, future } = usePlanStore.getState();
+  at.own = { plan: old, past, future };
+  attach(at);
+  usePlanStore.setState({ plan, group: null });
+  set(({ session }) => ({ status: "connected", session: session + 1 }));
+}
+
+async function receive(at: Live, message: Uint8Array) {
+  const body = message.subarray(1);
+  const { shared } = at;
+  const inside = at.host || !!at.own;
+  if (message[0] === HELLO) {
+    const { data } = decode(body) as { data?: unknown };
+    const same = data === (await gameData());
+    if (!same) return finish(at, "gameData");
+    if (live !== at) return;
+    at.ready = true;
+    if (inside) {
+      flush(at);
+      set({ status: "connected" });
+    }
+    post(at, STATE, Y.encodeStateVector(shared.doc));
+    post(at, POINTER, encode(at.pointer));
+    return;
+  }
+  if (!at.ready) return;
+  switch (message[0]) {
+    case STATE:
+      if (inside) flush(at);
+      post(at, ANSWER, Y.encodeStateAsUpdate(shared.doc, body));
+      break;
+    case ANSWER:
+    case UPDATE:
+      if (inside) flush(at);
+      Y.applyUpdate(shared.doc, body, at);
+      if (inside) usePlanStore.setState({ plan: shared.read() });
+      else if (message[0] === ANSWER) await enter(at);
+      break;
+    case POINTER: {
+      const { level, at: spot } = decode(body) as Partial<Friend>;
+      const known = Number.isFinite(spot?.x) && Number.isFinite(spot?.y);
+      set({
+        friend: {
+          level: typeof level === "string" ? level : null,
+          at: known ? { x: spot!.x, y: spot!.y } : null,
+        },
+      });
+    }
+  }
+}
+
+async function run(at: Live) {
+  try {
+    while (live === at) {
+      const event = await shareNext();
+      if (live !== at) return;
+      switch (event.type) {
+        case "message":
+          await receive(at, event.body);
+          break;
+        case "connected":
+          at.ready = false;
+          at.outbox = [];
+          set({ reason: null });
+          post(at, HELLO, encode({ data: await gameData() }));
+          break;
+        case "lost":
+          at.ready = false;
+          set({
+            friend: null,
+            status: at.host || at.own ? "reconnecting" : "joining",
+          });
+          break;
+        case "left":
+          at.ready = false;
+          set({ friend: null, status: "waiting", reason: "friendLeft" });
+          break;
+        case "ended":
+          finish(at, event.reason);
+      }
+    }
+  } catch (e) {
+    // What came in is no message of ours, or no factory.
+    logErr("share", toIpcError(e).message);
+    finish(at, "failed");
+  }
+}
+
+async function begin(host: boolean, connect: () => Promise<Invite | null>) {
+  if (live) return;
+  const { view, plan } = usePlanStore.getState();
+  const at: Live = {
+    host,
+    shared: new SharedPlan(host ? plan : undefined),
+    ready: false,
+    own: null,
+    outbox: [],
+    sending: false,
+    pointer: { level: view.level, at: null },
+    detach: () => undefined,
+  };
+  live = at;
+  set({
+    status: host ? "starting" : "joining",
+    reason: null,
+    copy: null,
+    friend: null,
+  });
+  try {
+    if (!(await keepOwn())) return finish(at, "notSaved");
+    if (live !== at) return;
+    const invite = await connect();
+    if (live !== at) {
+      // Called off while the backend was still busy with it.
+      if (!live) await shareStop();
+      return;
+    }
+    if (host) {
+      flush(at);
+      const { nodes, connections } = usePlanStore.getState().plan;
+      const read = readPlan(at.shared.doc);
+      const whole =
+        read.nodes.length === nodes.length &&
+        read.connections.length === connections.length;
+      if (!whole) return finish(at, "unsuitable");
+      attach(at);
+      set({ status: "waiting", invite });
+    }
+  } catch (e) {
+    const { kind, message } = toIpcError(e);
+    logErr("share", message);
+    return finish(at, kind === "unknown" ? "failed" : kind);
+  }
+  await run(at);
+}
+
+let moving: ReturnType<typeof setTimeout> | undefined;
+
+/** The mouse is here now, for the friend to see. */
+export function pointAt(pointer: Friend) {
+  if (!live) return;
+  live.pointer = pointer;
+  moving ??= setTimeout(() => {
+    moving = undefined;
+    if (live?.ready) post(live, POINTER, encode(live.pointer));
+  }, GATHER_MS);
+}

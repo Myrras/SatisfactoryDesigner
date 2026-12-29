@@ -1,0 +1,75 @@
+.info {
+  --w: 250px;
+  --h: 230px;
+
+  position: absolute;
+  z-index: 10;
+  /* Beside the port and off the machine, but on the canvas. */
+  left: min(var(--right) + 10px, 100% - var(--w));
+  top: max(0px, min(var(--y) - 30px, 100% - var(--h)));
+  display: flex;
+  gap: var(--sp-3);
+  width: var(--w);
+  padding: var(--sp-3);
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  outline: none;
+  user-select: text;
+  animation: rise var(--dur-2) var(--ease-out);
+}
+
+.info[data-before] {
+  left: max(0px, var(--left) - 10px - var(--w));
+}
+
+.info img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: var(--chip);
+  border: 3px solid;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.info > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--text);
+  font-family: var(--font-condensed);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.amount {
+  color: var(--text);
+  font-family: var(--font-condensed);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.amount small {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+
+.total {
+  padding-top: var(--sp-1);
+  margin-top: var(--sp-1);
+  border-top: 1px solid var(--border);
+}
+
+.open {
+  color: var(--warning);
+  font-weight: 600;
+}

@@ -1,0 +1,52 @@
+.path {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  z-index: 9;
+  /* Room for the menu button. */
+  max-width: calc(100% - 100px);
+  padding: var(--sp-1);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-condensed);
+  font-size: var(--fs-lg);
+}
+
+.path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.path li + li::before {
+  content: "/";
+  color: var(--text-muted);
+}
+
+.path span,
+.path button {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.path button {
+  display: block;
+  font-size: inherit;
+}
+
+.path span {
+  padding: 0 var(--sp-3);
+  font-weight: 700;
+}

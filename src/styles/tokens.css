@@ -1,0 +1,137 @@
+/**
+ * Design tokens. The defaults on :root are the dark palette;
+ * `data-theme="light"`, set from the settings, overrides them. Components only
+ * ever reference these variables, never hard-coded colors, durations, or
+ * easings. The colours of the parts are in `lib/materials`.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* The factory: a concrete floor, with machines that stand out from it */
+  --floor: #1d2a35;
+  --joint: #283946;
+  --node: #eef1f2;
+  --node-text: #17222b;
+  --node-muted: #4e616e;
+  --node-field: rgba(23, 34, 43, 0.12);
+  /* Around every line and port, so that black and pale ones show. */
+  --casing: #eef1f2;
+  /* Behind the icons of parts, light in both themes: many are dark. */
+  --chip: #eef1f2;
+  --chip-text: #17222b;
+  --chip-muted: #4e616e;
+
+  /* Surfaces */
+  --surface: #27333d;
+  --surface-hover: #3a4b58;
+  --field: #1d2a35;
+  --border: #3d4e5b;
+  --border-strong: #5b7080;
+
+  /* Text */
+  --text: #eef1f2;
+  --text-muted: #a9bac5;
+  --text-faint: #8296a4;
+
+  /* Accent */
+  --accent: #f08a24;
+  --accent-contrast: #17222b;
+  /* For thin lines on a surface, which the accent is too pale for in light. */
+  --focus: #f08a24;
+
+  /* Semantic */
+  --danger: #ff8f85;
+  --danger-bg: #4d2626;
+  --warning: #ffc766;
+  --warning-bg: #4a3a17;
+
+  /* An open port, or a storage: too little and too much */
+  --port-in: #ffb0b0;
+  --port-out: #98f5a8;
+  --port-text: #17222b;
+  /* Behind the limit and clock speed under auto round. */
+  --auto: #000000;
+  --auto-text: #ffffff;
+  /* Behind a value that is negative, or not the entered one. */
+  --invalid: #c62828;
+  --invalid-text: #ffffff;
+  --mismatch: #ffa726;
+  --mismatch-text: #000000;
+  --highlight: #ffd700;
+  /* What is built, in build mode. */
+  --done: #2f9e4d;
+  --done-text: #ffffff;
+  /* The friend a factory is shared with. */
+  --friend: #7b3fd1;
+  --friend-text: #ffffff;
+
+  /* Typography */
+  --font-sans:
+    "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  --font-condensed: "Barlow Semi Condensed", var(--font-sans);
+
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 22px;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  /* Elevation */
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.45);
+
+  /* Motion: components only use these, so that the timing is one whole. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --dur-1: 90ms; /* micro: hover, press, focus */
+  --dur-2: 150ms; /* fast: small UI — menus, toggles, tabs */
+  --dur-3: 220ms; /* base: modals, panels, reveals */
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --floor: #c6cdd0;
+  --joint: #b4bdc1;
+  --node: #27333d;
+  --node-text: #ffffff;
+  --node-muted: #a9bac5;
+  --node-field: rgba(255, 255, 255, 0.14);
+  --casing: #17222b;
+
+  --surface: #eef1f2;
+  --surface-hover: #d3dbdf;
+  --field: #ffffff;
+  --border: #c6cdd0;
+  --border-strong: #6d7f8b;
+
+  --text: #17222b;
+  --text-muted: #4e616e;
+  --text-faint: #6d7f8b;
+
+  --focus: #b35900;
+
+  --danger: #b3261e;
+  --danger-bg: #ffdedb;
+  --warning: #7a4d00;
+  --warning-bg: #ffe6b3;
+
+  --highlight: #ffc400;
+
+  --shadow-md: 0 4px 16px rgba(23, 34, 43, 0.2);
+  --shadow-lg: 0 12px 40px rgba(23, 34, 43, 0.28);
+}

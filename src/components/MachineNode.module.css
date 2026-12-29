@@ -1,0 +1,386 @@
+/*
+ * At most twice as large as in an imported plan (72 or 96 wide), as
+ * places are, see `lib/view`: what fits beside each other there fits here.
+ */
+.node {
+  /* Where the mark of a problem goes: clear of the title. */
+  --mark: -26px;
+
+  position: relative;
+  display: flex;
+  min-width: 144px;
+  min-height: 108px;
+}
+
+.node[data-in][data-out] {
+  width: 192px;
+}
+
+.node[data-in] {
+  --mark: -8px;
+}
+
+/* The ports stick out of it by half. */
+.body {
+  --left: 10px;
+  --right: 10px;
+  /* What the icon leaves for the numbers. */
+  --room: 50px;
+
+  position: absolute;
+  inset: 0;
+  padding: 6px var(--right) 0 var(--left);
+  color: var(--node-text);
+  background: var(--node);
+  border-radius: var(--radius-md);
+  outline: 3px solid transparent;
+  outline-offset: 0;
+  transition:
+    outline-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+
+.node[data-in] .body {
+  --left: 23px;
+
+  left: 18px;
+}
+
+.node[data-out] .body {
+  --right: 23px;
+
+  right: 18px;
+}
+
+.node[data-in][data-out] .body {
+  --room: 62px;
+}
+
+:global(.react-flow__node.selected) .body {
+  outline-color: var(--accent);
+}
+
+.node[data-highlight] .body {
+  box-shadow: 0 0 0 7px var(--highlight);
+}
+
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Each side spreads its ports from top to bottom. */
+  justify-content: space-around;
+  width: 36px;
+  padding: 12px 0;
+}
+
+.node .side:last-child {
+  margin-inline-start: auto;
+}
+
+.node[data-in]:not([data-out]) .side {
+  margin-inline-start: 0;
+}
+
+/* Two lines at most. */
+.title {
+  display: -webkit-box;
+  /* Room for what hangs below the line. */
+  padding-bottom: 2px;
+  margin-bottom: -2px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: var(--font-condensed);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.building {
+  overflow: hidden;
+  color: var(--node-muted);
+  font-size: 12px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.machine {
+  position: absolute;
+  right: calc(var(--right) - 4px);
+  bottom: 18px;
+  width: 50px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.clock {
+  position: absolute;
+  right: calc(var(--right) - 4px);
+  bottom: 4px;
+  padding: 0 3px;
+  color: var(--node-muted);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.clock[data-changed] {
+  color: var(--node);
+  background: var(--node-muted);
+  font-weight: 600;
+}
+
+.clock[data-auto] {
+  color: var(--auto-text);
+  background: var(--auto);
+}
+
+.numbers {
+  position: absolute;
+  bottom: 6px;
+  left: var(--left);
+  width: var(--room);
+}
+
+/* As large as fits. */
+.value {
+  width: max-content;
+  padding: 0 2px;
+  margin-left: -2px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-condensed);
+  font-size: min(27px, calc(var(--room) / var(--chars) * 1.85));
+  font-weight: 700;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.value[data-counted]::after {
+  content: "×";
+}
+
+/* From afar the text is too small to read: the icon and the number take over. */
+:global([data-far]) :is(.title, .building, .clock) {
+  visibility: hidden;
+}
+
+:global([data-far]) .machine {
+  top: calc(50% - 48px);
+  right: 0;
+  left: 0;
+  width: 72px;
+  height: 58px;
+  margin: 0 auto;
+  background: var(--chip);
+  border-radius: var(--radius-sm);
+}
+
+/* An outpost has no number, so that its name fits. */
+:global([data-far]) .body:not(:has(.value)) .title {
+  position: absolute;
+  top: calc(50% + 6px);
+  right: 0;
+  left: 0;
+  font-size: 22px;
+  line-height: 21px;
+  text-align: center;
+  visibility: visible;
+}
+
+:global([data-far]) .numbers {
+  right: 0;
+  left: 0;
+  width: 100%;
+}
+
+:global([data-far]) .value {
+  margin: 0 auto;
+  font-size: min(34px, calc(100px / var(--chars) * 1.85));
+}
+
+/* The colors of an open port: too much, or too little. */
+.stored {
+  width: max-content;
+  padding: 0 4px;
+  color: var(--port-text);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-condensed);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.stored[data-sign="+"] {
+  background: var(--port-out);
+}
+
+.stored[data-sign="-"] {
+  background: var(--port-in);
+}
+
+/* Marks on the top edge, clear of the text. */
+.capacity {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  width: 48px;
+  height: 5px;
+  border-radius: 0 0 3px 3px;
+}
+
+.shards {
+  position: absolute;
+  top: -10px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  padding: 0 5px;
+  color: var(--text);
+  background: var(--surface);
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px var(--casing);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.shards img {
+  width: 14px;
+  height: 14px;
+}
+
+input.rename {
+  height: 18px;
+  min-height: 0;
+  padding: 0 2px;
+  color: var(--node-text);
+  background: var(--node-field);
+  border: 0;
+  font-weight: 600;
+}
+
+input.limit {
+  display: block;
+  width: 100%;
+  height: 18px;
+  min-height: 0;
+  padding: 0 4px;
+  color: var(--node-text);
+  background: var(--node-field);
+  border: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* The place for a limit shows when the pointer or the keyboard gets there. */
+.node:not(:hover) input.limit:placeholder-shown:not(:focus) {
+  background: none;
+}
+
+input.limit[data-reached] {
+  font-weight: 700;
+}
+
+input.limit[data-auto] {
+  color: var(--auto-text);
+  background: var(--auto);
+}
+
+input.limit[aria-invalid="true"] {
+  color: var(--danger);
+  background: var(--danger-bg);
+  box-shadow: inset 0 0 0 1px var(--danger);
+  text-decoration: underline wavy;
+}
+
+/* Build mode: what still has to be built stands out from what is there. */
+.check {
+  position: absolute;
+  top: -14px;
+  right: -8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  color: var(--chip-muted);
+  background: var(--chip);
+  border: 3px solid var(--chip-muted);
+  border-radius: 17px;
+  box-shadow: 0 0 0 2px var(--casing);
+  font-family: var(--font-condensed);
+  font-size: 16px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.check svg {
+  font-size: 18px;
+}
+
+.node[data-built] .check {
+  color: var(--done-text);
+  background: var(--done);
+  border-color: var(--done);
+}
+
+.node[data-built] :is(.body, .side) {
+  opacity: 0.4;
+}
+
+:global([data-building]) .node:not([data-built]):hover .body {
+  outline-color: var(--done);
+}
+
+.progress {
+  position: absolute;
+  bottom: -5px;
+  left: 18px;
+  width: calc(100% - 36px);
+  height: 10px;
+  overflow: hidden;
+  background: var(--chip);
+  border: 0;
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px var(--casing);
+  appearance: none;
+  pointer-events: none;
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--chip);
+}
+
+.progress::-webkit-progress-value {
+  background: var(--done);
+}
+
+:global([data-building]) .shards {
+  right: 44px;
+}
+
+:global([data-far]) .check {
+  top: -30px;
+  right: -20px;
+  min-width: 72px;
+  height: 72px;
+  border-width: 6px;
+  border-radius: 36px;
+  font-size: 34px;
+}
+
+:global([data-far]) .check svg {
+  font-size: 42px;
+}
+
+:global([data-far]) .progress {
+  height: 20px;
+  border-radius: 10px;
+}

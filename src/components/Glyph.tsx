@@ -1,0 +1,32 @@
+/** Our own line icons, in the colour and size of the text around them. */
+
+const PATHS = {
+  tick: "M3 8.5l3.4 3.4L13 4.6",
+  hammer: "M6.4 4.6 9 2l5 5-2.6 2.6zM8.4 7.6l-6 6",
+  alert: "M8 3v6M8 12.8v.2",
+  info: "M8 7.2v5.8M8 3v.2",
+  chevron: "M6 3.5 10.5 8 6 12.5",
+  share:
+    "M5.9 7.1l4.2-2.2M5.9 8.9l4.2 2.2M6 8a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM14 4a2 2 0 1 0-4 0 2 2 0 0 0 4 0zM14 12a2 2 0 1 0-4 0 2 2 0 0 0 4 0z",
+  copy: "M6 5.5h7.5V14H6zM10.5 5.5V2H3v8.5h3",
+  save: "M8 2v7.5M4.8 6.5 8 9.7l3.2-3.2M2.5 13.5h11",
+  cross: "M3.5 3.5l9 9M12.5 3.5l-9 9",
+};
+
+export default function Glyph({ name }: { name: keyof typeof PATHS }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

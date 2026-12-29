@@ -1,0 +1,143 @@
+.panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 400px;
+  max-width: 50%;
+  min-height: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  z-index: 1;
+  animation: slide var(--dur-3) var(--ease-out);
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+  }
+}
+
+.panel header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-condensed);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+}
+
+.panel header select {
+  width: auto;
+  min-width: 0;
+  padding-block: var(--sp-1);
+}
+
+.body {
+  flex: 1;
+  overflow: auto;
+  padding: 0 var(--sp-3) var(--sp-4);
+}
+
+.note {
+  margin: var(--sp-3) 0;
+  color: var(--text-muted);
+}
+
+.section {
+  margin-top: var(--sp-3);
+}
+
+.section summary {
+  margin-bottom: var(--sp-2);
+  font-family: var(--font-condensed);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scroll {
+  overflow-x: auto;
+  margin-top: var(--sp-2);
+}
+
+.parts,
+.table {
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table {
+  width: 100%;
+}
+
+.parts :is(th, td),
+.table :is(th, td) {
+  padding: 2px var(--sp-1);
+  border-bottom: 1px solid var(--border);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.parts th:first-child,
+.table th:first-child {
+  text-align: start;
+  font-weight: 400;
+}
+
+.table th:first-child {
+  white-space: normal;
+}
+
+.table thead th,
+.parts thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* The names stay while the columns scroll. */
+.parts th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.parts button {
+  padding: 2px var(--sp-1);
+  color: inherit;
+  font-weight: inherit;
+}
+
+/* Long headings wrap, so that more columns fit. */
+.parts thead button {
+  white-space: normal;
+  text-align: end;
+}
+
+.parts button[aria-pressed="true"] {
+  background: var(--surface-hover);
+  border-color: var(--highlight);
+}
+
+.panel img {
+  width: 24px;
+  height: 24px;
+  background: var(--chip);
+  border-radius: var(--radius-sm);
+  margin-inline-end: var(--sp-1);
+  vertical-align: middle;
+  object-fit: contain;
+}
+
+.total {
+  font-weight: 600;
+}

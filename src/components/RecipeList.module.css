@@ -1,0 +1,102 @@
+.chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  height: 100%;
+  min-height: 0;
+  padding: var(--sp-3);
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2fr 2fr auto 2fr;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.recipe:hover {
+  background: var(--surface-hover);
+}
+
+/* The name is the button; its overlay makes the whole row clickable. */
+button.pick,
+button.pick:hover:not(:disabled),
+button.pick:active:not(:disabled) {
+  padding: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-align: start;
+  white-space: normal;
+  background: none;
+  border: 0;
+  transform: none;
+}
+
+button.pick::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+button.pick:focus-visible {
+  outline: none;
+}
+
+button.pick:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.icon {
+  width: 30px;
+  height: 30px;
+  background: var(--chip);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+  flex: none;
+}
+
+.machine {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.alternate {
+  display: inline-block;
+  white-space: nowrap;
+  margin-inline-start: var(--sp-2);
+  padding: 0 var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-radius: var(--radius-sm);
+}
+
+.rates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rates li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}

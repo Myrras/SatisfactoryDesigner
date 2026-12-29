@@ -1,0 +1,174 @@
+{
+  "machines": [
+    {
+      "name": "Miner Mk.1",
+      "tier": "0-0",
+      "averagePower": "-5",
+      "overclockPowerExponent": "1321929/1000000",
+      "cost": [{ "part": "Plate", "amount": "10" }]
+    },
+    {
+      "name": "Smelter",
+      "tier": "0-0",
+      "averagePower": "-4",
+      "overclockPowerExponent": "1321929/1000000",
+      "maxProductionShards": 1,
+      "productionShardMultiplier": "1",
+      "productionShardPowerExponent": "2",
+      "cost": [{ "part": "Plate", "amount": "5" }]
+    },
+    {
+      "name": "Constructor",
+      "tier": "0-0",
+      "averagePower": "-4",
+      "overclockPowerExponent": "1321929/1000000",
+      "cost": [
+        { "part": "Plate", "amount": "2" },
+        { "part": "Rod", "amount": "8" }
+      ]
+    },
+    {
+      "name": "Burner",
+      "tier": "3-0",
+      "averagePower": "75",
+      "overclockPowerExponent": "1",
+      "cost": [{ "part": "Rod", "amount": "4" }]
+    },
+    {
+      "name": "Geyser",
+      "tier": "6-0",
+      "minPower": "100",
+      "averagePower": "200",
+      "cost": []
+    },
+    {
+      "name": "Augmenter",
+      "tier": "9-0",
+      "basePower": "500",
+      "basePowerBoost": "1/10",
+      "fueledBasePowerBoost": "3/10",
+      "cost": []
+    },
+    {
+      "name": "Converter",
+      "tier": "9-0",
+      "overclockPowerExponent": "1321929/1000000",
+      "cost": []
+    },
+    {
+      "name": "AWESOME Sink",
+      "tier": "2-0",
+      "averagePower": "-30",
+      "cost": [{ "part": "Rod", "amount": "30" }]
+    },
+    {
+      "name": "Storage Container",
+      "tier": "0-0",
+      "cost": [{ "part": "Plate", "amount": "10" }]
+    }
+  ],
+  "multiMachines": [
+    {
+      "name": "Miner",
+      "showPpm": true,
+      "defaultMax": "60",
+      "machines": [
+        { "name": "Miner Mk.1", "partsRatio": "60", "default": true }
+      ],
+      "capacities": [{ "name": "Normal", "default": true }]
+    },
+    {
+      "name": "Geyser",
+      "defaultMax": "1",
+      "capacities": [
+        { "name": "Impure", "powerRatio": "1/2" },
+        { "name": "Normal", "default": true },
+        { "name": "Pure", "powerRatio": "2" }
+      ]
+    },
+    {
+      "name": "AWESOME Sink",
+      "showPpm": true,
+      "capacities": [{ "name": "Mk.1 Belt", "partsRatio": "60", "default": true }]
+    }
+  ],
+  "parts": [
+    { "name": "Ore", "tier": "0-0", "sinkPoints": 1 },
+    { "name": "Ingot", "tier": "0-0", "sinkPoints": 2 },
+    { "name": "Plate", "tier": "0-0", "sinkPoints": 6 },
+    { "name": "Rod", "tier": "0-1", "sinkPoints": 4 },
+    { "name": "Matrix", "tier": "9-0", "sinkPoints": 0 }
+  ],
+  "recipes": [
+    {
+      "name": "Ore",
+      "machine": "Miner",
+      "batchTime": "60",
+      "tier": "0-0",
+      "parts": [{ "part": "Ore", "amount": "1" }]
+    },
+    {
+      "name": "Ingot",
+      "machine": "Smelter",
+      "batchTime": "2",
+      "tier": "0-0",
+      "parts": [
+        { "part": "Ore", "amount": "-1" },
+        { "part": "Ingot", "amount": "1" }
+      ]
+    },
+    {
+      "name": "Plate",
+      "machine": "Constructor",
+      "batchTime": "6",
+      "tier": "0-0",
+      "parts": [
+        { "part": "Ingot", "amount": "-3" },
+        { "part": "Plate", "amount": "2" }
+      ]
+    },
+    {
+      "name": "Rod",
+      "machine": "Constructor",
+      "batchTime": "4",
+      "tier": "0-1",
+      "parts": [
+        { "part": "Ingot", "amount": "-1" },
+        { "part": "Rod", "amount": "1" }
+      ]
+    },
+    {
+      "name": "Burn",
+      "machine": "Burner",
+      "batchTime": "4",
+      "tier": "3-0",
+      "parts": [{ "part": "Ore", "amount": "-1" }]
+    },
+    {
+      "name": "Steam",
+      "machine": "Geyser",
+      "batchTime": "0",
+      "tier": "6-0",
+      "parts": []
+    },
+    {
+      "name": "Augment",
+      "machine": "Augmenter",
+      "batchTime": "12",
+      "tier": "9-0",
+      "parts": [{ "part": "Matrix", "amount": "-1" }]
+    },
+    {
+      "name": "Matrix",
+      "machine": "Converter",
+      "batchTime": "24",
+      "tier": "9-0",
+      "averagePower": "-250",
+      "minPower": "-400",
+      "parts": [
+        { "part": "Ingot", "amount": "-1" },
+        { "part": "Matrix", "amount": "1" }
+      ]
+    }
+  ]
+}

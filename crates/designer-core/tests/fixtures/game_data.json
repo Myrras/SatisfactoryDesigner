@@ -1,0 +1,32 @@
+{
+  "machines": [
+    { "name": "Drill Mk.1", "tier": "0-0", "averagePower": "-4", "cost": [{ "part": "Ore", "amount": "5" }] },
+    { "name": "Press", "tier": "0-1", "overclockPowerExponent": "1321929/1000000", "cost": [] }
+  ],
+  "multiMachines": [
+    {
+      "name": "Drill",
+      "showPpm": true,
+      "machines": [{ "name": "Drill Mk.1", "partsRatio": "60", "default": true }],
+      "capacities": [{ "name": "Impure", "partsRatio": "1/2", "color": 11883067 }]
+    }
+  ],
+  "parts": [
+    { "name": "Ore", "tier": "0-0", "sinkPoints": 1 },
+    { "name": "Plate", "tier": "0-1", "sinkPoints": 2 }
+  ],
+  "recipes": [
+    { "name": "Ore", "machine": "Drill", "batchTime": "60", "tier": "0-0", "parts": [{ "part": "Ore", "amount": "1" }] },
+    {
+      "name": "Thin Plate",
+      "machine": "Press",
+      "batchTime": "72/5",
+      "tier": "0-1",
+      "alternate": true,
+      "parts": [
+        { "part": "Ore", "amount": "-4" },
+        { "part": "Plate", "amount": "1/2" }
+      ]
+    }
+  ]
+}

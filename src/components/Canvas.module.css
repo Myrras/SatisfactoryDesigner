@@ -1,0 +1,89 @@
+.whole {
+  position: relative;
+  height: 100%;
+}
+
+/* The lists, clear of the messages at the bottom. */
+.side {
+  position: absolute;
+  top: var(--sp-3);
+  bottom: 64px;
+  left: var(--sp-3);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  pointer-events: none;
+}
+
+/* Below the path. */
+.side[data-below] {
+  top: 64px;
+}
+
+.root {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.canvas {
+  height: 100%;
+}
+
+.canvas :global(.react-flow) {
+  --xy-background-color: var(--floor);
+  --xy-background-pattern-color: var(--joint);
+  /* The casing; `PartEdge` draws the line itself over it. */
+  --xy-edge-stroke: var(--casing);
+  --xy-edge-stroke-width: 10;
+  --xy-connectionline-stroke: var(--accent);
+  --xy-connectionline-stroke-width: 6;
+
+  /* Only the opacity: React Flow measures while an outpost opens. */
+  animation: appear var(--dur-3) var(--ease-out);
+}
+
+.canvas :global(.react-flow__attribution) {
+  background: none;
+}
+
+.canvas :global(.react-flow__attribution a) {
+  color: var(--text-muted);
+}
+
+.canvas :global(.react-flow__edge-path) {
+  stroke-linejoin: round;
+}
+
+.hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: min(420px, 80%);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-lg);
+  text-align: center;
+  text-wrap: balance;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.box {
+  position: absolute;
+  z-index: 5;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  pointer-events: none;
+}
+
+/* A port is dragged to another place, and not to another machine. */
+.canvas :global([data-sorting] .react-flow__connection) {
+  display: none;
+}
+
+.root[data-building] :global(:is(.react-flow__node, .react-flow__edge)) {
+  cursor: pointer;
+}

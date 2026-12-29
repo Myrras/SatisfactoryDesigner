@@ -1,0 +1,15 @@
+[package]
+name = "designer-share"
+description = "An encrypted line between two apps, joined with a code. Knows nothing of what goes over it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+# Without the port mapper: it would change settings of the router.
+iroh = { version = "1.7", default-features = false, features = ["tls-ring"] }
+iroh-tickets = "1"
+thiserror.workspace = true
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }

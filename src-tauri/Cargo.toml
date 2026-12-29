@@ -1,0 +1,26 @@
+[package]
+name = "satisfactory-designer"
+description = "Desktop shell — a thin Tauri 2 IPC adapter over designer-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+# The `_lib` suffix avoids a name clash with the binary on Windows.
+# See https://github.com/rust-lang/cargo/issues/8519
+name = "satisfactory_designer_lib"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+designer-core = { path = "../crates/designer-core" }
+designer-share = { path = "../crates/designer-share" }
+open = "5"
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-log = "2"
+tauri-plugin-window-state = "2"
+serde.workspace = true

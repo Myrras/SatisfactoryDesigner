@@ -1,0 +1,183 @@
+/* The build and problem lists, over the left of the canvas. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 290px;
+  min-height: 0;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  animation: rise var(--dur-3) var(--ease-out);
+}
+
+.panel header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  font-size: var(--fs-lg);
+}
+
+.panel h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-condensed);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.body {
+  overflow: auto;
+  padding: 0 var(--sp-2) var(--sp-2);
+}
+
+.body p {
+  margin: 0 var(--sp-1) var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+
+.panel h3 {
+  margin: var(--sp-2) var(--sp-1) var(--sp-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bars {
+  display: grid;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3) var(--sp-3);
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  background: var(--border);
+  border: 0;
+  border-radius: 4px;
+  appearance: none;
+}
+
+.progress progress::-webkit-progress-bar {
+  background: var(--border);
+}
+
+.progress progress::-webkit-progress-value {
+  background: var(--done);
+  transition: inline-size var(--dur-3) var(--ease-out);
+}
+
+.progress b {
+  font-size: var(--fs-md);
+}
+
+.panel li button {
+  justify-content: flex-start;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 2px var(--sp-1);
+  font-size: var(--fs-md);
+  line-height: 1.2;
+  text-align: start;
+  white-space: normal;
+}
+
+.panel li button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel li small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.panel li b {
+  font-family: var(--font-condensed);
+  font-size: var(--fs-lg);
+}
+
+.panel li img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  background: var(--chip);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+
+.group .dot.dot {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  place-items: center;
+}
+
+.dot[data-level="error"] {
+  color: var(--invalid-text);
+  background: var(--invalid);
+}
+
+.dot[data-level="warning"] {
+  color: var(--mismatch-text);
+  background: var(--mismatch);
+}
+
+.dot[data-level="info"] {
+  color: var(--chip-muted);
+  background: var(--chip);
+}
+
+.panel li small + small {
+  margin-top: 2px;
+}
+
+button.group {
+  font-weight: 600;
+}
+
+.group > svg {
+  flex: none;
+  transition: rotate var(--dur-2) var(--ease-out);
+}
+
+.group[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+
+.body .help {
+  margin-inline-start: 26px;
+}
+
+.panel .entries {
+  padding-inline-start: 22px;
+}
+
+.panel .entries img {
+  width: 26px;
+  height: 26px;
+}

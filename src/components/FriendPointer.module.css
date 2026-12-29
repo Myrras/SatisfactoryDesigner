@@ -1,0 +1,27 @@
+.pointer {
+  position: absolute;
+  z-index: 1000;
+  transform-origin: 0 0;
+  transition: translate 80ms linear;
+  pointer-events: none;
+}
+
+.pointer svg {
+  display: block;
+  fill: var(--friend);
+  stroke: var(--friend-text);
+  stroke-width: 1.5;
+}
+
+.pointer span {
+  position: absolute;
+  top: 16px;
+  left: 14px;
+  padding: 1px 6px;
+  color: var(--friend-text);
+  background: var(--friend);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-condensed);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}

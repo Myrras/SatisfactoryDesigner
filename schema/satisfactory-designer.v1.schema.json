@@ -1,0 +1,471 @@
+{
+  "$defs": {
+    "Format": {
+      "description": "The first key of a file, so that it says what it is.",
+      "enum": [
+        "satisfactory-designer"
+      ],
+      "type": "string"
+    },
+    "Multipliers": {
+      "additionalProperties": false,
+      "description": "Game settings of this factory. Each is a number as typed, `None` for 1.",
+      "properties": {
+        "input": {
+          "description": "Times the inputs of every recipe that does not ignore it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "power": {
+          "description": "Times the power that is used.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spaceElevator": {
+          "description": "Times what the Space Elevator takes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "NodeKind": {
+      "description": "What a node is, told apart by `type`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Machines that make one recipe.",
+          "properties": {
+            "recipe": {
+              "description": "The name of the recipe in the game data.",
+              "type": "string"
+            },
+            "type": {
+              "const": "recipe",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "recipe"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One input, one output, any part.",
+          "properties": {
+            "type": {
+              "const": "splurger",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Two inputs and two outputs, the first of each goes first.",
+          "properties": {
+            "type": {
+              "const": "prioritySplurger",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One input, two outputs, the first goes first.",
+          "properties": {
+            "type": {
+              "const": "prioritySplitter",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Two inputs, one output, the first goes first.",
+          "properties": {
+            "type": {
+              "const": "priorityMerger",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A storage container.",
+          "properties": {
+            "mode": {
+              "$ref": "#/$defs/StorageMode",
+              "description": "How full it is taken to be."
+            },
+            "type": {
+              "const": "storage",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "mode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An AWESOME Sink.",
+          "properties": {
+            "type": {
+              "const": "sink",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A Dimensional Depot Uploader.",
+          "properties": {
+            "type": {
+              "const": "depot",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A part of the factory on a canvas of its own.",
+          "properties": {
+            "blueprint": {
+              "description": "Its contents can be built several times.",
+              "type": "boolean"
+            },
+            "inputs": {
+              "description": "How many input ports.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "outputs": {
+              "description": "How many output ports.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "title": {
+              "description": "Its name, may be empty.",
+              "type": "string"
+            },
+            "type": {
+              "const": "outpost",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "blueprint",
+            "inputs",
+            "outputs"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PlanConnection": {
+      "additionalProperties": false,
+      "description": "A line from an output to an input on the same canvas.",
+      "properties": {
+        "built": {
+          "description": "Checked off as built in the game.",
+          "type": "boolean"
+        },
+        "from": {
+          "$ref": "#/$defs/PortRef",
+          "description": "Where the parts come from."
+        },
+        "id": {
+          "description": "Unique among the connections.",
+          "type": "string"
+        },
+        "part": {
+          "description": "The name of the part; empty while only special nodes are linked.",
+          "type": "string"
+        },
+        "to": {
+          "$ref": "#/$defs/PortRef",
+          "description": "Where they go."
+        },
+        "waypoints": {
+          "description": "From source to target, on the canvas of the connection.",
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to",
+        "part"
+      ],
+      "type": "object"
+    },
+    "PlanNode": {
+      "additionalProperties": false,
+      "description": "A machine, special node or outpost.",
+      "properties": {
+        "autoRound": {
+          "description": "The machines, or copies of a blueprint, are rounded up and run at a lower\nclock speed; `clock` then has no effect. `None` for the default.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "built": {
+          "description": "Checked off as built in the game. Has no meaning on an outpost: that is\nbuilt once everything in it is.",
+          "type": "boolean"
+        },
+        "capacity": {
+          "description": "Which capacity of a multi-machine, `None` for its default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "clock": {
+          "description": "Percent, as typed. `None` for 100.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Unique among the nodes.",
+          "type": "string"
+        },
+        "inputOrder": {
+          "description": "The port numbers from top to bottom, `None` for the normal order.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/NodeKind",
+          "description": "What the node is."
+        },
+        "limit": {
+          "description": "The limit as typed, such as \"1 1/5\"; empty for none.",
+          "type": "string"
+        },
+        "machine": {
+          "description": "Which variant of a multi-machine, `None` for its default.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outputOrder": {
+          "description": "The same for the output ports.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "parent": {
+          "description": "The outpost it sits in, `None` at the top level.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ppm": {
+          "description": "The limit and the shown value are parts per minute instead of a number\nof machines. `None` for the default of the machine.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "shards": {
+          "description": "Somersloops per machine, `None` for 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "A name the user gave it. An outpost has its own in `kind`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "x": {
+          "description": "Left edge on its canvas, in canvas pixels.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Top edge on its canvas, in canvas pixels; down is positive.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "x",
+        "y",
+        "limit",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "description": "A place on a canvas.",
+      "properties": {
+        "x": {
+          "description": "Canvas pixels to the right.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Canvas pixels down.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "PortRef": {
+      "additionalProperties": false,
+      "description": "One port of one node.",
+      "properties": {
+        "inside": {
+          "description": "The inner face of an outpost's port, so on the canvas of that outpost.",
+          "type": "boolean"
+        },
+        "node": {
+          "description": "The id of the node.",
+          "type": "string"
+        },
+        "port": {
+          "description": "Counted from 0, separately for inputs and outputs.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "node",
+        "port"
+      ],
+      "type": "object"
+    },
+    "StorageMode": {
+      "description": "What a storage container does with what goes through it.",
+      "enum": [
+        "partiallyFull",
+        "full",
+        "empty",
+        "inputEqualsOutput"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A factory: its machines and the connections between them.",
+  "properties": {
+    "connections": {
+      "description": "The lines between their ports.",
+      "items": {
+        "$ref": "#/$defs/PlanConnection"
+      },
+      "type": "array"
+    },
+    "format": {
+      "$ref": "#/$defs/Format",
+      "default": "satisfactory-designer",
+      "description": "What kind of file this is. May be left out."
+    },
+    "multipliers": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Multipliers"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The game settings that change amounts, left out when all are 1."
+    },
+    "nodes": {
+      "description": "Machines, special nodes and outposts, of all canvases.",
+      "items": {
+        "$ref": "#/$defs/PlanNode"
+      },
+      "type": "array"
+    },
+    "version": {
+      "const": 1,
+      "description": "The version of this format.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "nodes",
+    "connections"
+  ],
+  "title": "Plan",
+  "type": "object"
+}

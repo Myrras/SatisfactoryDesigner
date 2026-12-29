@@ -1,0 +1,170 @@
+/** The geometry of a connection, from the source's right to the target's left. */
+
+import type { Point } from "../plan/types";
+
+/** How far a line sticks out of a port before it turns. */
+const STUB = 20;
+/** How far below its ports a line runs around machines. */
+export const LOOP = 80;
+
+const shift = (p: Point, x: number, y = 0): Point => ({
+  x: p.x + x,
+  y: p.y + y,
+});
+
+/** Whether a line of horizontal and vertical pieces doubles back on itself. */
+function turnsBack(points: Point[]): boolean {
+  let x = 0;
+  let y = 0;
+  for (let i = 1; i < points.length; i++) {
+    const dx = Math.sign(points[i].x - points[i - 1].x);
+    const dy = Math.sign(points[i].y - points[i - 1].y);
+    if (!dx && !dy) continue;
+    if (dx === -x && dy === -y) return true;
+    x = dx;
+    y = dy;
+  }
+  return false;
+}
+
+/**
+ * Only horizontal and vertical pieces through the waypoints. Each leg is the
+ * first way that does not double back on the line so far.
+ */
+export function route2d(
+  source: Point,
+  target: Point,
+  waypoints: Point[],
+  self = false,
+): Point[] {
+  const path = [source];
+  // Leave to the right before going anywhere else.
+  if ((waypoints[0] ?? target).x <= source.x) path.push(shift(source, STUB));
+
+  const extend = (ways: Point[][], after: Point[] = []) => {
+    const fits = (way: Point[]) =>
+      !turnsBack([shift(source, -1), ...path, ...way, ...after]);
+    path.push(...(ways.find(fits) ?? ways[0]));
+  };
+  const corners = (to: Point) => {
+    const at = path[path.length - 1];
+    const across = [{ x: to.x, y: at.y }, to];
+    const down = [{ x: at.x, y: to.y }, to];
+    const flat = path.length < 2 || path[path.length - 2].y === at.y;
+    return { at, across, down, flat };
+  };
+
+  for (const to of waypoints) {
+    const { at, across, down, flat } = corners(to);
+    const under = (by: number) => [
+      shift(at, 0, by),
+      { x: to.x, y: at.y + by },
+      to,
+    ];
+    const beside = (by: number) => [
+      shift(at, by),
+      { x: at.x + by, y: to.y },
+      to,
+    ];
+    extend([
+      ...(flat ? [across, down] : [down, across]),
+      under(LOOP),
+      under(-LOOP),
+      beside(STUB),
+      beside(-STUB),
+    ]);
+  }
+
+  const { at, down } = corners(target);
+  const before = target.x - STUB;
+  const via = (x: number) => [{ x, y: at.y }, { x, y: target.y }, target];
+  const around = (y: number) => [
+    { x: at.x, y },
+    { x: before, y },
+    { x: before, y: target.y },
+    target,
+  ];
+  const apart = !self && Math.abs(at.y - target.y) > LOOP + STUB;
+  const ahead = via((at.x + target.x) / 2);
+  extend(
+    [
+      // Without waypoints the middle of the way is where the label looks best.
+      ...(target.x > at.x
+        ? waypoints.length
+          ? [down, ahead]
+          : [ahead, down]
+        : []),
+      via(before),
+      around(apart ? (at.y + target.y) / 2 : Math.max(at.y, target.y) + LOOP),
+      around(Math.min(at.y, target.y) - LOOP),
+    ],
+    // It has to arrive going right.
+    [shift(target, 1)],
+  );
+  return path;
+}
+
+/** Straight pieces through the waypoints. */
+export function routeDirect(
+  source: Point,
+  target: Point,
+  waypoints: Point[],
+  self = false,
+): Point[] {
+  if (!self) return [source, ...waypoints, target];
+  // A straight line back to its own machine would hide behind it.
+  if (!waypoints.length) return route2d(source, target, [], true);
+  return [
+    source,
+    shift(source, STUB),
+    ...waypoints,
+    shift(target, -STUB),
+    target,
+  ];
+}
+
+export const linePath = (points: Point[]) =>
+  `M ${points.map((p) => `${p.x},${p.y}`).join(" L ")}`;
+
+/** A smooth line through the waypoints, level where it meets the ports. */
+export function curvePath(
+  source: Point,
+  target: Point,
+  waypoints: Point[],
+): string {
+  const points = [source, ...waypoints, target];
+  /** Which way the line runs at each point. */
+  const ways = points.map((_, i) => {
+    if (i === 0 || i === points.length - 1) return { x: 1, y: 0 };
+    const x = points[i + 1].x - points[i - 1].x;
+    const y = points[i + 1].y - points[i - 1].y;
+    const length = Math.hypot(x, y) || 1;
+    return { x: x / length, y: y / length };
+  });
+  const pieces = points.slice(1).map((b, i) => {
+    const a = points[i];
+    const reach = Math.hypot(b.x - a.x, b.y - a.y) / 3;
+    const out = shift(a, ways[i].x * reach, ways[i].y * reach);
+    const in_ = shift(b, -ways[i + 1].x * reach, -ways[i + 1].y * reach);
+    return `C ${out.x},${out.y} ${in_.x},${in_.y} ${b.x},${b.y}`;
+  });
+  return `M ${source.x},${source.y} ${pieces.join(" ")}`;
+}
+
+/** The point halfway along a line of straight pieces. */
+export function halfway(points: Point[]): Point {
+  const lengths = points
+    .slice(1)
+    .map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  let left = lengths.reduce((a, b) => a + b, 0) / 2;
+  for (const [i, length] of lengths.entries()) {
+    if (length && left <= length) {
+      const a = points[i];
+      const b = points[i + 1];
+      const part = left / length;
+      return shift(a, (b.x - a.x) * part, (b.y - a.y) * part);
+    }
+    left -= length;
+  }
+  return points[0];
+}

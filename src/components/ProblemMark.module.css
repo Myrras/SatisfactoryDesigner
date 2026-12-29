@@ -1,0 +1,109 @@
+/* On the corner of the machine, across from the check mark of build mode. */
+.anchor {
+  position: absolute;
+  top: -14px;
+  left: var(--mark);
+  z-index: 1;
+}
+
+.mark {
+  min-width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 17px;
+  box-shadow: 0 0 0 2px var(--casing);
+  font-family: var(--font-condensed);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.mark[data-level="error"],
+.mark[data-level="error"]:hover {
+  color: var(--invalid-text);
+  background: var(--invalid);
+}
+
+.mark[data-level="warning"],
+.mark[data-level="warning"]:hover {
+  color: var(--mismatch-text);
+  background: var(--mismatch);
+}
+
+.mark[data-level="info"],
+.mark[data-level="info"]:hover {
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 5px;
+  color: var(--chip-muted);
+  background: var(--chip);
+  font-size: 16px;
+}
+
+/* Easy to hit, also the small one. */
+.mark::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+:global([data-far]) .anchor {
+  top: -30px;
+  left: -20px;
+}
+
+:global([data-far]) .mark {
+  min-width: 72px;
+  height: 72px;
+  padding: 0 12px;
+  margin: 0;
+  border-radius: 36px;
+  font-size: 42px;
+}
+
+/* Of no use from afar. */
+:global([data-far]) .mark[data-level="info"] {
+  display: none;
+}
+
+/* Up to the mark, so that the pointer can go from one to the other. */
+.message {
+  --w: 320px;
+
+  position: fixed;
+  z-index: 20;
+  width: var(--w);
+  padding: 8px 8px 8px 0;
+  animation: rise var(--dur-2) var(--ease-out);
+}
+
+.message > div {
+  padding: var(--sp-3);
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.message p {
+  margin: 0;
+}
+
+.message p + p {
+  padding-top: var(--sp-2);
+  margin-top: var(--sp-2);
+  border-top: 1px solid var(--border);
+}
+
+.message b {
+  display: block;
+  font-family: var(--font-condensed);
+  font-size: var(--fs-lg);
+}

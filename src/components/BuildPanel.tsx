@@ -1,0 +1,219 @@
+import { useState } from "react";
+
+import type { RecipeList } from "../ipc/types";
+import { useT, type Key } from "../lib/i18n";
+import { iconSrc } from "../lib/icons";
+import {
+  canvasFinder,
+  isMachine,
+  machineCounter,
+  progress,
+  type Progress,
+} from "../plan/build";
+import type { Recipes } from "../plan/operations";
+import { usePlanStore } from "../state/planStore";
+import { useSummaryStore } from "../state/summaryStore";
+import { describe } from "./describe";
+import Glyph from "./Glyph";
+import styles from "./SidePanel.module.css";
+
+/** What a row of a side panel leads to. */
+export type Spot = { node: string } | { connection: string };
+
+interface Entry {
+  key: string;
+  spot: Spot;
+  icon: string;
+  name: string;
+  /** The outpost it is in. */
+  place?: string;
+  /** `null` if there is no number. */
+  count: bigint | null;
+}
+
+interface Group {
+  name: string;
+  icon: string;
+  entries: Entry[];
+}
+
+/** The known ones added up; `13+` when there are more. */
+function total(entries: Entry[]) {
+  const known = entries.map((e) => e.count).filter((c) => c !== null);
+  if (!known.length) return "?";
+  const sum = known.reduce((a, b) => a + b).toLocaleString("en-US");
+  return known.length < entries.length ? `${sum}+` : sum;
+}
+
+/** How far the factory is built, and what is left of it. */
+export default function BuildPanel({
+  iconDir,
+  recipes,
+  onShow,
+}: Pick<RecipeList, "iconDir"> & {
+  recipes: Recipes;
+  onShow: (spot: Spot) => void;
+}) {
+  const t = useT();
+  const plan = usePlanStore((s) => s.plan);
+  const result = usePlanStore((s) => s.result);
+  const counted = useSummaryStore((s) => s.summary?.nodes);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+
+  const { machines, lines } = progress(plan).get(null)!;
+  const byId = new Map(plan.nodes.map((n) => [n.id, n]));
+  const nameOf = (id: string) => {
+    const node = byId.get(id)!;
+    return node.title || describe(node, recipes, t).name;
+  };
+  const count = machineCounter(
+    plan.nodes,
+    result === "unknown" ? null : result,
+    counted ?? {},
+  );
+
+  const gather = (into: Map<string, Group>, group: string, icon: string) => {
+    if (!into.has(group)) into.set(group, { name: group, icon, entries: [] });
+    return into.get(group)!.entries;
+  };
+  const place = (level: string | null) =>
+    level === null ? undefined : nameOf(level);
+  const byMachine = new Map<string, Group>();
+  for (const node of plan.nodes) {
+    if (!isMachine(node) || node.built) continue;
+    const { name, building, icon } = describe(node, recipes, t);
+    const recipe =
+      node.kind.type === "recipe" ? recipes.get(node.kind.recipe) : undefined;
+    gather(byMachine, (recipe && building) || name, icon).push({
+      key: node.id,
+      spot: { node: node.id },
+      icon: (recipe?.outputs[0] ?? recipe?.inputs[0])?.part ?? icon,
+      name: node.title || name,
+      place: place(node.parent),
+      count: count(node),
+    });
+  }
+  const byPart = new Map<string, Group>();
+  const canvas = canvasFinder(plan.nodes);
+  for (const c of plan.connections) {
+    if (c.built) continue;
+    gather(byPart, t(c.part || "anyPart"), c.part).push({
+      key: c.id,
+      spot: { connection: c.id },
+      icon: c.part,
+      name: `${nameOf(c.from.node)} → ${nameOf(c.to.node)}`,
+      place: place(canvas(c.from)),
+      count: 1n,
+    });
+  }
+
+  const bar = (label: Key, { built, all }: Progress) => (
+    <div className={styles.progress} data-done={built === all || undefined}>
+      <span id={`build-${label}`}>{t(label)}</span>
+      <span>
+        <b>{built}</b> / {all}
+      </span>
+      <progress aria-labelledby={`build-${label}`} max={all} value={built} />
+    </div>
+  );
+
+  const list = (title: Key, groups: Map<string, Group>) =>
+    groups.size > 0 && (
+      <section>
+        <h3>{t(title)}</h3>
+        <ul>
+          {[...groups.values()]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map(({ name, icon, entries }) => {
+              const key = `${title}:${name}`;
+              const shown = open.has(key);
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    className={`ghost ${styles.group}`}
+                    aria-expanded={shown}
+                    onClick={() => {
+                      const next = new Set(open);
+                      if (!next.delete(key)) next.add(key);
+                      setOpen(next);
+                    }}
+                  >
+                    <Glyph name="chevron" />
+                    <img src={iconSrc(iconDir, icon)} alt="" />
+                    <span>{name}</span>
+                    <b
+                      title={
+                        entries.some((e) => e.count === null)
+                          ? t("leftOut")
+                          : undefined
+                      }
+                    >
+                      {total(entries)}×
+                    </b>
+                  </button>
+                  {shown && (
+                    <ul className={styles.entries}>
+                      {entries.map((entry) => (
+                        <li key={entry.key}>
+                          <button
+                            type="button"
+                            className="ghost"
+                            title={t("showOnCanvas")}
+                            onClick={() => onShow(entry.spot)}
+                          >
+                            <img src={iconSrc(iconDir, entry.icon)} alt="" />
+                            <span>
+                              {entry.name}
+                              {entry.place && <small>{entry.place}</small>}
+                            </span>
+                            {title === "machinesToBuild" && (
+                              <b>{total([entry])}×</b>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+        </ul>
+      </section>
+    );
+
+  const all = machines.all + lines.all;
+  return (
+    <aside className={styles.panel} aria-label={t("buildMode")}>
+      <header>
+        <Glyph name="hammer" />
+        <h2>{t("buildMode")}</h2>
+        <button
+          type="button"
+          onClick={() => usePlanStore.setState({ building: false })}
+        >
+          {t("done")}
+        </button>
+      </header>
+      {all > 0 && (
+        <div className={styles.bars}>
+          {bar("machines", machines)}
+          {bar("lines", lines)}
+        </div>
+      )}
+      <div className={styles.body}>
+        <p>
+          {t(
+            !all
+              ? "nothingToBuild"
+              : machines.built + lines.built === all
+                ? "allBuilt"
+                : "buildHelp",
+          )}
+        </p>
+        {list("machinesToBuild", byMachine)}
+        {list("linesToBuild", byPart)}
+      </div>
+    </aside>
+  );
+}

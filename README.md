@@ -1,0 +1,293 @@
+# Satisfactory Designer
+
+Plan your factories for the game Satisfactory before you build them. Place machines,
+connect them, and the app works out how many of each you need and how much goes
+through every belt. For macOS and Windows.
+
+![A factory for modular frames, with the number of machines and parts per minute everywhere](docs/media/overview.png)
+
+**Disclaimer:** this is an unofficial fan tool. It is not affiliated with, or endorsed
+by, Coffee Stain Studios. Satisfactory and all of its models, names and artwork,
+including the icons in this repository, are owned by Coffee Stain Studios. The app was
+inspired by David Price's Satisfactory Modeler, and is not affiliated with it either.
+
+**Contents:**
+[Install](#install) ·
+[Place and connect](#place-and-connect-machines) ·
+[Limits](#limits-and-numbers) ·
+[Machine settings](#machine-settings) ·
+[Ports](#ports) ·
+[Outposts and blueprints](#outposts-and-blueprints) ·
+[Layout](#keep-it-tidy) ·
+[Summary](#summary) ·
+[Build mode](#build-mode) ·
+[Problems](#when-something-is-wrong) ·
+[Share](#build-together-with-a-friend) ·
+[Updates](#updates) ·
+[Copy and undo](#copy-paste-and-undo) ·
+[Save, import and export](#save-import-and-export) ·
+[Settings](#settings)
+
+## Install
+
+Download the installer from the
+[latest release](https://github.com/Myrras/SatisfactoryDesigner/releases/latest).
+The app is not signed by a registered developer, so your system warns you the
+first time.
+
+**macOS** (Apple Silicon)
+
+1. Open the `.dmg` and drag Satisfactory Designer to Applications.
+2. Open the app. Gatekeeper blocks it.
+3. Go to System Settings, Privacy & Security, and click **Open Anyway**.
+
+If macOS says the app is damaged, remove the download mark and open it again:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Satisfactory Designer.app"
+```
+
+**Windows**
+
+1. Run the `-setup.exe` installer.
+2. On "Windows protected your PC" (SmartScreen), click **More info**, then
+   **Run anyway**.
+
+## Place and connect machines
+
+![Placing machines, connecting them and entering a limit](docs/media/place.gif)
+
+- Double-click the floor. A list opens with every recipe in the game, alternates
+  included. Search by recipe, machine or part.
+- Drag from a port to an empty spot to add the next machine. The list then only has
+  what fits.
+- Drag from port to port to connect two machines.
+- On the left of the list are splurgers (splitter and merger in one), priority
+  splitters and mergers, storage containers, the AWESOME Sink, the Dimensional Depot,
+  outposts and blueprints.
+- Drag the floor to look around and scroll to zoom.
+
+## Limits and numbers
+
+![Changing a limit changes the numbers of the whole factory](docs/media/limit.gif)
+
+Type a limit on one machine, such as `6`, `1.2` or `6/5`. All other numbers follow at
+once: how many machines you need, and how many parts per minute go through each
+connection.
+
+- A **red** number beside a port is what you still have to bring in from somewhere
+  else. A **green** number is what is left over.
+- A limit is the most a machine may do. If there are more limits, the tightest one
+  counts.
+- Hover over a machine for its power, sink points and build costs.
+- A storage container shows how much it fills up (`+`) or empties (`-`) per minute.
+
+## Machine settings
+
+Right-click a machine to change it. Select more machines first to change them all in
+one go.
+
+| Any machine | A miner |
+| --- | --- |
+| ![Title, limit, clock speed, whole machines and somersloops](docs/media/settings-machine.png) | ![Miner variant, purity and limit per minute](docs/media/settings-miner.png) |
+
+- **Title:** your own name for it.
+- **Limit:** as a number of machines, or in parts per minute.
+- **Clock speed:** type it, or use − and + to go to the clock speed that needs one
+  machine more or less.
+- **Whole machines:** uses a whole number of machines and lowers the clock speed to
+  match.
+- **Somersloops:** click how many go in each machine.
+- **Variant and capacity:** the type of miner and the purity of the node, for example.
+- **Fill level** of a container: partially full, full, empty or pass through.
+
+## Ports
+
+Click a port to see exactly how much goes through it.
+
+![The number of screws that go into a machine](docs/media/port.png)
+
+Do lines cross? Drag a port up or down along its side to change the order.
+
+![Dragging an input below the other one so that the lines no longer cross](docs/media/reorder-ports.gif)
+
+## Outposts and blueprints
+
+Group a part of your factory to keep a large plan easy to read. You can put outposts
+inside outposts, as deep as you like.
+
+![Selecting machines, grouping them into an outpost, and looking inside](docs/media/outpost.gif)
+
+- Drag with the right mouse button to select machines, right-click one of them and
+  choose **Group into outpost**. The connections stay.
+- Double-click an outpost to open it. Press Escape or click the path at the top left
+  to go back.
+- Inside, the bars at the left and right are its inputs and outputs. Click **+** to
+  add one. Right-click a port to remove it.
+
+A **blueprint** is an outpost that you build more than once. Design it once, and the
+app tells you how many copies you need. Right-click an outpost to turn it into a
+blueprint, or back.
+
+![A blueprint of a smelter block that is needed four times](docs/media/blueprint.png)
+
+## Keep it tidy
+
+Double-click the number on a line to add a waypoint, and drag it to lead the line
+around something. Double-right-click a waypoint to remove it. On a line without
+waypoints, that removes the line.
+
+![Adding two waypoints to a line and dragging them](docs/media/waypoints.gif)
+
+Choose the shape of the lines in the settings:
+
+| Curves | Direct | 2D |
+| --- | --- | --- |
+| ![Curved lines](docs/media/lines-curves.png) | ![Straight lines](docs/media/lines-direct.png) | ![Lines with square corners](docs/media/lines-2d.png) |
+
+Machines and waypoints can also snap to a grid. You choose its size, and can line up
+what is already there.
+
+## Summary
+
+Click **Σ** for the totals of the whole factory, of one outpost or of what you have
+selected.
+
+![The summary panel with parts and power](docs/media/summary.png)
+
+- **Parts:** what is extracted, produced, used, missing and left over. Search, sort,
+  or click a part to mark the machines that make or use it.
+- **Power:** used, made and left over.
+- **Sink points** per minute.
+- **Machines** and **build costs:** what you need to build it all.
+
+## Build mode
+
+Click the hammer when you start building in the game. Click each machine and line
+that is done. The panel shows how far you are and what is left. Click something in
+that list to go to it.
+
+![Checking off machines and lines in build mode](docs/media/build-mode.gif)
+
+## When something is wrong
+
+A machine with a missing or wrong number gets a mark. Hover over the mark to read
+what is wrong and what you can do about it. The button with the exclamation mark
+lists all problems. Click one to go to it.
+
+![The list of problems, and the message of one machine](docs/media/problems.png)
+
+## Build together with a friend
+
+![Two windows: one makes an invite code, the other joins and adds a machine](docs/media/share.gif)
+
+1. Click the share button and then **Make an invite code**.
+2. Send the code to your friend.
+3. Your friend pastes it under **Join a friend**.
+
+You see each other's changes and mouse pointer right away. Undo only takes back your
+own changes.
+
+- You share with one friend at a time, for as long as your app is open. Both of you
+  need the same version of the app.
+- Your app saves the shared factory. Your friend's own factory is kept safe and comes
+  back after leaving. Your friend can keep a copy of the shared one.
+- If the connection drops, you can both go on. The app keeps trying for five minutes
+  and then puts your changes together. If you both changed the same thing, one of the
+  two stays.
+
+### Privacy
+
+- **You and your friend can see each other's IP address**, because the two apps
+  connect straight to each other where they can. Nobody else can read what you share.
+- While you share or join, the app also uses public servers of a company called n0.
+  They help the two apps find each other, and pass on the encrypted data if there is
+  no direct connection. They see your IP address, but not your factory.
+- Anyone with the code can join and change your factory until you stop sharing. Only
+  send it to your friend. You get a new code each time.
+- If you don't share or join, none of this happens. The only other thing the app does
+  online is [checking for updates](#updates).
+
+macOS may ask for access to devices on your local network. That is only needed for a
+friend on the same network. You can change it in System Settings, Privacy & Security,
+Local Network. Some networks block the public servers. Then you can only share with
+someone on the same network, and the app tells you so.
+
+## Updates
+
+When it starts, the app looks if there is a newer version and tells you so, with a button
+to the download page. It never installs anything by itself. **Check for updates** in the
+menu does the same.
+
+For this the app asks GitHub for the number of the latest version. GitHub then sees your
+IP address, as with any website, but nothing about you or your factory is sent. You can
+turn it off in the settings, under **General**.
+
+## Copy, paste and undo
+
+![Selecting three machines, copying and pasting them, and undoing it](docs/media/copy-undo.gif)
+
+| | macOS | Windows |
+| --- | --- | --- |
+| Undo / redo | ⌘Z / ⇧⌘Z | Ctrl+Z / Ctrl+Shift+Z |
+| Cut / copy / paste | ⌘X / ⌘C / ⌘V | Ctrl+X / Ctrl+C / Ctrl+V |
+| Select all | ⌘A | Ctrl+A |
+| Save | ⌘S | Ctrl+S |
+| Delete what is selected | Delete or Backspace | Delete or Backspace |
+
+Machines are pasted where your mouse is, with their settings and connections. The
+same actions are in the menu at the top right.
+
+## Save, import and export
+
+Your factory is saved every few minutes, when you close the app and when you choose
+**Save**. Older versions are kept as backups. Go back to one with **Import backup**.
+
+With **Export** you save your factory as a file, to keep or to give to someone.
+**Import file** opens such a file. It also opens `.sfmd` files. The app then lists what
+it could not take over. An import takes the place of the factory you have open, and you
+can undo it.
+
+![An imported file, with a list of what could not be taken over](docs/media/import.png)
+
+## Settings
+
+![The settings screen](docs/media/settings.png)
+
+- **General:** language, theme, interface size, how far the mouse moves before a drag
+  starts, and whether to check for updates.
+- **Solver:** how the numbers are worked out. Leave it on **Full**. **Basic** is a
+  simpler way, **Manual** only works out what follows from the numbers you enter, and
+  **None** turns the numbers off.
+- **Layout:** the shape of the lines, and the grids.
+- **Machine defaults:** what new machines start with, such as the type of miner. One
+  click changes the machines you already have. This is also where you set the cost
+  multipliers of your game for recipes, power and the Space Elevator.
+- **Saves:** how often to save, and how many backups to keep.
+- **Numbers:** fractions or decimals, how many decimals and how to round, for each
+  place that shows numbers.
+
+The app is in **English and Dutch**, and has a **light and a dark** theme. At first it
+follows your system. Names from the game stay in English.
+
+| Light | Dark, in Dutch |
+| --- | --- |
+| ![The light theme](docs/media/light.png) | ![The dark theme with the menu in Dutch](docs/media/dutch.png) |
+
+## More
+
+- Found a bug? [Open an issue](https://github.com/Myrras/SatisfactoryDesigner/issues/new/choose).
+- A question or an idea? Go to the
+  [discussions](https://github.com/Myrras/SatisfactoryDesigner/discussions).
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+- Help build the app, or read about its file format: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+The [MIT license](LICENSE) covers the code of this app. It does not cover the game's
+models, names and artwork: those are owned by Coffee Stain Studios, see
+[game/NOTICE.md](game/NOTICE.md).
+
+---
+
+Inspired by [Satisfactory Modeler](https://store.steampowered.com/app/3187030/Satisfactory_Modeler/).

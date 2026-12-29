@@ -1,0 +1,153 @@
+{
+  "machines": [
+    { "name": "Miner Mk.1", "tier": "0-0", "cost": [] },
+    { "name": "Miner Mk.3", "tier": "8-0", "cost": [] },
+    { "name": "Oil Extractor", "tier": "5-0", "cost": [] },
+    { "name": "Smelter", "tier": "0-0", "maxProductionShards": 1, "productionShardMultiplier": "1", "cost": [] },
+    { "name": "Constructor", "tier": "0-0", "maxProductionShards": 1, "productionShardMultiplier": "1", "cost": [] },
+    { "name": "Assembler", "tier": "2-0", "maxProductionShards": 2, "productionShardMultiplier": "1/2", "cost": [] },
+    { "name": "Generator", "tier": "3-0", "cost": [] },
+    { "name": "Geyser", "tier": "6-0", "cost": [] },
+    { "name": "Elevator", "tier": "6-0", "cost": [] }
+  ],
+  "multiMachines": [
+    {
+      "name": "Miner",
+      "showPpm": true,
+      "defaultMax": "60",
+      "machines": [
+        { "name": "Miner Mk.1", "partsRatio": "60", "default": true },
+        { "name": "Miner Mk.3", "partsRatio": "240" }
+      ],
+      "capacities": [
+        { "name": "Impure", "partsRatio": "1/2" },
+        { "name": "Normal", "default": true },
+        { "name": "Pure", "partsRatio": "2" }
+      ]
+    },
+    {
+      "name": "Oil Extractor",
+      "showPpm": true,
+      "defaultMax": "120",
+      "capacities": [
+        { "name": "Normal", "default": true },
+        { "name": "Pure", "partsRatio": "2" }
+      ]
+    },
+    {
+      "name": "Dimensional Depot Uploader",
+      "showPpm": true,
+      "capacities": [{ "name": "15/min", "partsRatio": "15", "default": true }]
+    },
+    {
+      "name": "AWESOME Sink",
+      "showPpm": true,
+      "capacities": [
+        { "name": "Mk.1 Belt", "partsRatio": "60", "default": true },
+        { "name": "Mk.5 Belt", "partsRatio": "780" }
+      ]
+    }
+  ],
+  "parts": [
+    { "name": "Ore", "tier": "0-0", "sinkPoints": 1 },
+    { "name": "Oil", "tier": "5-0", "sinkPoints": 0 },
+    { "name": "Ingot", "tier": "0-0", "sinkPoints": 2 },
+    { "name": "Rod", "tier": "0-0", "sinkPoints": 4 },
+    { "name": "Screw", "tier": "0-0", "sinkPoints": 2 },
+    { "name": "Plate", "tier": "0-0", "sinkPoints": 6 },
+    { "name": "Rotor", "tier": "2-0", "sinkPoints": 140 },
+    { "name": "Reinforced", "tier": "0-0", "sinkPoints": 120 },
+    { "name": "Frame", "tier": "2-0", "sinkPoints": 408 }
+  ],
+  "recipes": [
+    { "name": "Ore", "machine": "Miner", "batchTime": "60", "tier": "0-0", "parts": [{ "part": "Ore", "amount": "1" }] },
+    { "name": "Oil", "machine": "Oil Extractor", "batchTime": "1", "tier": "5-0", "parts": [{ "part": "Oil", "amount": "2" }] },
+    {
+      "name": "Ingot",
+      "machine": "Smelter",
+      "batchTime": "2",
+      "tier": "0-0",
+      "parts": [
+        { "part": "Ore", "amount": "-1" },
+        { "part": "Ingot", "amount": "1" }
+      ]
+    },
+    {
+      "name": "Rod",
+      "machine": "Constructor",
+      "batchTime": "4",
+      "tier": "0-0",
+      "parts": [
+        { "part": "Ingot", "amount": "-1" },
+        { "part": "Rod", "amount": "1" }
+      ]
+    },
+    {
+      "name": "Screw",
+      "machine": "Constructor",
+      "batchTime": "6",
+      "tier": "0-0",
+      "parts": [
+        { "part": "Rod", "amount": "-1" },
+        { "part": "Screw", "amount": "4" }
+      ]
+    },
+    {
+      "name": "Cast Screw",
+      "machine": "Constructor",
+      "batchTime": "24",
+      "tier": "0-0",
+      "alternate": true,
+      "parts": [
+        { "part": "Ingot", "amount": "-5" },
+        { "part": "Screw", "amount": "20" }
+      ]
+    },
+    {
+      "name": "Plate",
+      "machine": "Constructor",
+      "batchTime": "6",
+      "tier": "0-0",
+      "parts": [
+        { "part": "Ingot", "amount": "-3" },
+        { "part": "Plate", "amount": "2" }
+      ]
+    },
+    {
+      "name": "Rotor",
+      "machine": "Assembler",
+      "batchTime": "15",
+      "tier": "2-0",
+      "parts": [
+        { "part": "Rod", "amount": "-5" },
+        { "part": "Screw", "amount": "-25" },
+        { "part": "Rotor", "amount": "1" }
+      ]
+    },
+    {
+      "name": "Reinforced",
+      "machine": "Assembler",
+      "batchTime": "12",
+      "tier": "0-0",
+      "parts": [
+        { "part": "Plate", "amount": "-6" },
+        { "part": "Screw", "amount": "-12" },
+        { "part": "Reinforced", "amount": "1" }
+      ]
+    },
+    {
+      "name": "Frame",
+      "machine": "Assembler",
+      "batchTime": "60",
+      "tier": "2-0",
+      "parts": [
+        { "part": "Reinforced", "amount": "-3" },
+        { "part": "Rod", "amount": "-12" },
+        { "part": "Frame", "amount": "2" }
+      ]
+    },
+    { "name": "Burn", "machine": "Generator", "batchTime": "4", "tier": "3-0", "ignoreInputMultiplier": true, "parts": [{ "part": "Ore", "amount": "-1" }] },
+    { "name": "Deliver", "machine": "Elevator", "batchTime": "60", "tier": "6-0", "spaceElevatorMultiplier": true, "parts": [{ "part": "Plate", "amount": "-10" }] },
+    { "name": "Steam", "machine": "Geyser", "batchTime": "0", "tier": "6-0", "parts": [] }
+  ]
+}

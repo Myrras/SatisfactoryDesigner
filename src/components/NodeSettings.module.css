@@ -1,0 +1,217 @@
+/* The machine again, in its own colours. */
+.header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
+  color: var(--node-text);
+  background: var(--node);
+}
+
+.header > img {
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+  background: var(--chip);
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+
+.name {
+  color: var(--node-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+}
+
+.name h2 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--node-text);
+  font-family: var(--font-condensed);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.many {
+  width: max-content;
+  padding: 0 6px;
+  margin-top: 3px;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.count {
+  font-family: var(--font-condensed);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.rates {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--node-muted);
+  font-size: var(--fs-sm);
+}
+
+.rates ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.rates li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--node-text);
+  font-family: var(--font-condensed);
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+/* As a port. */
+.rates img {
+  width: 26px;
+  height: 26px;
+  background: var(--chip);
+  border: 2px solid;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.settings input[data-auto] {
+  color: var(--auto-text);
+  background: var(--auto);
+}
+
+.variants > div {
+  --min: 72px;
+}
+
+.wide > div {
+  --min: 96px;
+}
+
+.modes > div {
+  --min: 130px;
+}
+
+.variants label {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: var(--sp-1);
+  font-size: var(--fs-xs);
+}
+
+.variants label img {
+  width: 44px;
+  height: 44px;
+}
+
+.mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+}
+
+/* A container with as much in it as the mode says. */
+.fill {
+  flex: none;
+  width: 14px;
+  height: 16px;
+  border: 2px solid currentcolor;
+  border-radius: 3px;
+}
+
+.fill[data-mode="partiallyFull"] {
+  background: linear-gradient(transparent 50%, var(--accent) 50%);
+}
+
+.fill[data-mode="full"] {
+  background: var(--accent);
+}
+
+.fill[data-mode="inputEqualsOutput"] {
+  background: linear-gradient(
+    transparent 25%,
+    currentcolor 25% 42%,
+    transparent 42% 58%,
+    currentcolor 58% 75%,
+    transparent 75%
+  );
+}
+
+.limit {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.limit > div {
+  flex: none;
+  grid-template-columns: auto auto;
+}
+
+.slots {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.slots button {
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  background: var(--field);
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.slots img {
+  width: 28px;
+  height: 28px;
+  filter: grayscale(1) brightness(1.7);
+  opacity: 0.6;
+}
+
+.slots button[aria-pressed="true"] {
+  background: var(--chip);
+  border: 2px solid var(--accent);
+}
+
+.slots [aria-pressed="true"] img {
+  filter: none;
+  opacity: 1;
+}

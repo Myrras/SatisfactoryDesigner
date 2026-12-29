@@ -1,0 +1,66 @@
+.menu {
+  --w: 200px;
+
+  position: absolute;
+  z-index: 10;
+  /* Stay on the canvas. */
+  left: max(0px, min(var(--x), 100% - var(--w)));
+  top: max(0px, min(var(--y), 100% - var(--h, 0px)));
+  display: flex;
+  flex-direction: column;
+  width: var(--w);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--sp-1);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  animation: rise var(--dur-2) var(--ease-out);
+}
+
+.panel {
+  --w: 340px;
+
+  padding: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+
+.menu > *,
+.menu [role="menu"] > * {
+  flex: none;
+}
+
+.menu [role="menu"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu button[role="menuitem"] {
+  justify-content: flex-start;
+  height: 32px;
+}
+
+/* Apart from the rest, and as quiet. */
+.menu button[role="menuitem"]:global(.danger) {
+  border-color: transparent;
+  font-weight: 400;
+}
+
+.menu button[role="menuitem"]:global(.danger):not(:first-child) {
+  position: relative;
+  margin-top: calc(2 * var(--sp-1) + 1px);
+}
+
+.menu button[role="menuitem"]:global(.danger):not(:first-child)::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--sp-1) - 3px) 0 auto;
+  border-top: 1px solid var(--border);
+}
+
+.panel [role="menu"] {
+  padding: var(--sp-1);
+  border-top: 1px solid var(--border);
+}

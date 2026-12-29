@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work, or a number is wrong.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of the app
+      description: "In the menu at the top right, choose **Check for updates**. The message shows your version."
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: "macOS 26.1, or Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What did you do, one step at a time?
+      placeholder: |
+        1. Place a …
+        2. Connect it to …
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: factory
+    attributes:
+      label: Your factory
+      description: "Choose **Export** in the menu and drag the `.json` file in here. A picture helps too. Everyone can see what you add."
+    validations:
+      required: false

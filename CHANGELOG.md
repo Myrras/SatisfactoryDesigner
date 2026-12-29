@@ -1,0 +1,45 @@
+# Changelog
+
+All notable **functional** (user-facing) changes to this project are documented
+here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
+to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Internal refactors, tooling, and chores are intentionally omitted. Every pull
+request adds its entry under `## [Unreleased]`.
+
+## [Unreleased]
+
+### Added
+
+- Build a factory on a canvas: place machines from a searchable recipe list,
+  connect them, and move, copy, paste and delete them, with undo and redo.
+- Exact numbers for every machine, connection and port while you build, with a
+  full, a basic and a manual way to calculate.
+- Settings per machine: limit, variant, purity or belt, clock speed, somersloops,
+  auto round and title, with defaults for new machines. Cost multipliers per
+  factory.
+- Outposts and blueprints: group part of a factory on a canvas of its own, nested
+  as deep as you like, and connect it through its inputs and outputs.
+- Connections as curves, direct lines or 2D, with waypoints and a grid to snap to.
+  Drag a port along its side, or press Alt with the up or down key on it, to
+  change the order.
+- Click a port, or press Enter on it, to see how much goes through it.
+- Power, sink points, build costs and part totals: per machine on hover, and in a
+  summary panel for the factory, an outpost or your selection. Storages show how
+  much they fill up or empty per minute.
+- A machine with a missing or wrong number says what is wrong and what to do about
+  it. A list shows all problems of the factory and takes you to each.
+- Build mode: check off what is built in the game. A panel shows how far you are
+  and what is left, and takes you there.
+- Share a factory: send a friend an invite code and build on it together. You see
+  each other's changes and pointer at once, and undo only takes back your own
+  changes.
+- Your factory is saved on Save, automatically and on closing, with backups.
+- Export a factory as documented JSON. Import those files and `.sfmd` files;
+  what could not be carried over is listed.
+- The app tells you when there is a newer version, with a link to it. You can turn
+  that off, or check from the menu.
+- The game data and icons come with the app, so it works right after installing.
+- Settings for theme, language (English or Dutch), interface size, drag
+  sensitivity, autosave, backups and number formats.

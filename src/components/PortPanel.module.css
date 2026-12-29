@@ -1,0 +1,65 @@
+/* Twice as large as in an imported plan, see `lib/view`. */
+.panel {
+  /* From a chip to the far side of the panel. */
+  --beside: 22px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 56px;
+  padding: 64px 0 12px;
+}
+
+/* The ports stick out of it by half, towards the machines. */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--node);
+  border-radius: var(--radius-md);
+}
+
+.panel[data-side="in"] {
+  align-items: flex-end;
+}
+
+.panel[data-side="in"]::before {
+  right: 18px;
+}
+
+.panel[data-side="out"]::before {
+  left: 18px;
+}
+
+/* Also what the panel is dragged by. */
+button.add,
+button.add:hover:not(:disabled),
+button.add:active:not(:disabled) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38px;
+  height: 56px;
+  padding: 0;
+  color: var(--node-text);
+  background: none;
+  border: 0;
+  transform: none;
+}
+
+.panel[data-side="out"] button.add {
+  left: 18px;
+}
+
+.add svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+
+.add:hover svg {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}

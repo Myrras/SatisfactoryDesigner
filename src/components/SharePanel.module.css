@@ -1,0 +1,86 @@
+.panel {
+  clear: both;
+  width: 320px;
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  animation: rise var(--dur-2) var(--ease-out);
+}
+
+.panel p {
+  margin: 0 0 var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+
+.panel h2 {
+  margin: 0;
+  font-family: var(--font-condensed);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+
+.panel section {
+  padding-bottom: var(--sp-3);
+  margin-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel section p:last-child {
+  margin: var(--sp-2) 0 0;
+}
+
+.panel button {
+  gap: var(--sp-2);
+}
+
+.row {
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.panel .reason,
+.panel .status {
+  display: flex;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  color: var(--text);
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+
+.panel section .warning {
+  display: flex;
+  gap: var(--sp-2);
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.panel .status {
+  font-weight: 600;
+}
+
+.status small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.reason svg,
+.warning svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.status i {
+  flex: none;
+  margin-top: 4px;
+}
+
+.panel .privacy {
+  margin: 0;
+}

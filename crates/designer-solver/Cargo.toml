@@ -1,0 +1,13 @@
+[package]
+name = "designer-solver"
+description = "Exact steady-state material flow in a factory graph. Knows nothing of the game or the plan."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+num-rational.workspace = true
+num-traits.workspace = true
+thiserror.workspace = true

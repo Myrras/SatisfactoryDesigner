@@ -1,0 +1,8 @@
+{
+  "ci": {
+    "windows-test-scope": "-p designer-core -p designer-solver -p designer-share"
+  },
+  "release": {
+    "title-prefix": "Satisfactory Designer"
+  }
+}

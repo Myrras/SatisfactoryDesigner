@@ -1,0 +1,20 @@
+//! Domain core: the game data and what the UI derives from it.
+
+#![forbid(unsafe_code)]
+
+mod amount;
+pub mod calc;
+mod data;
+pub mod import;
+pub mod plan;
+mod recipes;
+pub mod settings;
+pub mod storage;
+pub mod summary;
+
+pub use amount::Amount;
+pub use data::{
+    Capacity, Cost, DataError, GameData, Machine, MachineRef, MultiMachine, Part, Recipe,
+    RecipePart,
+};
+pub use recipes::{CapacityView, MachineView, PartRate, RecipeView, VariantView};
