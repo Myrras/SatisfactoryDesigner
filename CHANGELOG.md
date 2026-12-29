@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-29
+
 ### Added
 
 - See where your friend is while you share: the outpost your friend is inside of is
