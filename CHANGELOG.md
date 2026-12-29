@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-29
+
 ### Added
 
 - Sliders for the size of factories and of waypoints, next to the one for icons,
