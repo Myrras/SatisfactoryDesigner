@@ -20,6 +20,11 @@ request adds its entry under `## [Unreleased]`.
   can also tick them yourself, or allow them all.
 - The optimiser can avoid parts, use parts from another factory, keep to a tier and a
   clock speed, and round the products off to amounts with few decimals.
+
+## [0.1.3] - 2026-12-29
+
+### Added
+
 - Load the game data from your own game, under Settings, Game data. After an update
   of the game you can use its new recipes without waiting for a new version of the
   app. Factories keep machines whose recipe is gone, and you can always go back to
