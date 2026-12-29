@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -21,10 +21,12 @@ import {
   route2d,
   routeDirect,
 } from "../lib/route";
+import { lineFor } from "../plan/build";
 import { SCALE, toPlan, toView } from "../lib/view";
 import type { Point } from "../plan/types";
 import { factorySize, useSettingsStore } from "../state/settingsStore";
 import AmountText from "./AmountText";
+import { describeLine } from "./describe";
 import Glyph from "./Glyph";
 import styles from "./PartEdge.module.css";
 
@@ -44,6 +46,8 @@ export type PartEdgeType = Edge<
     misfit: boolean;
     /** In build mode. */
     built?: boolean;
+    /** It goes through a pipe. */
+    fluid: boolean;
     /** A list led to it. */
     highlighted: boolean;
     /** There are very many connections on this canvas. */
@@ -138,6 +142,8 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
 
   const { waypoints, selected, amount, built, misfit, spread } = data;
   const color = materialColor(data.part);
+  const need = built === undefined ? null : lineFor(amount, data.fluid);
+  const line = need && describeLine(need, t);
   // The middle waypoint carries the label, the others are small handles.
   const labelled = Math.floor((waypoints.length - 1) / 2);
   /** What the canvas needs to know of what is pressed, on the plan. */
@@ -186,7 +192,14 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
             {...(built !== undefined && {
               role: "checkbox",
               "aria-checked": built,
-              "aria-label": `${t("number.line")} ${t(data.part || "anyPart")}`,
+              "aria-label": [
+                `${t("number.line")} ${t(data.part || "anyPart")}`,
+                line?.full,
+              ]
+                .filter(Boolean)
+                .join(": "),
+              title: line?.full,
+              "data-line": true,
               tabIndex: 0,
             })}
             {...(waypoints.length
@@ -199,12 +212,26 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
               title={t(data.part || "anyPart")}
               draggable={false}
             />
+            {line && (
+              <b
+                className={styles.mark}
+                style={{ "--chars": line.short.length } as CSSProperties}
+              >
+                {line.short}
+              </b>
+            )}
             {amount !== undefined && (
-              <span className={styles.rate} data-unit={t("perMinute.short")}>
+              <span
+                className={styles.rate}
+                data-unit={t(
+                  line && data.fluid ? "cubicPerMinute" : "perMinute.short",
+                )}
+              >
                 <AmountText
                   amount={amount}
                   place="connection"
                   reason={data.reason}
+                  honest={!!line}
                 />
               </span>
             )}

@@ -19,16 +19,20 @@ pub struct RecipeList {
     icon_dir: String,
     recipes: Vec<RecipeView>,
     machines: Vec<MachineView>,
+    /// The parts that go through pipes, and are counted in m³.
+    fluids: Vec<String>,
     game_data: Source,
     /// See `GameData::fingerprint`.
     fingerprint: String,
 }
 
 fn list(app: &AppHandle, in_use: &InUse) -> Result<RecipeList, IpcError> {
+    let fluids = in_use.data.parts.iter().filter(|p| p.fluid);
     Ok(RecipeList {
         icon_dir: icon_dir(&game_dir(app)?),
         recipes: in_use.data.recipe_list(),
         machines: in_use.data.machine_list(),
+        fluids: fluids.map(|p| p.name.clone()).collect(),
         game_data: in_use.source.clone(),
         fingerprint: in_use.data.fingerprint(),
     })

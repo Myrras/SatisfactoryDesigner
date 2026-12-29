@@ -1,7 +1,6 @@
 import { useEffect, type CSSProperties } from "react";
 
-import { formatAmount } from "../lib/amount";
-import * as q from "../lib/fraction";
+import { formatAmount, isRounded } from "../lib/amount";
 import { useT } from "../lib/i18n";
 import { iconSrc } from "../lib/icons";
 import { materialColor } from "../lib/materials";
@@ -59,16 +58,12 @@ export default function PortInfo({
 
   const name = t(part || "anyPart");
   /** As a fraction too where the decimal is not exactly it. */
-  const exact = (amount: string) => {
-    // Fractions here have no sign: compare the sizes.
-    const size = (text: string) => q.parse(text.replace(/^-|,/g, ""));
-    const rounded = size(formatAmount(amount, format));
-    return rounded && q.same(size(amount)!, rounded) ? null : (
+  const exact = (amount: string) =>
+    isRounded(amount, format) && (
       <div>
         = {amount} {t("perMinute.short")}
       </div>
     );
-  };
   const figure = (amount: string) => (
     <>
       {formatAmount(amount, format)}

@@ -103,6 +103,64 @@
   object-fit: contain;
 }
 
+/* Build mode: the belt or pipe to build, with what goes over it below. */
+.label[data-line] {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-content: center;
+  align-items: center;
+  gap: 0 calc(5 * var(--w));
+  height: calc(41 * var(--w));
+  line-height: 1;
+}
+
+.label[data-line] > :is(img, .check) {
+  grid-row: 1 / 3;
+}
+
+.label[data-line] .check {
+  grid-column: 3;
+}
+
+/* Without a mark, as there is no number. */
+.label[data-line] > img + .rate {
+  grid-area: 1 / 2 / 3;
+}
+
+.mark {
+  --size: 19;
+
+  grid-column: 2;
+  font-size: min(
+    var(--size) * var(--w),
+    calc(var(--size) * 8.5 * var(--w) / var(--chars))
+  );
+}
+
+.mark + .rate {
+  grid-column: 2;
+  font-size: calc(14 * var(--w));
+}
+
+/* From afar what to build has to be read first. */
+:global([data-far]) .label[data-line] {
+  height: calc(46 * var(--w));
+}
+
+:global([data-far]) .mark {
+  --size: 24;
+}
+
+:global([data-far]:not([data-named])) .mark {
+  --size: 34;
+
+  grid-row: 1 / 3;
+}
+
+:global([data-far]:not([data-named])) .mark + .rate {
+  display: none;
+}
+
 /* Build mode: what is built is muted. */
 .line[data-built] {
   opacity: 0.45;

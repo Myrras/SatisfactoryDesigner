@@ -10,6 +10,13 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Changed
+
+- Build mode shows what to build. Each machine says how many to place, the clock
+  speed to set and what each of them puts out per minute. Each line says which mark
+  of belt or pipe it needs, and how many beside each other if one is not enough.
+  Also when you are zoomed out.
+
 ## [0.2.3] - 2026-12-29
 
 ### Added

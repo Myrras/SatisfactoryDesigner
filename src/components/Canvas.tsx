@@ -34,6 +34,7 @@ import {
   isBuilt,
   isMachine,
   progress,
+  toBuild,
   toggleBuilt,
 } from "../plan/build";
 import { copyText, pasteText } from "../plan/clipboard";
@@ -385,7 +386,12 @@ export default function Canvas(props: RecipeList) {
       </ReactFlowProvider>
       <div className={styles.side} data-below={level !== null || undefined}>
         {building && (
-          <BuildPanel iconDir={props.iconDir} recipes={recipes} onShow={show} />
+          <BuildPanel
+            iconDir={props.iconDir}
+            fluids={props.fluids}
+            recipes={recipes}
+            onShow={show}
+          />
         )}
         {listing && !building && (
           <ProblemPanel
@@ -406,6 +412,7 @@ function Graph({
   recipes: list,
   known: recipes,
   machines,
+  fluids: fluid,
   goal,
   onGoalSeen,
   problems,
@@ -462,6 +469,7 @@ function Graph({
     [recipes, machines],
   );
   const context = { ...known, multipliers: plan.multipliers };
+  const fluids = useMemo(() => new Set(fluid), [fluid]);
   const defaults = useSettingsStore((s) => s.settings.machines);
 
   const root = useRef<HTMLDivElement>(null);
@@ -1260,6 +1268,24 @@ function Graph({
       all: machines.all + lines.all,
     };
   };
+  const summed = useSummaryStore((s) =>
+    building ? s.summary?.nodes : undefined,
+  );
+  const buildOf = (node: PlanNode) =>
+    // Without a calculation the limits are all there is.
+    building && result && (node.kind.type !== "outpost" || node.kind.blueprint)
+      ? toBuild(
+          node,
+          context,
+          fluids,
+          amount("values", node.id),
+          summed?.[node.id],
+          {
+            in: ports(node, "in"),
+            out: ports(node, "out"),
+          },
+        )
+      : undefined;
   const spoken = (node: PlanNode) => {
     const { name } = describe(node);
     const built = builtOf(node);
@@ -1280,6 +1306,7 @@ function Graph({
       ...describe(node),
       outpost: !isMachine(node),
       built: builtOf(node),
+      build: buildOf(node),
       in: ports(node, "in"),
       out: ports(node, "out"),
       limit: hasLimit(node.kind) ? node.limit : null,
@@ -1384,6 +1411,7 @@ function Graph({
       highlighted: goal?.id === c.id,
       misfit: misfits.has(c.id),
       built: building ? !!c.built : undefined,
+      fluid: fluids.has(c.part),
       crowded: shown.length > CROWDED,
     },
   }));

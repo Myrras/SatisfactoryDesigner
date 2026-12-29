@@ -4,11 +4,12 @@ import type { Node, NodeProps } from "@xyflow/react";
 import { formatAmount } from "../lib/amount";
 import { useT } from "../lib/i18n";
 import { iconSrc } from "../lib/icons";
-import { isBuilt, type Progress } from "../plan/build";
+import { isBuilt, type Progress, type ToBuild } from "../plan/build";
 import { isValidLimit, patchOutpost, type Side } from "../plan/operations";
 import { usePlanStore } from "../state/planStore";
 import { useSettingsStore } from "../state/settingsStore";
 import AmountText from "./AmountText";
+import BuildInfo from "./BuildInfo";
 import Glyph from "./Glyph";
 import { machineHover } from "./machineHover";
 import Ports, { type PortData } from "./Ports";
@@ -56,6 +57,8 @@ export type Machine = Node<
     highlighted: boolean;
     /** In build mode: of all in an outpost, or of the one machine. */
     built?: Progress;
+    /** In build mode: what to place, unless it is an outpost of one. */
+    build?: ToBuild;
   },
   "machine"
 >;
@@ -85,12 +88,25 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
   const format = useSettingsStore((s) => s.settings.numbers.machine);
   const t = useT();
   const { iconDir, name, building, limit, value, title, renaming } = data;
-  const { capacity, clock, shards, autoRound, built } = data;
+  const { capacity, clock, shards, autoRound, built, build } = data;
   // Taken when the pointer comes: following every calculation would be waste.
   const [hover, setHover] = useState<string>();
   /** An own title takes the place of the name, which then goes below it. */
-  const below =
-    title && title !== name ? name : building !== name ? building : undefined;
+  const named = title && title !== name;
+  const below = build
+    ? // Which building it is matters most here.
+      [
+        building !== name && building,
+        build.capacity && t(build.capacity),
+        named && name,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : named
+      ? name
+      : building !== name
+        ? building
+        : undefined;
 
   const counted = data.counted && value !== null;
   const done = isBuilt(built);
@@ -110,13 +126,14 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
       data-outpost={data.outpost || undefined}
       data-highlight={data.highlighted || undefined}
       data-built={done || undefined}
+      data-build={!!build || undefined}
     >
       <div
         className={styles.body}
         title={[title !== name && title, hover ?? name]
           .filter(Boolean)
           .join("\n")}
-        onPointerEnter={() => setHover(machineHover(id, name, t))}
+        onPointerEnter={() => setHover(machineHover(id, name, t, build))}
       >
         {capacity && (
           <span
@@ -166,7 +183,15 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
           alt={name}
           draggable={false}
         />
-        {clock && (
+        {build && (
+          <BuildInfo
+            iconDir={iconDir}
+            build={build}
+            narrow={!data.in.length || !data.out.length}
+            reason={data.reason}
+          />
+        )}
+        {clock && !build && (
           <span
             className={styles.clock}
             data-auto={autoRound || undefined}
@@ -177,7 +202,7 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
           </span>
         )}
         <div className={styles.numbers}>
-          {value !== undefined && (
+          {value !== undefined && !build && (
             <div
               className={styles.value}
               data-mismatch={data.mismatch || undefined}

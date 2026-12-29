@@ -1,7 +1,9 @@
 /** What hovering a machine tells about it. */
 
-import { formatAmount } from "../lib/amount";
+import { CLOCK, formatAmount, isRounded } from "../lib/amount";
+import type { NumberFormat } from "../ipc/types";
 import type { Key } from "../lib/i18n";
+import type { Rate, ToBuild } from "../plan/build";
 import { useSettingsStore } from "../state/settingsStore";
 import { useSummaryStore } from "../state/summaryStore";
 
@@ -10,6 +12,8 @@ export function machineHover(
   id: string,
   name: string,
   t: (key: Key) => string,
+  /** In build mode: what to place takes the place of what is calculated. */
+  build?: ToBuild,
 ): string {
   const machines = useSummaryStore.getState().summary?.nodes[id];
   if (!machines) return name;
@@ -20,6 +24,30 @@ export function machineHover(
     line(key, `${formatAmount(value, numbers.powerHover)} MW`);
   const points = (key: Key, value: string) =>
     line(key, formatAmount(value, numbers.sinkPointsHover));
+  const costs = cost
+    .map((c) => `${formatAmount(c.amount)} ${t(c.part)}`)
+    .join(", ");
+  if (build) {
+    const exact = (value: string, format?: NumberFormat) =>
+      `${formatAmount(value, format)}${isRounded(value, format) ? ` (= ${value})` : ""}`;
+    const rates = (key: Key, all: Rate[]) =>
+      all.map(({ part, fluid, amount }) =>
+        line(
+          key,
+          `${exact(amount)} ${t(fluid ? "cubicPerMinute" : "perMinute.short")} ${t(part || "anyPart")}`,
+        ),
+      );
+    return [
+      name,
+      line("machines", build.count ?? "?"),
+      ...(build.clock
+        ? [line("clock.percent", exact(build.clock, CLOCK))]
+        : []),
+      ...rates("eachGives", build.gives),
+      ...rates("eachTakes", build.takes),
+      ...(costs ? [line("buildCosts", costs)] : []),
+    ].join("\n");
+  }
   return [
     name,
     line("machines", formatAmount(count, numbers.machineHover)),
@@ -42,15 +70,6 @@ export function machineHover(
           points("sinkPoints.given", outputPoints),
         ]
       : []),
-    ...(cost.length
-      ? [
-          line(
-            "buildCosts",
-            cost
-              .map((c) => `${formatAmount(c.amount)} ${t(c.part)}`)
-              .join(", "),
-          ),
-        ]
-      : []),
+    ...(costs ? [line("buildCosts", costs)] : []),
   ].join("\n");
 }

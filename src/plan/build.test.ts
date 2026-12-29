@@ -1,7 +1,17 @@
 import { expect, test } from "vitest";
 
-import { machineCounter, progress, toggleBuilt } from "./build";
+import gameData from "../../game/game_data.json?raw";
+
+import {
+  BELTS,
+  lineFor,
+  machineCounter,
+  progress,
+  toBuild,
+  toggleBuilt,
+} from "./build";
 import { copyText, pasteText } from "./clipboard";
+import type { Context } from "./machines";
 import { disconnect, groupNodes } from "./operations";
 import type { NodeKind, Plan, PlanConnection, PlanNode } from "./types";
 
@@ -145,4 +155,172 @@ test("counts whole machines, in all copies of the blueprints around them", () =>
   const counter = machineCounter([...plan.nodes, store], result("2"), {});
   expect(counter(store)).toBe(2n);
   expect(counter(plan.nodes[0])).toBeNull();
+});
+
+const context: Context = {
+  recipes: new Map([
+    [
+      "Ore",
+      {
+        name: "Ore",
+        machine: "Press",
+        machineIcon: "Press",
+        alternate: false,
+        inputs: [{ part: "Rock", perMinute: "30" }],
+        outputs: [{ part: "Ore", perMinute: "20" }],
+      },
+    ],
+  ]),
+  machines: new Map(
+    [
+      { name: "Press", overclock: true, capacities: [] },
+      {
+        name: "AWESOME Sink",
+        overclock: false,
+        capacities: [
+          { name: "Mk.1 Belt", default: true, ratio: "60", color: null },
+        ],
+      },
+    ].map(({ name, overclock, capacities }) => [
+      name,
+      {
+        name,
+        multi: false,
+        showPpm: false,
+        autoRound: false,
+        defaultMax: null,
+        variants: [
+          { name, default: true, ratio: "1", overclock, shards: 0, boost: "1" },
+        ],
+        capacities,
+      },
+    ]),
+  ),
+};
+const summed = (count: string, clock = "100", power: string | null = null) => ({
+  count,
+  clock,
+  power: power === null ? null : { made: true, average: power, peak: power },
+  inputPoints: "0",
+  outputPoints: "0",
+  cost: [],
+});
+const build = (
+  kind: NodeKind,
+  value: string | null,
+  machines?: ReturnType<typeof summed>,
+  rates: [string | null, string | null] = [null, null],
+) =>
+  toBuild(node("a", kind), context, new Set(["Rock"]), value, machines, {
+    in: [{ part: "Rock", amount: rates[0] }],
+    out: [{ part: "Ore", amount: rates[1] }],
+  });
+
+test("rounds machines up, all at one lower clock speed", () => {
+  // 2.25 of them: 3 at 75%, as whole machines, the optimiser and the costs do.
+  const three = build(ore, "9/4", summed("9/4"), ["135/2", "45"]);
+  expect(three).toMatchObject({
+    count: "3",
+    clock: "75",
+    takes: [{ part: "Rock", fluid: true, amount: "45/2" }],
+    gives: [{ part: "Ore", fluid: false, amount: "15" }],
+    most: false,
+  });
+  // From the clock speed that is set, and exact where decimals are not.
+  expect(build(ore, "7/3", summed("7/3", "150"))).toMatchObject({
+    count: "3",
+    clock: "350/3",
+  });
+  // Rounded already.
+  expect(build(ore, "3", summed("3", "75"))).toMatchObject({
+    count: "3",
+    clock: "75",
+  });
+  expect(build(ore, "0", summed("0"))).toEqual({
+    count: "0",
+    takes: [],
+    gives: [],
+    most: false,
+  });
+  expect(build(ore, null)).toMatchObject({ count: null });
+  // A generator, by the power it makes.
+  const power = build(ore, "3/2", summed("3/2", "100", "225"));
+  expect(power).toMatchObject({ count: "2", clock: "75", power: "225/2" });
+});
+
+test("says what a machine does at most if it cannot run any slower", () => {
+  const sink = build({ type: "sink" }, "90", summed("3/2"), ["90", null]);
+  expect(sink).toEqual({
+    count: "2",
+    capacity: "Mk.1 Belt",
+    clock: undefined,
+    takes: [{ part: "Rock", fluid: true, amount: "60" }],
+    gives: [],
+    power: undefined,
+    most: true,
+  });
+  // The game stops at 1%.
+  const slow = build(ore, "1/500", summed("1/500"), ["3/50", "1/25"]);
+  expect(slow).toMatchObject({
+    count: "1",
+    clock: "1",
+    gives: [{ part: "Ore", fluid: false, amount: "1/5" }],
+    most: true,
+  });
+});
+
+test("counts what is no machine by what it is", () => {
+  const through = { part: "Rock", fluid: true, amount: "60" };
+  // How many splitters that takes is not known.
+  expect(build({ type: "splurger" }, "60")).toMatchObject({ through });
+  expect(build({ type: "splurger" }, "60").count).toBeUndefined();
+  const store: NodeKind = { type: "storage", mode: "full" };
+  expect(build(store, "60")).toMatchObject({ count: "1", through });
+  expect(build(store, "0").through).toBeUndefined();
+  expect(build(outpost(true), "5/2")).toMatchObject({
+    count: "3",
+    copies: "5/2",
+  });
+  expect(build(outpost(true), "2").copies).toBeUndefined();
+});
+
+test("finds the lowest mark for a line, and how many beside each other", () => {
+  const text = (amount: string | null, pipe = false) => {
+    const line = lineFor(amount, pipe);
+    return line && `${line.count}x${line.mark}`;
+  };
+  const belts = {
+    "0": "1x1",
+    "60": "1x1",
+    "6001/100": "1x2",
+    "270": "1x3",
+    "811/3": "1x4",
+    "780": "1x5",
+    "1200": "1x6",
+    // Two that each carry 600.5: a Mk.5 does.
+    "1201": "2x5",
+    "2400": "2x6",
+    "7200": "6x6",
+  };
+  for (const [amount, line] of Object.entries(belts)) {
+    expect(text(amount), amount).toBe(line);
+  }
+  expect(
+    ["300", "301", "600", "601", "1801"].map((a) => text(a, true)),
+  ).toEqual(["1x1", "1x2", "1x2", "2x2", "4x2"]);
+  expect(text(null)).toBeNull();
+  expect(text("-5")).toBeNull();
+});
+
+test("knows the belts as the game data have them for a sink", () => {
+  const data = JSON.parse(gameData) as {
+    multiMachines: {
+      name: string;
+      capacities?: { name: string; partsRatio: string }[];
+    }[];
+  };
+  const sink = data.multiMachines.find((m) => m.name === "AWESOME Sink")!;
+  expect(sink.capacities!.map((c) => [c.name, Number(c.partsRatio)])).toEqual(
+    BELTS.map((most, i) => [`Mk.${i + 1} Belt`, most]),
+  );
 });

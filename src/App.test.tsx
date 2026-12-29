@@ -114,6 +114,7 @@ const recipeList = (all = recipes): RecipeList => ({
   iconDir: "/icons/",
   recipes: all,
   machines,
+  fluids: ["Water"],
   gameData,
   fingerprint: "",
 });
@@ -1732,6 +1733,46 @@ test("checks off what is built in build mode, and edits nothing", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Done" }));
   expect(panel).not.toBeInTheDocument();
   expect(document.querySelector("[data-built]")).toBeNull();
+});
+
+test("tells in build mode what to place, and not outside it", async () => {
+  stored = {
+    ...oreAndPlate,
+    nodes: oreAndPlate.nodes.map((n) => ({ ...n, limit: "9/4" })),
+  };
+  const [ore, plate] = stored.nodes.map((n) => n.id);
+  const [from, to] = [ore, plate].map((id) => ({ node: id, port: 0 }));
+  stored.connections = [{ id: "line", from, to, part: "Ore" }];
+  numbers = {
+    ...noNumbers,
+    values: { [ore]: "9/4", [plate]: "9/4" },
+    flows: { line: "1300" },
+    ports: { [`${ore}:out:0`]: "45", [`${plate}:out:0`]: "7" },
+  };
+  const machine = { clock: "100", power: null, inputPoints: "0" };
+  const summed = { ...machine, count: "9/4", outputPoints: "0", cost: [] };
+  invoke.mockImplementation(async (command: string, args?: never) =>
+    command === "plan_summary"
+      ? { nodes: { [ore]: summed, [plate]: summed }, parts: [] }
+      : backend(command, args),
+  );
+  await canvas();
+  const text = (id: string) =>
+    document.querySelector(`.react-flow__node[data-id="${id}"]`)!.textContent;
+  expect(text(ore)).toContain("2.25");
+
+  act(() => usePlanStore.setState({ building: true }));
+  expect(text(ore)).toContain("3×75%");
+  expect(text(ore)).toContain("each 15/min");
+  expect(text(plate)).toContain("each ≈2.33/min");
+  expect(text(ore)).not.toContain("2.25");
+  // jsdom draws no lines: as the list has it.
+  const panel = screen.getByRole("complementary", { name: "Build mode" });
+  await userEvent.click(within(panel).getByRole("button", { name: /^Ore/ }));
+  expect(within(panel).getByText("2× Mk.5")).toBeInTheDocument();
+
+  act(() => usePlanStore.setState({ building: false }));
+  expect(text(ore)).toContain("2.25");
 });
 
 test("shares the factory with a code, and stops again", async () => {

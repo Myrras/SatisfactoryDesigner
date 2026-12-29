@@ -207,9 +207,18 @@ selected.
 
 ## Build mode
 
-Click the hammer when you start building in the game. Click each machine and line
-that is done. The panel shows how far you are and what is left. Click something in
-that list to go to it.
+Click the hammer when you start building in the game. The factory then shows what to
+build:
+
+- **Machines:** how many to place, the clock speed to set, and what each of them puts
+  out per minute. 2.25 Constructors become 3 at 75%. Hover over a machine to see
+  what each takes in, and the build costs.
+- **Lines:** the lowest mark of belt or pipe that carries it. `2× Mk.6` means two belts
+  beside each other.
+- A `≈` is in front of a rounded number. Hover for the exact one.
+
+Click each machine and line that is done. The panel shows how far you are and what is
+left. Click something in that list to go to it.
 
 ![Checking off machines and lines in build mode](docs/media/build-mode.gif)
 

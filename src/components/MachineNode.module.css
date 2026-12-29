@@ -434,6 +434,122 @@ input.limit[aria-invalid="true"] {
   text-decoration: underline wavy;
 }
 
+/*
+ * Build mode: names on top, then how many to place beside the building, and
+ * below that how to set each of them, see `BuildInfo`.
+ */
+.node[data-build] .body {
+  /* What is between the ports. */
+  --wide: 93;
+
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 calc(4 * var(--u));
+  padding-bottom: calc(5 * var(--u));
+}
+
+.node[data-build] .body:where(.node[data-in][data-out] *) {
+  --wide: 109;
+}
+
+.node[data-build] .body::after {
+  display: none;
+}
+
+.node[data-build] :is(.title, .building) {
+  grid-column: 1 / -1;
+}
+
+/* Clear of the check mark. */
+.node[data-build]:not([data-out]) .title {
+  padding-right: calc(16 * var(--u));
+}
+
+/* The numbers need the room. */
+.node[data-build] .body:has([data-long]) .title,
+:global([data-far]) .node[data-build] .title {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node[data-build] .building {
+  margin: 0;
+  color: var(--node-text);
+  font-weight: 600;
+}
+
+.node[data-build] .machine {
+  grid-area: 3 / 2;
+  width: calc(36 * var(--u));
+  height: 100%;
+  max-height: calc(40 * var(--u));
+  margin: 0;
+}
+
+/* What is asked for is in what to place. */
+.node[data-build] .numbers {
+  display: contents;
+}
+
+.node[data-build] input.limit {
+  display: none;
+}
+
+.node[data-build] .stored {
+  grid-area: 4 / 1 / auto / -1;
+  justify-self: end;
+}
+
+/* From afar: name, number, clock speed and output below each other. */
+:global([data-far]) .node[data-build] .body {
+  --wide: 74;
+
+  gap: calc(2 * var(--u));
+  padding-block: calc(4 * var(--u));
+}
+
+:global([data-far]) .node[data-build] .title {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+  font-size: calc(14 * var(--u));
+  line-height: calc(15 * var(--u));
+}
+
+:global([data-far]) .node[data-build]:not([data-out]) .title {
+  padding-right: calc(24 * var(--u));
+}
+
+/* Clear of the bar with the progress. */
+:global([data-far]) .node[data-build][data-outpost] .body {
+  padding-bottom: calc(17 * var(--u));
+}
+
+:global([data-far]) .node[data-build] .machine {
+  width: calc(28 * var(--u));
+}
+
+/* Then without the name, and with the building above the number. */
+:global([data-far]:not([data-named])) .node[data-build] .title {
+  display: none;
+}
+
+:global([data-far]:not([data-named])) .node[data-build] .body {
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+}
+
+:global([data-far]:not([data-named])) .node[data-build] .machine {
+  grid-area: 1 / 1;
+  justify-self: center;
+  width: calc(40 * var(--u));
+}
+
+:global([data-far]) .node[data-build] .stored {
+  justify-self: center;
+  font-size: calc(18 * var(--u));
+}
+
 /* Build mode: what still has to be built stands out from what is there. */
 .check {
   position: absolute;

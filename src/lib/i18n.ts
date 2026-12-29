@@ -63,6 +63,7 @@ export const ENGLISH = {
   "cost.power": "Power use (×)",
   "cost.recipes": "Cost of recipes (×)",
   count: "Count",
+  cubicPerMinute: "m³/min",
   damaged: "Your saved factory could not be read.",
   "defaults.title": "Machine defaults",
   deleteConnection: "Delete connection",
@@ -75,6 +76,9 @@ export const ENGLISH = {
   "draw.undo": "Undo your last drawing",
   "draw.unseen":
     "Your friend’s app is an older version, which does not show drawings. Everything else works.",
+  each: "each",
+  eachGives: "Each puts out",
+  eachTakes: "Each takes in",
   "edit.copy": "Copy",
   "edit.cut": "Cut",
   "edit.delete": "Delete",
@@ -175,6 +179,8 @@ export const ENGLISH = {
   markBuilt: "Mark as built",
   markNotBuilt: "Mark as not built",
   menu: "Menu",
+  most: "max",
+  needed: "needed",
   negativeHelp:
     "The entered values only fit if this runs backwards, so it shows a number below zero. Change one of the values entered around it.",
   noBackups: "No backups yet",
@@ -318,6 +324,7 @@ export const ENGLISH = {
   "picture.notDrawn": "The fonts and icons of the picture did not load.",
   perMinute: "Parts per minute",
   "perMinute.short": "/min",
+  pipe: "Pipe",
   portUnused: "Nothing is connected to this port, inside or outside.",
   power: "Power",
   "power.boost": "Boost",
@@ -484,6 +491,7 @@ export const ENGLISH = {
   "update.onStart": "Check for updates on start",
   "update.open": "Open the download page",
   "update.openFailed": "Could not open the download page",
+  upTo: "up to",
   variant: "Variant",
   waitsHelp:
     "This depends on the blueprint “{name}”, and its contents have no numbers yet. Open that blueprint and solve the problem there.",

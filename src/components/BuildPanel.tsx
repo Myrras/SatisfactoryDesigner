@@ -6,6 +6,7 @@ import { iconSrc } from "../lib/icons";
 import {
   canvasFinder,
   isMachine,
+  lineFor,
   machineCounter,
   progress,
   type Progress,
@@ -13,7 +14,7 @@ import {
 import type { Recipes } from "../plan/operations";
 import { usePlanStore } from "../state/planStore";
 import { useSummaryStore } from "../state/summaryStore";
-import { describe } from "./describe";
+import { describe, describeLine } from "./describe";
 import Glyph from "./Glyph";
 import styles from "./SidePanel.module.css";
 
@@ -29,6 +30,8 @@ interface Entry {
   place?: string;
   /** `null` if there is no number. */
   count: bigint | null;
+  /** The mark a line needs. */
+  mark?: string;
 }
 
 interface Group {
@@ -48,9 +51,10 @@ function total(entries: Entry[]) {
 /** How far the factory is built, and what is left of it. */
 export default function BuildPanel({
   iconDir,
+  fluids,
   recipes,
   onShow,
-}: Pick<RecipeList, "iconDir"> & {
+}: Pick<RecipeList, "iconDir" | "fluids"> & {
   recipes: Recipes;
   onShow: (spot: Spot) => void;
 }) {
@@ -97,6 +101,8 @@ export default function BuildPanel({
   const canvas = canvasFinder(plan.nodes);
   for (const c of plan.connections) {
     if (c.built) continue;
+    const flow = result === "unknown" ? null : result?.flows[c.id];
+    const line = lineFor(flow, fluids.includes(c.part));
     gather(byPart, t(c.part || "anyPart"), c.part).push({
       key: c.id,
       spot: { connection: c.id },
@@ -104,6 +110,7 @@ export default function BuildPanel({
       name: `${nameOf(c.from.node)} → ${nameOf(c.to.node)}`,
       place: place(canvas(c.from)),
       count: 1n,
+      mark: line ? describeLine(line, t).short : undefined,
     });
   }
 
@@ -170,6 +177,7 @@ export default function BuildPanel({
                             {title === "machinesToBuild" && (
                               <b>{total([entry])}×</b>
                             )}
+                            {entry.mark && <b>{entry.mark}</b>}
                           </button>
                         </li>
                       ))}
