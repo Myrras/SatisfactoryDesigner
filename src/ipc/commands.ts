@@ -60,6 +60,11 @@ export function releaseOpen(): Promise<void> {
   return invoke("release_open");
 }
 
+/** Opens the website of who made the realistic map in the browser. */
+export function mapMakerOpen(): Promise<void> {
+  return invoke("map_maker_open");
+}
+
 export function recipeList(): Promise<RecipeList> {
   return invoke("recipe_list");
 }

@@ -10,6 +10,19 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- World map: show the map of the game behind the top level of your factory, and drag
+  your outposts to where they are in the game. Turn it on with the button with the map,
+  or in the menu. While it is on, **Tidy up layout** is off there, so that everything
+  stays on its place.
+- A second button switches to a realistic map, rendered by
+  [FICSIT Atlas](https://ficsit-atlas.com).
+
+### Fixed
+
+- The menu scrolls when the window is too low for all of it.
+
 ## [0.2.4] - 2026-12-29
 
 ### Changed

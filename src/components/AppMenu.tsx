@@ -72,6 +72,11 @@ export default function AppMenu({
   const locale = dateLocale(language);
   const { plan, past, future, shared, building } = usePlanStore();
   const level = usePlanStore((s) => s.view.level);
+  const worldMap = useSettingsStore((s) => s.settings.worldMap);
+  const realisticMap = useSettingsStore((s) => s.settings.realisticMap);
+  const toggleMap = () => change({ worldMap: !worldMap });
+  /** What is on the map stays on its place. */
+  const pinned = worldMap && level === null;
   const { drawing, clear } = useDrawStore();
   const drawn = useDrawStore((s) => s.own.some((o) => o.level === level));
   const unseen = useShareStore((s) => s.status === "connected" && s.blind);
@@ -159,7 +164,7 @@ export default function AppMenu({
       disabled: !hasNodes,
       run: editing.selectAll,
     },
-    { label: t("tidy"), disabled: !hasNodes, run: onTidy },
+    { label: t("tidy"), disabled: !hasNodes || pinned, run: onTidy },
     null,
     {
       label: t("save"),
@@ -196,6 +201,12 @@ export default function AppMenu({
       label: t("buildMode"),
       checked: building,
       run: toggleBuilding,
+    },
+    {
+      label: t("worldMap"),
+      checked: worldMap,
+      disabled: level !== null,
+      run: toggleMap,
     },
     { label: `${t("share")}…`, run: () => showSharing(true) },
     { label: t("settings"), run: () => showSettings(true) },
@@ -290,12 +301,35 @@ export default function AppMenu({
           type="button"
           className={styles.button}
           aria-label={t("tidy")}
-          title={t("tidy")}
-          disabled={!hasNodes}
+          title={t(pinned ? "tidy.onMap" : "tidy")}
+          disabled={!hasNodes || pinned}
           onClick={onTidy}
         >
           <Glyph name="tidy" />
         </button>
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={t("worldMap")}
+          title={t(level === null ? "worldMap" : "worldMap.top")}
+          aria-pressed={worldMap}
+          disabled={level !== null}
+          onClick={toggleMap}
+        >
+          <Glyph name="map" />
+        </button>
+        {pinned && (
+          <button
+            type="button"
+            className={styles.button}
+            aria-label={t("worldMap.realistic")}
+            title={t("worldMap.realistic")}
+            aria-pressed={realisticMap}
+            onClick={() => change({ realisticMap: !realisticMap })}
+          >
+            <Glyph name="landscape" />
+          </button>
+        )}
         <button
           type="button"
           className={styles.button}

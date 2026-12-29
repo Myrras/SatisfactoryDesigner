@@ -120,6 +120,7 @@ import { useEditKeys, type EditActions } from "./useEditKeys";
 import { useNoNumbers } from "./useNoNumbers";
 import { useStable } from "./useStable";
 import Totals from "./Totals";
+import WorldMap from "./WorldMap";
 import styles from "./Canvas.module.css";
 
 const nodeTypes = { machine: MachineNode, panel: PortPanel };
@@ -494,6 +495,7 @@ function Graph({
   const drag = useSettingsStore((s) => s.settings.dragSensitivity);
   const machineGrid = useSettingsStore((s) => s.settings.machineGrid);
   const waypointGrid = useSettingsStore((s) => s.settings.waypointGrid);
+  const mapped = useSettingsStore((s) => s.settings.worldMap) && level === null;
   /** The machine the mouse drags. */
   const lead = useRef<string | null>(null);
   /** That machine is gone, but the mouse is still down. */
@@ -1766,7 +1768,9 @@ function Graph({
           defaultViewport={view}
           fitView={fitOnOpen}
           fitViewOptions={FIT}
-          minZoom={0.05 / spread}
+          // On the top level far enough to see all of the map, also with it
+          // off: outposts stay as far apart, and so does a view from afar.
+          minZoom={(level === null ? 0.03 : 0.05) / spread}
           maxZoom={2}
           onMove={(_, { zoom }) => setFar(zoom)}
           onMoveStart={() => {
@@ -1776,6 +1780,7 @@ function Graph({
           onMoveEnd={() => setBusy(false)}
         >
           <Floor spread={spread} />
+          {mapped && <WorldMap iconDir={iconDir} spread={spread} />}
           {totals.length > 0 && (
             <Totals
               totals={totals}
@@ -1789,7 +1794,9 @@ function Graph({
         </ReactFlow>
       </div>
       {!here.length && !chooser && (
-        <p className={styles.hint}>{t("emptyCanvas")}</p>
+        <p className={styles.hint} data-mapped={mapped || undefined}>
+          {t("emptyCanvas")}
+        </p>
       )}
       {level && <Breadcrumb level={level} titles={titles} onOpen={onLeave} />}
       <AppMenu

@@ -103,6 +103,7 @@ Space Elevator and names that saved factories rely on, is in
 `crates/game-data/src/facts.rs`. Never commit the docs file itself.
 
 `game/icons/` holds the pictures of the items and buildings of the game, one per
-name, 128 by 128 pixels. They come from the
-[official wiki](https://satisfactory.wiki.gg) and are owned by Coffee Stain Studios,
-see [game/NOTICE.md](game/NOTICE.md).
+name, 128 by 128 pixels, and the two maps, `World_Map.webp` and
+`World_Map_Realistic.webp`. They come from the
+[official wiki](https://satisfactory.wiki.gg). For who owns and made them, see
+[game/NOTICE.md](game/NOTICE.md).

@@ -9,6 +9,7 @@ import {
   planLoad,
   planSave,
   planSync,
+  mapMakerOpen,
   releaseOpen,
   toIpcError,
 } from "../ipc/commands";
@@ -54,6 +55,8 @@ interface FileState {
   /** Unless it was `asked` for, it only speaks up for a newer version. */
   checkUpdate: (asked: boolean) => Promise<void>;
   openRelease: () => Promise<void>;
+  /** The website of who made the realistic map. */
+  openMapMaker: () => Promise<void>;
   showMenu: (menu: MenuView) => void;
   /** Show an error, or with `null` dismiss it. */
   notify: (message: string | null) => void;
@@ -203,6 +206,8 @@ export const useFileStore = create<FileState>((set, get) => {
         fail(t("update.openFailed"), e);
       }
     },
+    openMapMaker: () =>
+      mapMakerOpen().catch((e: unknown) => fail(t("worldMap.openFailed"), e)),
 
     showMenu: (menu) => {
       if (menu === get().menu) return;

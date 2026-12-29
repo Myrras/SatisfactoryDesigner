@@ -144,6 +144,10 @@ pub struct Settings {
     pub connection_style: ConnectionStyle,
     pub machine_grid: Grid,
     pub waypoint_grid: Grid,
+    /// Show the map of the game behind the top level.
+    pub world_map: bool,
+    /// The realistic one instead of the plain one.
+    pub realistic_map: bool,
     pub numbers: Numbers,
     /// Mark negative calculated values.
     pub highlight_invalid: bool,
@@ -189,6 +193,8 @@ impl Default for Settings {
             connection_style: ConnectionStyle::Curves,
             machine_grid: grid,
             waypoint_grid: grid,
+            world_map: false,
+            realistic_map: false,
             machines: BTreeMap::new(),
             alternates: Vec::new(),
             numbers: Numbers {
@@ -396,6 +402,8 @@ mod tests {
         let mut settings = Settings {
             language: Some("nl".into()),
             solver: Solver::None,
+            world_map: true,
+            realistic_map: true,
             alternates: vec!["Cast Screw".into()],
             ..Settings::default()
         };

@@ -466,6 +466,8 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "theme.system": "Systeem",
   thisFactory: "Deze fabriek",
   tidy: "Indeling ordenen",
+  "tidy.onMap":
+    "Indeling ordenen: zet eerst de wereldkaart uit, want dit haalt alles van zijn plek op de kaart.",
   tier: "Tier",
   title: "Titel",
   toBlueprint: "Omzetten naar blauwdruk",
@@ -505,6 +507,13 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   wholeMachines: "Hele machines",
   "wholeMachines.help":
     "Gebruikt een heel aantal machines en verlaagt de kloksnelheid daarop.",
+  worldMap: "Wereldkaart",
+  "worldMap.credit":
+    "Kaart gerenderd door FICSIT Atlas (https://ficsit-atlas.com)",
+  "worldMap.openFailed": "Kon de website niet openen",
+  "worldMap.realistic": "Realistische kaart",
+  "worldMap.top":
+    "Wereldkaart: alleen op het bovenste niveau, niet in een buitenpost.",
   wrongPartHelp:
     "Deze verbinding vervoert {part}, maar “{name}” heeft {own} op die poort, dus de getallen laten die weg. Klik met rechts op de verbinding om die te verwijderen, en verbind de juiste onderdelen.",
   wrongPortHelp:

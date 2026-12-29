@@ -658,6 +658,101 @@ test("tidies up the canvas as one step, but not in build mode", async () => {
   expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
 });
 
+test("shows the world map on the top level only, where nothing is tidied up", async () => {
+  const block = {
+    type: "outpost",
+    title: "Block",
+    blueprint: false,
+    inputs: 0,
+    outputs: 0,
+  } as const;
+  stored = {
+    ...emptyPlan,
+    nodes: [
+      node("block", block),
+      { ...node("ore", { type: "recipe", recipe: "Ore" }), parent: "block" },
+    ],
+  };
+  const pane = await canvas();
+  const map = () => document.querySelector('img[src$="World_Map.webp"]');
+  const toggle = () => screen.getByRole("button", { name: "World map" });
+  const tidy = () => screen.getByRole("button", { name: "Tidy up layout" });
+  expect(map()).not.toBeInTheDocument();
+  await userEvent.click(toggle());
+  expect(map()).toBeInTheDocument();
+  expect(calls("settings_save")[0][1]).toMatchObject({
+    settings: { worldMap: true },
+  });
+  expect(tidy()).toBeDisabled();
+
+  const style = () => screen.queryByRole("button", { name: "Realistic map" });
+  const credit = () =>
+    screen.queryByRole("button", {
+      name: "Map rendered by FICSIT Atlas (https://ficsit-atlas.com)",
+    });
+  expect(credit()).not.toBeInTheDocument();
+  const realistic = () =>
+    document.querySelector('img[src$="World_Map_Realistic.webp"]');
+  await userEvent.click(style()!);
+  expect(realistic()).toBeInTheDocument();
+  await userEvent.click(credit()!);
+  expect(calls("map_maker_open")).toHaveLength(1);
+  expect(map()).not.toBeInTheDocument();
+  expect(calls("settings_save")[1][1]).toMatchObject({
+    settings: { worldMap: true, realisticMap: true },
+  });
+  await userEvent.click(toggle());
+  expect(realistic()).not.toBeInTheDocument();
+  expect(style()).not.toBeInTheDocument();
+  expect(credit()).not.toBeInTheDocument();
+  // As it was left.
+  await userEvent.click(toggle());
+  expect(realistic()).toBeInTheDocument();
+  await userEvent.click(style()!);
+  expect(map()).toBeInTheDocument();
+
+  fireEvent.doubleClick(
+    pane.closest(".react-flow")!.querySelector('[data-id="block"]')!,
+  );
+  expect(map()).not.toBeInTheDocument();
+  expect(toggle()).toBeDisabled();
+  expect(tidy()).toBeEnabled();
+  await userEvent.keyboard("{Escape}");
+  expect(map()).toBeInTheDocument();
+  await userEvent.click(toggle());
+  expect(map()).not.toBeInTheDocument();
+  expect(tidy()).toBeEnabled();
+});
+
+test("keeps the view from afar when the world map goes off", async () => {
+  const block = {
+    type: "outpost",
+    title: "Block",
+    blueprint: false,
+    inputs: 0,
+    outputs: 0,
+  } as const;
+  stored = { ...emptyPlan, nodes: [node("block", block)] };
+  const flow = (await canvas()).closest(".react-flow")!;
+  const view = () =>
+    document.querySelector<HTMLElement>(".react-flow__viewport")!.style
+      .transform;
+  const map = screen.getByRole("button", { name: "World map" });
+  await userEvent.click(map);
+  const pane = flow.querySelector(".react-flow__pane")!;
+  for (let i = 0; i < 12; i++) {
+    fireEvent.wheel(pane, { deltaY: 400, clientX: 300, clientY: 200 });
+  }
+  const afar = view();
+  expect(afar).toContain("scale(0.03)");
+
+  await userEvent.click(map);
+  fireEvent.doubleClick(flow.querySelector('[data-id="block"]')!);
+  expect(view()).not.toBe(afar);
+  await userEvent.keyboard("{Escape}");
+  expect(view()).toBe(afar);
+});
+
 test("spreads the canvas again when the layout changes as a whole", async () => {
   const [ore, plate] = oreAndPlate.nodes;
   stored = {

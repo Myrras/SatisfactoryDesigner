@@ -8,8 +8,9 @@ through every belt. For macOS and Windows.
 
 **Disclaimer:** this is an unofficial fan tool. It is not affiliated with, or endorsed
 by, Coffee Stain Studios. Satisfactory and all of its models, names and artwork,
-including the icons in this repository, are owned by Coffee Stain Studios. The app was
-inspired by David Price's Satisfactory Modeler, and is not affiliated with it either.
+including the icons and the map in this repository, are owned by Coffee Stain Studios.
+FICSIT Atlas rendered the realistic map. The app was inspired by David Price's
+Satisfactory Modeler. It is not affiliated with either of them.
 
 **Contents:**
 [Install](#install) ·
@@ -18,6 +19,7 @@ inspired by David Price's Satisfactory Modeler, and is not affiliated with it ei
 [Machine settings](#machine-settings) ·
 [Ports](#ports) ·
 [Outposts and blueprints](#outposts-and-blueprints) ·
+[World map](#world-map) ·
 [Optimiser](#optimiser) ·
 [Layout](#keep-it-tidy) ·
 [Summary](#summary) ·
@@ -132,6 +134,28 @@ app tells you how many copies you need. Right-click an outpost to turn it into a
 blueprint, or back.
 
 ![A blueprint of a smelter block that is needed four times](docs/media/blueprint.png)
+
+## World map
+
+Put your outposts where they are in the game. Click the button with the map, or choose
+**World map** in the menu, to show the map of the game behind your factory.
+
+![Turning on the world map and dragging outposts to their place on it](docs/media/world-map.gif)
+
+- Scroll to zoom out until you see the whole map, and drag each outpost to its place.
+  It stays there, whatever you zoom to or set as the size of your factories.
+- The button with the mountains, beside it, switches between the map of the game and a
+  realistic one, which [FICSIT Atlas](https://ficsit-atlas.com) rendered. Everything stays
+  on its place.
+- The map is only on the top level, not inside outposts and blueprints. The app
+  remembers whether it is on, and which one.
+- While it is on, **Tidy up layout** is off on the top level, because that would move
+  everything off its place.
+- **Export picture** leaves the map out.
+- Do you share your factory? Then your outposts are on the same places on the map of
+  your friend, who turns it on or off separately.
+
+![Outposts on the realistic map](docs/media/world-map-realistic.png)
 
 ## Optimiser
 
@@ -394,9 +418,11 @@ follows your system. Names from the game stay in English.
 ## License
 
 The [MIT license](LICENSE) covers the code of this app. It does not cover the game's
-models, names and artwork: those are owned by Coffee Stain Studios, see
-[game/NOTICE.md](game/NOTICE.md).
+models, names and artwork, which are owned by Coffee Stain Studios, or the realistic map
+by FICSIT Atlas. See [game/NOTICE.md](game/NOTICE.md).
 
 ---
 
 Inspired by [Satisfactory Modeler](https://store.steampowered.com/app/3187030/Satisfactory_Modeler/).
+
+Map rendered by [FICSIT Atlas](https://ficsit-atlas.com): the realistic world map.

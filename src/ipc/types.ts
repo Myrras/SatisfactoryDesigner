@@ -186,6 +186,10 @@ export interface Settings {
   connectionStyle: ConnectionStyle;
   machineGrid: Grid;
   waypointGrid: Grid;
+  /** Show the map of the game behind the top level. */
+  worldMap: boolean;
+  /** The realistic one instead of the plain one. */
+  realisticMap: boolean;
   numbers: Record<Place | `${Place}Hover`, NumberFormat>;
   /** Mark negative calculated values. */
   highlightInvalid: boolean;

@@ -462,6 +462,8 @@ export const ENGLISH = {
   "theme.system": "System",
   thisFactory: "This factory",
   tidy: "Tidy up layout",
+  "tidy.onMap":
+    "Tidy up layout: turn off the world map first, because this moves everything off its place on it.",
   tier: "Tier",
   title: "Title",
   toBlueprint: "Turn into blueprint",
@@ -501,6 +503,11 @@ export const ENGLISH = {
   wholeMachines: "Whole machines",
   "wholeMachines.help":
     "Uses a whole number of machines, and lowers the clock speed to match.",
+  worldMap: "World map",
+  "worldMap.credit": "Map rendered by FICSIT Atlas (https://ficsit-atlas.com)",
+  "worldMap.openFailed": "Could not open the website",
+  "worldMap.realistic": "Realistic map",
+  "worldMap.top": "World map: only on the top level, not inside an outpost.",
   wrongPartHelp:
     "This connection carries {part}, but “{name}” has {own} at that port, so the numbers leave it out. Right-click the connection to delete it, and connect the right parts.",
   wrongPortHelp:
