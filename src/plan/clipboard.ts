@@ -36,8 +36,12 @@ export function copyText(
   const connections = plan.connections.filter(
     (c) => ids.has(c.from.node) && ids.has(c.to.node),
   );
-  return JSON.stringify({ app: MARK, version: 1, nodes, connections });
+  return planText({ nodes, connections });
 }
+
+/** All of a plan, as if it was copied. */
+export const planText = ({ nodes, connections }: Omit<Plan, "version">) =>
+  JSON.stringify({ app: MARK, version: 1, nodes, connections });
 
 type Fields = Record<string, unknown>;
 

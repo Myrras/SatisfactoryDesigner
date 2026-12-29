@@ -132,6 +132,9 @@ pub struct Recipe {
     pub min_power: Option<Amount>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub alternate: bool,
+    /// Of an alternate its class in the game, which is what a save names it by.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ficsmas: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

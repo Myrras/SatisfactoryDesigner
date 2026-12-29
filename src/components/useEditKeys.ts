@@ -25,7 +25,9 @@ const inField = (target: EventTarget | null) =>
   within(target, "input, textarea, [contenteditable]");
 
 const POPUP = "[role=dialog], [role=menu]";
-const inPopup = (target: EventTarget | null) => within(target, POPUP);
+/** Also anywhere at all while a dialog covers the canvas. */
+const inPopup = (target: EventTarget | null) =>
+  within(target, POPUP) || !!document.querySelector("[aria-modal=true]");
 
 /** Copying is about the machines, not about some text. */
 const forCanvas = (target: EventTarget | null) =>

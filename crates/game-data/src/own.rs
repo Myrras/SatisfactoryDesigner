@@ -10,7 +10,7 @@ use std::{
 
 use designer_core::{
     storage::{millis, write_atomic},
-    DataError, GameData,
+    DataError, GameData, Recipe,
 };
 use serde::Serialize;
 
@@ -49,7 +49,7 @@ pub enum LoadError {
 /// `built_in` is the file that comes with the app, `dir` the folder of its own files.
 pub fn load(built_in: &Path, dir: &Path) -> Result<InUse, DataError> {
     let source = match GameData::load(&dir.join(FILE)) {
-        Ok(data) => return Ok(own(data, dir)),
+        Ok(data) => return Ok(own(with_classes(data, built_in), dir)),
         Err(DataError::Read(e)) if e.kind() == io::ErrorKind::NotFound => Source::BuiltIn,
         Err(_) => Source::Broken,
     };
@@ -57,6 +57,20 @@ pub fn load(built_in: &Path, dir: &Path) -> Result<InUse, DataError> {
         data: GameData::load(built_in)?,
         source,
     })
+}
+
+/// Version 0.1.3 kept alternates without their class, by which a save names them. Those
+/// that come with the app too get it from there.
+fn with_classes(mut data: GameData, built_in: &Path) -> GameData {
+    let lacks = |r: &Recipe| r.alternate && r.class.is_none();
+    if data.recipes.iter().any(lacks) {
+        let known = GameData::load(built_in).map_or(vec![], |data| data.recipes);
+        for recipe in data.recipes.iter_mut().filter(|r| lacks(r)) {
+            let same = known.iter().find(|r| r.name == recipe.name);
+            recipe.class = same.and_then(|r| r.class.clone());
+        }
+    }
+    data
 }
 
 /// Take the data from the docs file of the game. Whatever is wrong with that file,
@@ -162,6 +176,24 @@ mod tests {
         }
         let last = load(&built_in(), &dir).unwrap();
         assert_eq!(last.source, Source::BuiltIn);
+    }
+
+    #[test]
+    fn keeps_what_a_save_calls_the_alternates() {
+        let temp = Temp::new("classes");
+        let data = GameData::load(&built_in()).unwrap();
+        let json = crate::write(&data).unwrap();
+        // Also what version 0.1.3 kept, without the classes.
+        let mut old = GameData::load(&built_in()).unwrap();
+        old.recipes.iter_mut().for_each(|r| r.class = None);
+        for json in [json, crate::write(&old).unwrap()] {
+            let again = GameData::from_json(&json).unwrap();
+            keep(again, &json, &temp.0).unwrap();
+            let own = load(&built_in(), &temp.0).unwrap();
+            assert!(matches!(own.source, Source::Own { .. }));
+            assert!(own.data.recipes.iter().any(|r| r.class.is_some()));
+            assert_eq!(own.data.fingerprint(), data.fingerprint());
+        }
     }
 
     #[test]
