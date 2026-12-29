@@ -50,6 +50,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "iconDir": "/game/icons/",
             "recipes": data.recipe_list(),
             "machines": data.machine_list(),
+            "fluids": data.parts.iter().filter(|p| p.fluid).map(|p| &p.name).collect::<Vec<_>>(),
             "gameData": { "source": "builtIn" },
             "fingerprint": data.fingerprint(),
         }),

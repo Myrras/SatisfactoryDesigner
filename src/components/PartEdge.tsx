@@ -1,8 +1,7 @@
-import { memo } from "react";
+import { memo, type CSSProperties } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
-  getBezierPath,
   useViewportStore,
   type Edge,
   type EdgeProps,
@@ -13,18 +12,13 @@ import { approximate } from "../lib/amount";
 import { useT } from "../lib/i18n";
 import { iconSrc } from "../lib/icons";
 import { isPale, materialColor } from "../lib/materials";
-import {
-  curvePath,
-  halfway,
-  linePath,
-  LOOP,
-  route2d,
-  routeDirect,
-} from "../lib/route";
-import { SCALE, toPlan, toView } from "../lib/view";
+import { drawLine, labelledOf } from "../lib/route";
+import { lineFor } from "../plan/build";
+import { toPlan } from "../lib/view";
 import type { Point } from "../plan/types";
 import { factorySize, useSettingsStore } from "../state/settingsStore";
 import AmountText from "./AmountText";
+import { describeLine } from "./describe";
 import Glyph from "./Glyph";
 import styles from "./PartEdge.module.css";
 
@@ -44,6 +38,8 @@ export type PartEdgeType = Edge<
     misfit: boolean;
     /** In build mode. */
     built?: boolean;
+    /** It goes through a pipe. */
+    fluid: boolean;
     /** A list led to it. */
     highlighted: boolean;
     /** There are very many connections on this canvas. */
@@ -80,54 +76,22 @@ const onScreen =
     );
   };
 
-/** The line, and the spot halfway where the label of a bare one goes. */
-function useLine(
-  props: EdgeProps<PartEdgeType>,
-  source: Point,
-  target: Point,
-): { path: string; middle: Point } {
-  const style = useSettingsStore((s) => s.settings.connectionStyle);
-  const waypoints = props.data?.waypoints ?? [];
-  const self = props.source === props.target;
-  // The way around machines grows along with them, not with their places.
-  const size = useSettingsStore((s) => factorySize(s.settings));
-
-  if (style !== "curves") {
-    const route = style === "2d" ? route2d : routeDirect;
-    const points = route(
-      toPlan(source, size),
-      toPlan(target, size),
-      waypoints.map((p) => toPlan(p, size)),
-      self,
-    ).map((p) => toView(p, size));
-    return { path: linePath(points), middle: halfway(points) };
-  }
-  const [path, x, y] = getBezierPath(props);
-  if (waypoints.length) {
-    const curve = curvePath(source, target, waypoints);
-    return { path: curve, middle: { x, y } };
-  }
-  if (!self) return { path, middle: { x, y } };
-  // A machine feeding itself would draw a line straight behind it: loop below.
-  const middle = {
-    x: (source.x + target.x) / 2,
-    y: Math.max(source.y, target.y) + LOOP * SCALE * size,
-  };
-  return {
-    path:
-      `M ${source.x},${source.y} ` +
-      `C ${source.x + 100},${source.y} ${source.x + 100},${middle.y} ${middle.x},${middle.y} ` +
-      `S ${target.x - 100},${target.y} ${target.x},${target.y}`,
-    middle,
-  };
-}
-
 function PartEdge(props: EdgeProps<PartEdgeType>) {
   const t = useT();
   const { id, sourceX, sourceY, targetX, targetY, data } = props;
   const source = { x: sourceX, y: sourceY };
   const target = { x: targetX, y: targetY };
-  const { path, middle } = useLine(props, source, target);
+  const style = useSettingsStore((s) => s.settings.connectionStyle);
+  // The way around machines grows along with them, not with their places.
+  const size = useSettingsStore((s) => factorySize(s.settings));
+  const { path, middle, label } = drawLine(
+    style,
+    size,
+    source,
+    target,
+    data?.waypoints,
+    props.source === props.target,
+  );
   const flowing = useViewportStore(
     onScreen(
       [source, middle, ...(data?.waypoints ?? []), target],
@@ -138,8 +102,10 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
 
   const { waypoints, selected, amount, built, misfit, spread } = data;
   const color = materialColor(data.part);
+  const need = built === undefined ? null : lineFor(amount, data.fluid);
+  const line = need && describeLine(need, t);
   // The middle waypoint carries the label, the others are small handles.
-  const labelled = Math.floor((waypoints.length - 1) / 2);
+  const labelled = labelledOf(waypoints);
   /** What the canvas needs to know of what is pressed, on the plan. */
   const grip = (at: Point, index?: number) => ({
     "data-connection": id,
@@ -186,12 +152,17 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
             {...(built !== undefined && {
               role: "checkbox",
               "aria-checked": built,
-              "aria-label": `${t("number.line")} ${t(data.part || "anyPart")}`,
+              "aria-label": [
+                `${t("number.line")} ${t(data.part || "anyPart")}`,
+                line?.full,
+              ]
+                .filter(Boolean)
+                .join(": "),
+              title: line?.full,
+              "data-line": true,
               tabIndex: 0,
             })}
-            {...(waypoints.length
-              ? grip(waypoints[labelled], labelled)
-              : grip(middle))}
+            {...grip(label, waypoints.length ? labelled : undefined)}
           >
             <img
               src={iconSrc(data.iconDir, data.part)}
@@ -199,12 +170,26 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
               title={t(data.part || "anyPart")}
               draggable={false}
             />
+            {line && (
+              <b
+                className={styles.mark}
+                style={{ "--chars": line.short.length } as CSSProperties}
+              >
+                {line.short}
+              </b>
+            )}
             {amount !== undefined && (
-              <span className={styles.rate} data-unit={t("perMinute.short")}>
+              <span
+                className={styles.rate}
+                data-unit={t(
+                  line && data.fluid ? "cubicPerMinute" : "perMinute.short",
+                )}
+              >
                 <AmountText
                   amount={amount}
                   place="connection"
                   reason={data.reason}
+                  honest={!!line}
                 />
               </span>
             )}
