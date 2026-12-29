@@ -24,6 +24,7 @@ inspired by David Price's Satisfactory Modeler, and is not affiliated with it ei
 [Problems](#when-something-is-wrong) ·
 [Share](#build-together-with-a-friend) ·
 [Updates](#updates) ·
+[Game data](#game-data) ·
 [Copy and undo](#copy-paste-and-undo) ·
 [Save, import and export](#save-import-and-export) ·
 [Settings](#settings)
@@ -189,7 +190,7 @@ You see each other's changes and mouse pointer right away. Undo only takes back 
 own changes.
 
 - You share with one friend at a time, for as long as your app is open. Both of you
-  need the same version of the app.
+  need the same version of the app and the same [game data](#game-data).
 - Your app saves the shared factory. Your friend's own factory is kept safe and comes
   back after leaving. Your friend can keep a copy of the shared one.
 - If the connection drops, you can both go on. The app keeps trying for five minutes
@@ -222,6 +223,28 @@ menu does the same.
 For this the app asks GitHub for the number of the latest version. GitHub then sees your
 IP address, as with any website, but nothing about you or your factory is sent. You can
 turn it off in the settings, under **General**.
+
+## Game data
+
+The recipes and machines of the game come with the app. Is there an update of the game,
+but no new version of the app yet? Load them from your own game: go to **Settings**,
+**Game data**, and click **Load from your game…**. Choose this file in the folder where
+the game is installed:
+
+```text
+CommunityResources\Docs\en-US.json
+```
+
+In Steam you find that folder by right-clicking the game: **Manage**, **Browse local
+files**. The app only reads the file, and nothing is sent anywhere.
+
+- The settings show which data are in use. They stay in use, also after an update of the
+  app, until you click **Back to built-in data**.
+- If the app cannot read the file, it says so and nothing changes. A large update of the
+  game can still need a new version of the app.
+- A machine whose recipe no longer exists stays in your factory, marked as a problem.
+- Something new without a picture gets a cube with a question mark.
+- To share a factory, you and your friend need the same game data.
 
 ## Copy, paste and undo
 
@@ -256,6 +279,7 @@ can undo it.
 
 - **General:** language, theme, interface size, icon size, how far the mouse moves before
   a drag starts, and whether to check for updates.
+- **Game data:** which recipes and machines the app uses, see [Game data](#game-data).
 - **Solver:** how the numbers are worked out. Leave it on **Full**. **Basic** is a
   simpler way, **Manual** only works out what follows from the numbers you enter, and
   **None** turns the numbers off.

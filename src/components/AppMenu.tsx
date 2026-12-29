@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { KeyboardEvent } from "react";
 
 import { useT } from "../lib/i18n";
+import { dateLocale } from "../lib/language";
 import type { Level } from "../plan/problems";
 import { useFileStore } from "../state/fileStore";
 import { usePlanStore } from "../state/planStore";
@@ -57,9 +58,7 @@ export default function AppMenu({
   const panel = useSettingsStore((s) => s.settings.summary);
   const change = useSettingsStore((s) => s.change);
   const language = useSettingsStore((s) => s.language);
-  // The system knows how dates are written in this region.
-  const locale =
-    navigator.languages.find((tag) => tag.startsWith(language)) ?? language;
+  const locale = dateLocale(language);
   const { plan, past, future, shared, building } = usePlanStore();
   const toggleBuilding = () => usePlanStore.setState({ building: !building });
   const sharing = useShareStore((s) => s.open);

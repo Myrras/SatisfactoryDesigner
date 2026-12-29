@@ -16,7 +16,7 @@ import {
   removeNodes,
   specialKind,
 } from "./plan/operations";
-import type { Remark } from "./ipc/types";
+import type { RecipeList, Remark } from "./ipc/types";
 import type { CalcResult, NodeKind, Plan, Issue } from "./plan/types";
 import { usePlanStore } from "./state/planStore";
 import { useFileStore } from "./state/fileStore";
@@ -99,13 +99,27 @@ const noNumbers = {
   issues: [],
 };
 
+/** Which game data the backend uses, and what loading others gives. */
+let gameData: RecipeList["gameData"];
+let loading: () => Promise<RecipeList | null>;
+const recipeList = (all = recipes): RecipeList => ({
+  iconDir: "/icons/",
+  recipes: all,
+  machines,
+  gameData,
+  fingerprint: "",
+});
+
 const backend = async (
   command: string,
   args?: { plan: Plan; code: string },
 ) => {
   if (command === "settings_load") return { ...DEFAULTS, checkUpdates };
-  if (command === "recipe_list") {
-    return { iconDir: "/icons/", recipes, machines };
+  if (command === "recipe_list") return recipeList();
+  if (command === "game_data_load") return loading();
+  if (command === "game_data_reset") {
+    gameData = { source: "builtIn" };
+    return recipeList();
   }
   if (command === "plan_calculate") return numbers;
   if (command === "plan_load") return { plan: stored, damaged };
@@ -122,6 +136,7 @@ const calls = (command: string) =>
 
 beforeEach(() => {
   stored = null;
+  gameData = { source: "builtIn" };
   remarks = [];
   damaged = null;
   checkUpdates = false;
@@ -611,6 +626,71 @@ test("changes settings at once, for the canvas and the backend", async () => {
   await act(() => vi.advanceTimersByTimeAsync(60 * 60 * 1000));
   expect(calls("plan_save")).toEqual([]);
   vi.useRealTimers();
+});
+
+test("takes the game data from the own game, and back", async () => {
+  stored = oreAndPlate;
+  await canvas();
+  await menu("Settings");
+  const button = (name: RegExp) => screen.getByRole("button", { name });
+  const section = within(screen.getByRole("region", { name: "Game data" }));
+  const back = button(/^Back to built-in/);
+  expect(section.getByRole("status")).toHaveTextContent("built into the app");
+  expect(back).toBeDisabled();
+
+  // A file that is no good changes nothing.
+  loading = () => Promise.reject({ kind: "docs", message: "no classes" });
+  await userEvent.click(button(/^Load from your game/));
+  expect(section.getByRole("alert")).toHaveTextContent(
+    "This is not the file en-US.json of the game, or this version of the app cannot read it. Nothing has changed. (no classes)",
+  );
+  expect(section.getByRole("status")).toHaveTextContent("built into the app");
+  expect(calls("plan_calculate")).toHaveLength(1);
+
+  // As does calling it off.
+  loading = () => Promise.resolve(null);
+  await userEvent.click(button(/^Load from your game/));
+  expect(section.queryByRole("alert")).not.toBeInTheDocument();
+  expect(back).toBeDisabled();
+
+  // Without the recipe of a machine in the factory, which stays.
+  loading = async () => {
+    gameData = { source: "own", loadedAt: Date.UTC(2027, 5, 15) };
+    return recipeList([recipes[0]]);
+  };
+  await userEvent.click(button(/^Load from your game/));
+  expect(section.getByRole("status")).toHaveTextContent(/loaded on .*2027/);
+  expect(calls("plan_calculate")).toHaveLength(2);
+  expect(planNow()).toBe(useFileStore.getState().saved);
+  expect(screen.getByAltText("Iron Plate")).toBeInTheDocument();
+
+  await userEvent.click(back);
+  expect(section.getByRole("status")).toHaveTextContent("built into the app");
+  expect(calls("plan_calculate")).toHaveLength(3);
+
+  // The friend would keep the old numbers.
+  act(() => useShareStore.setState({ status: "waiting" }));
+  expect(button(/^Load from your game/)).toBeDisabled();
+});
+
+test("says so when the own game data cannot be read any more", async () => {
+  gameData = { source: "broken" };
+  await canvas();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "could not be read, so the app uses its built-in data",
+  );
+});
+
+test("shows the any part icon for a picture that is not there", async () => {
+  stored = oreAndPlate;
+  await canvas();
+  const icon = screen.getByAltText("Ore");
+  fireEvent.error(icon);
+  expect(icon.getAttribute("src")).toMatch(/anypart|^data:image/);
+  expect(screen.getByAltText("Iron Plate")).toHaveAttribute(
+    "src",
+    "asset:///icons/Press.png",
+  );
 });
 
 test("speaks Dutch, and searches in both languages", async () => {

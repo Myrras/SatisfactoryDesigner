@@ -92,6 +92,20 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   friend: "Vriend",
   friendAt: "Je vriend is in",
   Full: "Vol",
+  gameData: "Spelgegevens",
+  "gameData.broken":
+    "De spelgegevens uit je eigen spel konden niet worden gelezen, dus de app gebruikt de ingebouwde gegevens. Laad ze opnieuw in de instellingen.",
+  "gameData.builtIn": "In gebruik: de gegevens die in de app zitten.",
+  "gameData.docs":
+    "Dit is niet het bestand en-US.json van het spel, of deze versie van de app kan het niet lezen. Er is niets veranderd.",
+  "gameData.failed": "De spelgegevens konden niet worden gewijzigd.",
+  "gameData.help":
+    "Na een update van het spel kun je de nieuwe recepten zelf laden. Kies het bestand en-US.json, in de map CommunityResources, Docs van het spel.",
+  "gameData.load": "Uit je spel laden…",
+  "gameData.own":
+    "In gebruik: de gegevens uit je eigen spel, geladen op {date}.",
+  "gameData.reset": "Terug naar ingebouwde gegevens",
+  "gameData.sharing": "Je kunt dit wijzigen als je stopt met delen.",
   general: "Algemeen",
   "grid.machines": "Machines op een raster",
   "grid.waypoints": "Tussenpunten op een raster",
@@ -268,7 +282,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "share.full":
     "Er doet al iemand anders mee met deze fabriek. Er is plek voor één.",
   "share.gameData":
-    "De twee apps hebben andere spelgegevens, dus de getallen zouden verschillen. Gebruik dezelfde versie van de app.",
+    "De twee apps hebben andere spelgegevens, dus de getallen zouden verschillen. Gebruik dezelfde versie van de app, en dezelfde spelgegevens in de instellingen.",
   "share.guestHelp":
     "Dit is de fabriek van je vriend. Die van jou is opgeslagen en komt terug als je weggaat.",
   "share.joinHelp":

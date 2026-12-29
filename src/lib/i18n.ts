@@ -91,6 +91,19 @@ export const ENGLISH = {
   friend: "Friend",
   friendAt: "Your friend is in",
   Full: "Full",
+  gameData: "Game data",
+  "gameData.broken":
+    "The game data from your own game could not be read, so the app uses its built-in data. Load them again in the settings.",
+  "gameData.builtIn": "In use: the data built into the app.",
+  "gameData.docs":
+    "This is not the file en-US.json of the game, or this version of the app cannot read it. Nothing has changed.",
+  "gameData.failed": "The game data could not be changed.",
+  "gameData.help":
+    "After an update of the game you can load its new recipes yourself. Choose the file en-US.json, in the folder CommunityResources, Docs of the game.",
+  "gameData.load": "Load from your game…",
+  "gameData.own": "In use: the data from your own game, loaded on {date}.",
+  "gameData.reset": "Back to built-in data",
+  "gameData.sharing": "You can change this once you stop sharing.",
   general: "General",
   "grid.machines": "Machines snap to a grid",
   "grid.waypoints": "Waypoints snap to a grid",
@@ -267,7 +280,7 @@ export const ENGLISH = {
   "share.full":
     "Someone else has already joined this factory. There is room for one.",
   "share.gameData":
-    "The two apps have different game data, so the numbers would not be the same. Use the same version of the app.",
+    "The two apps have different game data, so the numbers would not be the same. Use the same version of the app, and the same game data in the settings.",
   "share.guestHelp":
     "This is your friend’s factory. Your own is saved, and comes back when you leave.",
   "share.joinHelp":
