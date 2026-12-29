@@ -183,6 +183,7 @@ impl<'a> Converter<'a> {
             average_power: None,
             min_power: None,
             alternate: false,
+            class: None,
             ficsmas: false,
             ignore_input_multiplier: false,
             space_elevator_multiplier: false,
@@ -249,6 +250,7 @@ impl<'a> Converter<'a> {
             self.recipe(tier, self.name(class)?, machine, time, parts);
             let recipe = self.last();
             recipe.alternate = class.name()?.starts_with("Alternate: ");
+            recipe.class = recipe.alternate.then(|| class.id().to_owned());
             recipe.ficsmas = !all_year.contains(class.id());
             // Only packaging is no "part" recipe, and the game does not make it dearer.
             recipe.ignore_input_multiplier =
@@ -591,6 +593,90 @@ fn no_doubles<'a>(mut names: impl Iterator<Item = &'a String>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The save of a game names its unlocked recipes by class.
+    #[test]
+    fn gives_an_alternate_its_class() {
+        let list = |class: &str| format!("((ItemClass=\"/Game/X.{class}\",Amount=1))");
+        let recipe = |id: &str, name: &str, made_in: &str, product: &str| {
+            serde_json::json!({
+                "ClassName": id,
+                "mDisplayName": name,
+                "mProducedIn": format!("(\"/Game/X.{made_in}\")"),
+                "mIngredients": list("Desc_Ore_C"),
+                "mProduct": list(product),
+                "mManufactoringDuration": "6",
+                "mGameplayTags": "",
+            })
+        };
+        let item = |id: &str, name: &str| {
+            serde_json::json!({
+                "ClassName": id,
+                "mDisplayName": name,
+                "mForm": "RF_SOLID",
+            })
+        };
+        let unlocked = "(\"/Game/X.Recipe_Machine_C\",\"/Game/X.Recipe_Ingot_C\",\
+                        \"/Game/X.Recipe_Alternate_Ingot_C\")";
+        let groups = serde_json::json!({
+            "FGResourceDescriptor": [],
+            "FGItemDescriptor": [item("Desc_Ore_C", "Ore"), item("Desc_Ingot_C", "Ingot")],
+            "FGBuildableGeneratorNuclear": [{ "ClassName": "Build_Reactor_C" }],
+            "FGBuildableManufacturerVariablePower": [],
+            "FGBuildableManufacturer": [{
+                "ClassName": "Build_Machine_C",
+                "mDisplayName": "Machine",
+                "mManufacturingSpeed": "1",
+                "mCanChangeProductionBoost": "False",
+                "mCanChangePotential": "False",
+                "mPowerConsumption": "4",
+            }],
+            "FGSchematic": [{
+                "ClassName": "Schematic_StartingRecipes_C",
+                "mDisplayName": "Start",
+                "mType": "EST_Custom",
+                "mTechTier": "0",
+                "mCost": "",
+                "mRelevantEvents": "",
+                "mUnlocks": [{ "mRecipes": unlocked }],
+            }],
+            "FGRecipe": [
+                recipe("Recipe_Machine_C", "Machine", "BP_BuildGun_C", "Desc_Machine_C"),
+                recipe("Recipe_Ingot_C", "Ingot", "Build_Machine_C", "Desc_Ingot_C"),
+                recipe("Recipe_Alternate_Ingot_C", "Alternate: Pure Ingot", "Build_Machine_C",
+                    "Desc_Ingot_C"),
+            ],
+        });
+        let groups: Vec<_> = (groups.as_object().unwrap().iter())
+            .map(|(native, classes)| {
+                serde_json::json!({ "NativeClass": format!("X.{native}'"), "Classes": classes })
+            })
+            .collect();
+        let text = serde_json::to_string(&groups).unwrap();
+        let units = std::iter::once(0xFEFF).chain(text.encode_utf16());
+        let bytes: Vec<u8> = units.flat_map(u16::to_le_bytes).collect();
+
+        let docs = Docs::parse(&bytes).unwrap();
+        let mut all = Converter {
+            docs: &docs,
+            tiers: Tiers::of(&docs).unwrap(),
+            items: docs.items().map(|item| (item.id(), item)).collect(),
+            machines: Vec::new(),
+            recipes: Vec::new(),
+        };
+        all.manufacturers().unwrap();
+        let named = all
+            .recipes
+            .iter()
+            .map(|(_, r)| (&*r.name, r.class.as_deref()));
+        assert_eq!(
+            named.collect::<Vec<_>>(),
+            [
+                ("Ingot", None),
+                ("Pure Ingot", Some("Recipe_Alternate_Ingot_C"))
+            ]
+        );
+    }
 
     #[test]
     fn refuses_a_name_that_is_there_twice() {

@@ -18,6 +18,7 @@ inspired by David Price's Satisfactory Modeler, and is not affiliated with it ei
 [Machine settings](#machine-settings) ·
 [Ports](#ports) ·
 [Outposts and blueprints](#outposts-and-blueprints) ·
+[Optimiser](#optimiser) ·
 [Layout](#keep-it-tidy) ·
 [Summary](#summary) ·
 [Build mode](#build-mode) ·
@@ -131,6 +132,44 @@ app tells you how many copies you need. Right-click an outpost to turn it into a
 blueprint, or back.
 
 ![A blueprint of a smelter block that is needed four times](docs/media/blueprint.png)
+
+## Optimiser
+
+Choose what you want to make, and the app designs the best factory for it. Open it with
+**Optimiser** in the menu.
+
+![The optimiser with three designs for steel parts next to each other](docs/media/optimiser.png)
+
+1. Add your products. Enter how many of each you want per minute, or choose **From
+   available resources** and enter what you have: then you get as much as possible.
+2. Click **Import from your save** and choose the `.sav` file of your game, so that only
+   the alternate recipes you unlocked are used. Or tick them in the list, or choose
+   **All**. On Windows the saves are in `%LOCALAPPDATA%\FactoryGame\Saved\SaveGames`.
+3. Click **Design the factory**. You get three designs side by side: with the fewest
+   resources, the fewest machines and the least power.
+4. Click **Place on the canvas** under the one you like. It becomes an outpost or a
+   blueprint that you can change like any other.
+
+You can also:
+
+- **Avoid** parts. Without Crude Oil, for example, nothing that needs oil is used.
+- List parts that are **made elsewhere**, with how many there are.
+- Set the highest **tier** and **clock speed**. The save only tells which alternate
+  recipes you have, so set the tier if you are not at the end of the game.
+- **Round off** the products to amounts that end within the decimals you choose, up or
+  down. 2.25 can stay, but 0.333… goes to 0.33 or 0.34, exactly.
+
+If it cannot be made, the app says what is in the way.
+
+Good to know:
+
+- Rare resources count for more: each counts by how much of it there is on the map.
+  Water counts for nothing.
+- Miners, extractors and their power are not included, and Somersloops are not used.
+- What is made besides your products is used again where possible. What is left over is
+  listed, and gets an output of its own.
+- For large factories it is a very good design, but there may be one with a machine less.
+- Nothing in your save is changed, and only the unlocked recipes are read.
 
 ## Keep it tidy
 

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from "react";
 
 import Calculating from "./components/Calculating";
 import Canvas from "./components/Canvas";
+import Optimiser from "./components/Optimiser";
 import Settings from "./components/Settings";
 import SummaryPanel from "./components/SummaryPanel";
 import { languageUse, toIpcError } from "./ipc/commands";
@@ -10,6 +11,7 @@ import { keepIcons } from "./lib/icons";
 import { logErr } from "./lib/log";
 import { keepCalculated } from "./state/calculation";
 import { keepSaved, useFileStore } from "./state/fileStore";
+import { useOptimiserStore } from "./state/optimiserStore";
 import { useRecipeStore } from "./state/recipeStore";
 import {
   factorySize,
@@ -25,6 +27,7 @@ export default function App() {
   const { ready, loadError, open, checkUpdate } = useFileStore();
 
   const settingsOpen = useSettingsStore((s) => s.open);
+  const optimising = useOptimiserStore((s) => s.open);
   const loadSettings = useSettingsStore((s) => s.load);
   const theme = useSettingsStore((s) => s.settings.theme);
   const loaded = useSettingsStore((s) => s.loaded);
@@ -104,7 +107,10 @@ export default function App() {
         ready &&
         loaded && (
           <>
-            <div className={styles.workspace} inert={settingsOpen}>
+            <div
+              className={styles.workspace}
+              inert={settingsOpen || optimising}
+            >
               <div className={styles.canvas}>
                 <Canvas {...list} />
               </div>
@@ -112,6 +118,7 @@ export default function App() {
               <Calculating />
             </div>
             {settingsOpen && <Settings />}
+            {optimising && <Optimiser {...list} />}
           </>
         )
       )}

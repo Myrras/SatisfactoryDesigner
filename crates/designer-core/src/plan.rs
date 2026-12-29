@@ -146,6 +146,30 @@ pub enum NodeKind {
     },
 }
 
+impl PlanNode {
+    /// At the origin, with nothing set on it.
+    pub(crate) fn new(id: String, parent: Option<String>, kind: NodeKind) -> Self {
+        Self {
+            id,
+            parent,
+            x: 0.0,
+            y: 0.0,
+            limit: String::new(),
+            kind,
+            input_order: None,
+            output_order: None,
+            ppm: None,
+            machine: None,
+            capacity: None,
+            clock: None,
+            shards: None,
+            title: None,
+            auto_round: None,
+            built: false,
+        }
+    }
+}
+
 impl NodeKind {
     /// How many inputs and outputs, `None` for a recipe: that is in the game data.
     pub(crate) fn ports(&self) -> Option<(u32, u32)> {

@@ -23,6 +23,8 @@ import { useFileStore } from "./state/fileStore";
 import { useRecipeStore } from "./state/recipeStore";
 import { DEFAULTS, useSettingsStore } from "./state/settingsStore";
 import { useShareStore } from "./state/shareStore";
+import { useOptimiserStore } from "./state/optimiserStore";
+import { planText } from "./plan/clipboard";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({
@@ -677,6 +679,37 @@ test("spreads the canvas again when the layout changes as a whole", async () => 
   await userEvent.keyboard("{Control>}z{/Control}");
   expect(planNow()).toEqual(stored);
   expect(spread()).toBeCloseTo(tight);
+});
+
+test("puts a design in the middle of the screen on a canvas that is spread", async () => {
+  const [, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [plate, { ...plate, id: "beside", x: 101 }],
+  };
+  await canvas();
+  const post = node("post", specialKind("outpost"));
+  await act(async () =>
+    useOptimiserStore.setState({
+      placing: planText({ ...emptyPlan, nodes: [post] }),
+    }),
+  );
+  const { nodes } = planNow();
+  expect(nodes.slice(0, 2)).toEqual(stored.nodes);
+  expect(nodes[2]).toMatchObject({ x: 0, y: 300 });
+  const numbers = (selector: string) =>
+    document
+      .querySelector<HTMLElement>(selector)!
+      .style.transform.match(/-?[\d.]+/g)!
+      .map(Number);
+  const [x, y] = numbers(".react-flow__viewport");
+  const left = (id: string) => numbers(`[data-id="${id}"]`)[0];
+  /** What a unit of the plan is on the canvas. */
+  const by = (left("beside") - left("plate")) / 101;
+  expect(by).toBeGreaterThan(2.2);
+  // Where the middle of an outpost is, on a screen of 500 by 500.
+  expect(55 * by + x).toBeCloseTo(250);
+  expect((300 + 75) * by + y).toBeCloseTo(250);
 });
 
 test("works by keyboard and disables what cannot act", async () => {

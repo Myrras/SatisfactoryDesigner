@@ -200,6 +200,90 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "number.title": "Getallen",
   "number.up": "Omhoog",
   openFailed: "Je fabriek kon niet worden geopend",
+  optimiser: "Optimaliseren",
+  "optimiser.about":
+    "Kies wat je wilt maken. Je krijgt de beste fabriek daarvoor, klaar om op het canvas te zetten.",
+  "optimiser.addPart": "Onderdeel toevoegen",
+  "optimiser.addProduct": "Product toevoegen",
+  "optimiser.all": "Alle",
+  "optimiser.alternates": "Alternatieve recepten",
+  "optimiser.as": "Plaatsen als",
+  "optimiser.available": "Grondstoffen per minuut",
+  "optimiser.available.help":
+    "Wat je leeg laat, wordt niet gebruikt. Water is er zonder limiet, tenzij je er een invult.",
+  "optimiser.avoid": "Vermijden",
+  "optimiser.avoid.help":
+    "Deze worden helemaal niet gebruikt of gemaakt. Vermijd bijvoorbeeld Crude Oil om alles over te slaan waar die voor nodig is.",
+  "optimiser.byAvailable": "Uit beschikbare grondstoffen",
+  "optimiser.byRates": "Aantallen per minuut",
+  "optimiser.clock": "Hoogste kloksnelheid %",
+  "optimiser.decimals": "Hoogste aantal decimalen",
+  "optimiser.elsewhere": "Elders gemaakt",
+  "optimiser.elsewhere.help":
+    "Onderdelen die je uit een andere fabriek aanvoert, en hoeveel er per minuut hooguit zijn.",
+  "optimiser.error": "Het is niet gelukt",
+  "optimiser.error.damagedSave": "Deze save is beschadigd of niet compleet.",
+  "optimiser.error.noRecipes":
+    "Er zijn geen recepten gevonden in deze save. Misschien slaat het spel ze nu anders op; vink je recepten dan aan in de lijst.",
+  "optimiser.error.notASave": "Dit is geen save van Satisfactory 1.0 of later.",
+  "optimiser.fewestMachines": "Minste machines",
+  "optimiser.fewestResources": "Minste grondstoffen",
+  "optimiser.import": "Importeren uit je save",
+  "optimiser.import.help":
+    "Je save is een .sav-bestand. Alleen de vrijgespeelde recepten worden eruit gelezen, en er wordt niets aan gewijzigd.",
+  "optimiser.impossible":
+    "{part} kan met deze keuzes niet worden gemaakt. Dit is ervoor nodig:",
+  "optimiser.impossible.always":
+    "{part} kan met deze keuzes niet worden gemaakt.",
+  "optimiser.importing": "Je save lezen",
+  "optimiser.leastPower": "Minste stroom",
+  "optimiser.left": "Maakt ook",
+  "optimiser.left.fluid":
+    "Geen AWESOME Sink neemt dit op. Gebruik het ergens, anders stopt de fabriek als alles vol is.",
+  "optimiser.left.solid":
+    "Gebruik het ergens, of stop het in een AWESOME Sink.",
+  "optimiser.limits": "Grenzen",
+  "optimiser.makes": "Maakt",
+  "optimiser.need.alternate":
+    "Het alternatieve recept “{name}”, dat niet is vrijgespeeld",
+  "optimiser.need.avoided": "{name}, wat je vermijdt",
+  "optimiser.need.resource":
+    "{name}, wat niet bij de beschikbare grondstoffen staat",
+  "optimiser.need.supply":
+    "{name}, wat geen machine maakt. Voeg het toe onder “Elders gemaakt” als je het hebt.",
+  "optimiser.need.tier": "Het recept “{name}”, dat van een hogere tier is",
+  "optimiser.needs": "Heeft nodig",
+  "optimiser.noLimit": "Geen limiet",
+  "optimiser.notCounted":
+    "Zeldzame grondstoffen tellen zwaarder, en water telt niet mee. De machines en stroom om grondstoffen te winnen zijn niet meegerekend.",
+  "optimiser.nothing":
+    "Naar beneden afgerond blijft er niets over. Het minste dat in deze decimalen past is {least} per minuut.",
+  "optimiser.onlyUnlocked": "Alleen vrijgespeelde",
+  "optimiser.over": "Meer dan er is",
+  "optimiser.place": "Op het canvas zetten",
+  "optimiser.rates": "Hoeveel van elk per minuut, zoals 60 of 7.5.",
+  "optimiser.recipes": "Recepten",
+  "optimiser.round": "Producten afronden",
+  "optimiser.round.down": "Omlaag (minder)",
+  "optimiser.round.help":
+    "Gaat naar de dichtstbijzijnde aantallen die voor alle producten tegelijk binnen deze decimalen eindigen: 2.25 kan blijven, 0.333… niet. De verhoudingen blijven gelijk.",
+  "optimiser.round.off": "Nee",
+  "optimiser.round.up": "Omhoog (meer)",
+  "optimiser.run": "Fabriek ontwerpen",
+  "optimiser.running": "De beste fabriek zoeken…",
+  "optimiser.share": "delen",
+  "optimiser.shares":
+    "De verhouding ertussen: met 2 en 1 maak je twee keer zoveel van de eerste.",
+  "optimiser.short":
+    "Er is genoeg voor {percent}% hiervan. Deze hebben een limiet: {parts}.",
+  "optimiser.tickAll": "Alle",
+  "optimiser.tickNone": "Geen",
+  "optimiser.tier": "Hoogste tier",
+  "optimiser.unlimited":
+    "Niets beperkt hoeveel er kan worden gemaakt. Vul bij een van de grondstoffen een aantal in.",
+  "optimiser.unlocked": "Vrijgespeeld",
+  "optimiser.what": "Wat je wilt maken",
+  "optimiser.with": "Wat je wilt gebruiken",
   otherMachines: "Andere machines",
   Outpost: "Buitenpost",
   "outpost.about":
