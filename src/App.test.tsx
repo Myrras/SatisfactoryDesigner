@@ -692,6 +692,37 @@ test("takes the game data from the own game, and back", async () => {
   expect(button(/^Load from your game/)).toBeDisabled();
 });
 
+test("connects an imported machine to its ports once the game data have it", async () => {
+  const line = (id: string, port: number, part: string) => ({
+    id,
+    from: { node: "box", port: 0 },
+    to: { node: "new", port },
+    part,
+  });
+  stored = {
+    ...emptyPlan,
+    nodes: [
+      node("box", specialKind("splurger")),
+      node("new", { type: "recipe", recipe: "New" }),
+    ],
+    connections: [line("a", 0, "Ore"), line("b", 1, "Slag")],
+  };
+  await canvas();
+  act(() => usePlanStore.getState().update((p) => ({ ...p, multipliers: {} })));
+  loading = async () =>
+    recipeList([...recipes, recipe("New", ["Slag", "Ore"], ["Plate"])]);
+  await menu("Settings");
+  await userEvent.click(
+    screen.getByRole("button", { name: /^Load from your game/ }),
+  );
+  const ports = () => planNow().connections.map((c) => c.to.port);
+  expect(ports()).toEqual([1, 0]);
+  expect(usePlanStore.getState().past).toHaveLength(1);
+  act(() => usePlanStore.getState().undo());
+  expect(planNow().multipliers).toBeUndefined();
+  expect(ports()).toEqual([1, 0]);
+});
+
 test("says so when the own game data cannot be read any more", async () => {
   gameData = { source: "broken" };
   await canvas();
@@ -825,7 +856,9 @@ test("opens outposts, goes back up and stays on a level that exists", async () =
   );
   fireEvent.doubleClick(screen.getByAltText("Mall"));
   act(() =>
-    usePlanStore.getState().update((p) => removeNodes(p, new Set(["a"]))),
+    usePlanStore
+      .getState()
+      .update((p) => removeNodes(p, new Map(), new Set(["a"]))),
   );
   expect(path()).toBeUndefined();
   expect(planNow().nodes).toHaveLength(2);
@@ -965,6 +998,16 @@ test("shows connections that no longer fit a recipe", async () => {
   expect(screen.getByLabelText(/^Connection does not fit/).ariaLabel).toMatch(
     /carries Slag, but “Iron Plate” has Ore at that port.*carries Slag, but “Iron Plate” has no such port/,
   );
+
+  // The port that the recipe has is open, the one that is gone is not.
+  const told = async (handle: string) => {
+    const at = `[data-nodeid=plate][data-handleid="${handle}"]`;
+    await userEvent.click(document.querySelector(at)!);
+    return screen.getByRole("dialog").textContent;
+  };
+  expect(await told("in:0")).toMatch(/^OreTakes in16.67\/min.*Not connected/);
+  expect(await told("in:1")).not.toMatch(/Not connected/);
+  fireEvent.pointerDown(document.querySelector(".react-flow__pane")!);
 
   await userEvent.click(screen.getByRole("button", { name: "Problems: 2" }));
   act(() => usePlanStore.getState().update((p) => ({ ...p, connections: [] })));
@@ -1424,7 +1467,7 @@ test("does not trip over a machine that a friend deletes", async () => {
   expect(screen.getByText("Mark as built")).toBeInTheDocument();
   act(() =>
     usePlanStore.setState({
-      plan: removeNodes(oreAndPlate, new Set(["ore"])),
+      plan: removeNodes(oreAndPlate, new Map(), new Set(["ore"])),
     }),
   );
   expect(screen.queryByText("Mark as built")).not.toBeInTheDocument();

@@ -1,7 +1,7 @@
 //! The numbers of a plan: turns it into problems for the solver, and the
 //! solutions back into amounts per machine, connection and port.
 
-mod issues;
+pub(crate) mod issues;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::AtomicBool;

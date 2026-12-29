@@ -277,8 +277,84 @@ export function addNode(
   return { ...plan, nodes: [...plan.nodes, node] };
 }
 
-export function disconnect(plan: Plan, id: string): Plan {
-  return { ...plan, connections: plan.connections.filter((c) => c.id !== id) };
+/** As `misfit` in the backend: a recipe at one of its ends has changed. */
+function isMisfit(plan: Plan, recipes: Recipes, c: PlanConnection): boolean {
+  const wrong = (ref: PortRef, end: Side) => {
+    const kind = findNode(plan, ref.node)?.kind;
+    if (kind?.type !== "recipe" || !recipes.has(kind.recipe)) return false;
+    const own = partAt(plan, recipes, ref, end);
+    return own === undefined || (!!c.part && own !== c.part);
+  };
+  return wrong(c.from, "out") || wrong(c.to, "in");
+}
+
+/**
+ * Without these connections. Where one that no longer fits brought its part to
+ * special nodes that no recipe is connected to now, they are free again: that
+ * part would keep the right one out.
+ */
+function without(
+  plan: Plan,
+  recipes: Recipes,
+  gone: (c: PlanConnection) => boolean,
+): Plan {
+  const kinds = new Map(plan.nodes.map((n) => [n.id, n.kind]));
+  /** `null` is a recipe. */
+  const ends = (c: PlanConnection) => [
+    carrier(kinds.get(c.from.node)!, c.from, "out"),
+    carrier(kinds.get(c.to.node)!, c.to, "in"),
+  ];
+  let connections = plan.connections.filter((c) => !gone(c));
+  for (const c of plan.connections) {
+    if (!gone(c) || !isMisfit(plan, recipes, c)) continue;
+    for (const start of ends(c)) {
+      if (start === null) continue;
+      const reached = new Set<string | null>([start]);
+      const group = new Set<PlanConnection>();
+      // A set also visits what is added on the way.
+      for (const at of reached) {
+        if (at === null) break;
+        for (const other of connections) {
+          if (!ends(other).includes(at)) continue;
+          group.add(other);
+          ends(other).forEach((end) => reached.add(end));
+        }
+      }
+      if (reached.has(null)) continue;
+      connections = connections.map((other) =>
+        group.has(other) ? { ...other, part: "" } : other,
+      );
+    }
+  }
+  return { ...plan, connections };
+}
+
+export function disconnect(plan: Plan, recipes: Recipes, id: string): Plan {
+  return without(plan, recipes, (c) => c.id === id);
+}
+
+/**
+ * An import numbers the ports of a recipe that the game data lack itself. For
+ * recipes that `now` has and `was` lacks, move the connections to the ports
+ * with their parts.
+ */
+export function settlePorts(plan: Plan, was: Recipes, now: Recipes): Plan {
+  const kinds = new Map(plan.nodes.map((n) => [n.id, n.kind]));
+  const settle = (ref: PortRef, part: string, side: Side) => {
+    const kind = kinds.get(ref.node);
+    if (!part || kind?.type !== "recipe" || was.has(kind.recipe)) return ref;
+    const port = matchingPort(kind, now, part, side);
+    return port < 0 || port === ref.port ? ref : { ...ref, port };
+  };
+  let moved = false;
+  const connections = plan.connections.map((c) => {
+    const from = settle(c.from, c.part, "out");
+    const to = settle(c.to, c.part, "in");
+    if (from === c.from && to === c.to) return c;
+    moved = true;
+    return { ...c, from, to };
+  });
+  return moved ? { ...plan, connections } : plan;
 }
 
 /**
@@ -295,7 +371,7 @@ export function connect(
   const existing = plan.connections.find(
     (c) => samePort(c.from, from) && samePort(c.to, to),
   );
-  if (existing) return disconnect(plan, existing.id);
+  if (existing) return disconnect(plan, recipes, existing.id);
 
   const part = connectionPart(plan, recipes, from, to);
   if (part === null) return plan;
@@ -318,14 +394,17 @@ export function withContents(
   return all;
 }
 
-export function removeNodes(plan: Plan, chosen: ReadonlySet<string>): Plan {
+export function removeNodes(
+  plan: Plan,
+  recipes: Recipes,
+  chosen: ReadonlySet<string>,
+): Plan {
   const ids = withContents(plan.nodes, chosen);
+  const gone = (c: PlanConnection) =>
+    ids.has(c.from.node) || ids.has(c.to.node);
   return {
-    ...plan,
+    ...without(plan, recipes, gone),
     nodes: plan.nodes.filter((n) => !ids.has(n.id)),
-    connections: plan.connections.filter(
-      (c) => !ids.has(c.from.node) && !ids.has(c.to.node),
-    ),
   };
 }
 

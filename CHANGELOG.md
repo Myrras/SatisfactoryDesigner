@@ -15,7 +15,8 @@ request adds its entry under `## [Unreleased]`.
 - Load the game data from your own game, under Settings, Game data. After an update
   of the game you can use its new recipes without waiting for a new version of the
   app. Factories keep machines whose recipe is gone, and you can always go back to
-  the built-in data.
+  the built-in data. In the open factory, an imported machine that the app did not
+  know gets its connections at the right ports.
 
 ### Changed
 

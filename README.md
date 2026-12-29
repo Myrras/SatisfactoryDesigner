@@ -245,6 +245,8 @@ files**. The app only reads the file, and nothing is sent anywhere.
 - A machine whose recipe no longer exists stays in your factory, marked as a problem.
 - A connection that no longer fits, because a recipe takes or makes other parts now, is
   marked as a problem and left out of the numbers. Delete it and connect the right parts.
+- If you imported a factory with machines that the app did not know, open it before you
+  load the game data. Its connections then move to the right ports.
 - Something new without a picture gets a cube with a question mark.
 - To share a factory, you and your friend need the same game data.
 

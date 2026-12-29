@@ -102,6 +102,8 @@ function flows(plan: Plan): string[] {
   return [...new Set(found)].sort();
 }
 
+const cut = (p: Plan, id: string) => disconnect(p, recipes, id);
+
 test("spreads a part through two nested outposts and frees them again", () => {
   let p = nested();
   expect(new Set(p.connections.map((c) => c.part))).toEqual(new Set([""]));
@@ -112,10 +114,10 @@ test("spreads a part through two nested outposts and frees them again", () => {
   expect(partAt(p, recipes, outer("a"), "out")).toBe("Ore");
 
   // Its two ports are on their own: the part came through what is inside.
-  p = ["sb", "ba"].reduce(disconnect, p);
+  p = ["sb", "ba"].reduce(cut, p);
   expect(partAt(p, recipes, outer("a"), "out")).toBe("");
   expect(partAt(p, recipes, inner("a"), "out")).toBe("Ore");
-  p = ["in", "ab"].reduce(disconnect, p);
+  p = ["in", "ab"].reduce(cut, p);
   expect(partAt(p, recipes, outer("a"), "in")).toBe("");
 });
 
@@ -197,10 +199,10 @@ test("removes a port and renumbers the others on both faces", () => {
 test("deletes an outpost with everything in it", () => {
   let p = add(nested(), "ore", made("Ore"));
   p = link(p, "in", outer("ore"), outer("a"));
-  expect(removeNodes(p, new Set(["a"]))).toEqual(
+  expect(removeNodes(p, recipes, new Set(["a"]))).toEqual(
     add(emptyPlan, "ore", made("Ore")),
   );
-  const b = removeNodes(p, new Set(["b"]));
+  const b = removeNodes(p, recipes, new Set(["b"]));
   expect(b.nodes.map((n) => n.id)).toEqual(["a", "ore"]);
   expect(b.connections.map((c) => c.id)).toEqual(["in"]);
 });
@@ -318,7 +320,7 @@ test("groups into an outpost without changing what feeds what", () => {
   expect(pasteText(emptyPlan, copy, { x: 0, y: 0 }, ids())).not.toBeNull();
 
   // Shared ports: one for what feeds both, one for what both feed.
-  p = ["c2", "c3", "c9", "c6", "c7"].reduce(disconnect, p);
+  p = ["c2", "c3", "c9", "c6", "c7"].reduce(cut, p);
   const shared = groupNodes(p, new Set(["plate1", "plate2"]), "new", ids());
   expect(shared.nodes.slice(-1)[0].kind).toEqual(outpost(1, 1));
   expect(flows(shared)).toEqual(flows(p));

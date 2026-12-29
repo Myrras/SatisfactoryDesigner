@@ -220,7 +220,7 @@ test("brings together what both did while the line was gone", async () => {
   expect(b.share().status).toBe("reconnecting");
   a.add("a");
   b.add("b");
-  b.store().update((p) => removeNodes(p, new Set(["ours"])));
+  b.store().update((p) => removeNodes(p, new Map(), new Set(["ours"])));
   await wait();
   connectBoth(guest);
   await until(() => b.share().status === "connected");

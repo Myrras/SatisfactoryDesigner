@@ -75,7 +75,7 @@ fn fits(node: &PlanNode, data: &GameData, output: bool, port: u32, part: &str) -
 }
 
 /// The issue of a connection that does not fit the recipe at one of its ends.
-pub(super) fn misfit(
+pub(crate) fn misfit(
     connection: &PlanConnection,
     [from, to]: [&PlanNode; 2],
     data: &GameData,

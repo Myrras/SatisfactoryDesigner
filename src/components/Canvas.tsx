@@ -502,7 +502,7 @@ function Graph({
     redo,
     selectAll: () => !building && setSelected(new Set(here.map((n) => n.id))),
     copy: () => copyText(plan, chosen()),
-    remove: () => update((p) => removeNodes(p, chosen())),
+    remove: () => update((p) => removeNodes(p, recipes, chosen())),
     save: () => void save(),
     leave: () => titles.length && onLeave(titles.length - 1),
     paste: (text) => {
@@ -623,7 +623,9 @@ function Graph({
     setMenu(null);
     const { id, index } = last.grip;
     update((p) =>
-      index === null ? disconnect(p, id) : removeWaypoint(p, id, index),
+      index === null
+        ? disconnect(p, recipes, id)
+        : removeWaypoint(p, id, index),
     );
   };
 
@@ -1178,7 +1180,7 @@ function Graph({
     }
     // A drag, or one press of an arrow key, is over.
     if (dropped) endGroup();
-    if (removed.size) update((p) => removeNodes(p, removed));
+    if (removed.size) update((p) => removeNodes(p, recipes, removed));
   };
 
   const onConnectEnd: OnConnectEnd = (event, state) => {
@@ -1291,7 +1293,9 @@ function Graph({
       label: "edit.delete",
       danger: true,
       run: () =>
-        update((p) => removeNodes(p, inSelection ? chosen() : new Set([id]))),
+        update((p) =>
+          removeNodes(p, recipes, inSelection ? chosen() : new Set([id])),
+        ),
     });
     return items;
   };
@@ -1310,7 +1314,7 @@ function Graph({
     items.push({
       label: "deleteConnection",
       danger: true,
-      run: () => update((p) => disconnect(p, id)),
+      run: () => update((p) => disconnect(p, recipes, id)),
     });
     return items;
   };
@@ -1335,6 +1339,7 @@ function Graph({
       const known = amounts.map(q.parse).filter((n) => n !== null);
       return known.length < amounts.length ? null : q.text(known.reduce(q.add));
     };
+    const count = portCount(owner.kind, recipes, side);
     const linksOf = ({ port }: PortData) => {
       const isIt = (end: PortRef, as: Side) =>
         end.node === ref.node &&
@@ -1342,7 +1347,10 @@ function Graph({
         !!end.inside === !!ref.inside &&
         portSide(end, as) === side;
       return plan.connections.filter(
-        (c) => isIt(c.from, "out") || isIt(c.to, "in"),
+        (c) =>
+          (isIt(c.from, "out") || isIt(c.to, "in")) &&
+          // As in `ports`.
+          (port >= count || !misfits.has(c.id)),
       );
     };
     const through = (p: PortData) => {

@@ -202,7 +202,7 @@ test("has everything that both sides add", () => {
 
 test("drops a line to a machine the friend deleted, until that is undone", () => {
   const { a, b, sync, undo } = pair();
-  a((p) => removeNodes(p, new Set(["box"])));
+  a((p) => removeNodes(p, recipes, new Set(["box"])));
   b((p) =>
     connect(
       p,
@@ -219,7 +219,7 @@ test("drops a line to a machine the friend deleted, until that is undone", () =>
 
 test("moves up what a friend put in a deleted outpost", () => {
   const { a, b, sync, undo } = pair();
-  a((p) => removeNodes(p, new Set(["hall"])));
+  a((p) => removeNodes(p, recipes, new Set(["hall"])));
   b((p) => addNode(p, "new", specialKind("sink"), 7, 8, "hall"));
   expect(find(sync(), "new")).toMatchObject({ parent: null, x: 7 });
   undo("a");
@@ -293,9 +293,9 @@ test("undoes only what was done on this side, step by step", () => {
 
 test("undoes a deletion with all that was in it", () => {
   const { a, b, sync, undo } = pair();
-  a((p) => removeNodes(p, new Set(["hall"])));
+  a((p) => removeNodes(p, recipes, new Set(["hall"])));
   sync();
-  b((p) => disconnect(p, "a"));
+  b((p) => disconnect(p, recipes, "a"));
   undo("a");
   const now = sync();
   expect(now.nodes).toEqual(plan.nodes);
@@ -374,7 +374,7 @@ test("stays valid and the same on both sides, whatever they do", () => {
       const parent = random(2) ? (any(outposts)?.id ?? null) : null;
       return addNode(p, newId(), specialKind(type), random(99), 0, parent);
     },
-    (p) => removeNodes(p, new Set([any(p.nodes)?.id ?? ""])),
+    (p) => removeNodes(p, recipes, new Set([any(p.nodes)?.id ?? ""])),
     (p) => at(any(p.nodes)?.id ?? "", random(99))(p),
     (p) => addPort(p, any(p.nodes)?.id ?? "", any(["in", "out"] as const)!),
     (p) => {

@@ -8,6 +8,9 @@ import {
 } from "../ipc/commands";
 import type { IpcError, RecipeList } from "../ipc/types";
 import { logErr } from "../lib/log";
+import { settlePorts } from "../plan/operations";
+import type { Plan } from "../plan/types";
+import { usePlanStore } from "./planStore";
 
 interface RecipeState {
   list: RecipeList | null;
@@ -17,6 +20,22 @@ interface RecipeState {
   changing: boolean;
   /** Use other game data. Resolves to why that failed, if it did. */
   change: (to: "own" | "builtIn") => Promise<IpcError | null>;
+}
+
+/**
+ * No undo step: undo must not bring back ports that only the old data had, so
+ * the history moves along.
+ */
+function settle(was: RecipeList | null, now: RecipeList) {
+  const [old, all] = [was, now].map(
+    (list) => new Map(list?.recipes.map((r) => [r.name, r])),
+  );
+  const move = (plan: Plan) => settlePorts(plan, old, all);
+  usePlanStore.setState(({ plan, past, future }) => ({
+    plan: move(plan),
+    past: past.map(move),
+    future: future.map(move),
+  }));
 }
 
 export const useRecipeStore = create<RecipeState>((set, get) => ({
@@ -37,7 +56,10 @@ export const useRecipeStore = create<RecipeState>((set, get) => ({
     set({ changing: true });
     try {
       const list = await (to === "own" ? gameDataLoad() : gameDataReset());
-      if (list) set({ list });
+      if (list) {
+        settle(get().list, list);
+        set({ list });
+      }
       return null;
     } catch (e) {
       const error = toIpcError(e);
