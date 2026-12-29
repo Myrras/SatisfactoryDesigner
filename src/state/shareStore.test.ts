@@ -241,7 +241,7 @@ test("shows a tidied canvas on both sides, as one step", async () => {
   const before = a.store().plan;
   const off = { on: false, x: 10, y: 10 };
   const grids = { machines: off, waypoints: off };
-  const sizes = { label: { width: 0, height: 0 }, box: () => null };
+  const sizes = { label: { width: 0, height: 0 }, loop: 0, box: () => null };
   a.store().update((p) => tidy(p, new Map(), null, grids, sizes));
   await wait();
   const { nodes } = b.store().plan;

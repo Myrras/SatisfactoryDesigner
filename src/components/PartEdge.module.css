@@ -43,24 +43,27 @@
 }
 
 .label {
-  /* Lines from ports below each other are 48px apart. */
-  --icon: min(42px, 26px * var(--icon-size));
+  /* Lines from ports below each other are 48 apart, on machines of this size. */
+  --icon: max(
+    min(42 * var(--u), 26 * var(--w) * var(--icon-size)),
+    min(26 * var(--w), 26 * var(--w) * var(--icon-size))
+  );
 
   position: absolute;
   display: flex;
   align-items: center;
-  gap: 3px;
-  height: calc(var(--icon) + 4px);
-  padding: 0 8px 0 4px;
+  gap: calc(3 * var(--w));
+  height: calc(var(--icon) + 4 * var(--w));
+  padding: 0 calc(8 * var(--w)) 0 calc(4 * var(--w));
   color: var(--chip-text);
   /* Solid: the line must not show through the text. */
   background: var(--chip);
   /* In the colour of the part. */
-  border: 3px solid;
-  border-radius: 23px;
-  box-shadow: 0 0 0 1px var(--casing);
+  border: calc(3 * var(--w)) solid;
+  border-radius: calc(23 * var(--w));
+  box-shadow: 0 0 0 var(--w) var(--casing);
   font-family: var(--font-condensed);
-  font-size: 16px;
+  font-size: calc(16 * var(--w));
   font-weight: 700;
   white-space: nowrap;
   cursor: grab;
@@ -71,18 +74,18 @@
 .rate::after {
   content: attr(data-unit);
   color: var(--chip-muted);
-  font-size: 12px;
+  font-size: calc(12 * var(--w));
   font-weight: 600;
 }
 
 .point {
   position: absolute;
-  width: 18px;
-  height: 18px;
+  width: calc(18 * var(--w));
+  height: calc(18 * var(--w));
   background: var(--chip);
-  border: 4px solid;
+  border: calc(4 * var(--w)) solid;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--casing);
+  box-shadow: 0 0 0 calc(2 * var(--w)) var(--casing);
   cursor: grab;
   opacity: 0;
   pointer-events: all;
@@ -113,12 +116,12 @@ path.casing {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-right: -5px;
-  border: 2px solid var(--chip-muted);
+  width: calc(22 * var(--w));
+  height: calc(22 * var(--w));
+  margin-right: calc(-5 * var(--w));
+  border: calc(2 * var(--w)) solid var(--chip-muted);
   border-radius: 50%;
-  font-size: 13px;
+  font-size: calc(13 * var(--w));
 }
 
 .label[data-built] {
@@ -145,15 +148,15 @@ path.casing {
 }
 
 .label:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline: calc(3 * var(--w)) solid var(--focus);
+  outline-offset: calc(3 * var(--w));
 }
 
 .label[data-misfit] {
-  box-shadow: 0 0 0 4px var(--danger);
+  box-shadow: 0 0 0 calc(4 * var(--w)) var(--danger);
 }
 
 /* A list led to it. */
 .label[data-highlight] {
-  box-shadow: 0 0 0 7px var(--highlight);
+  box-shadow: 0 0 0 calc(7 * var(--w)) var(--highlight);
 }

@@ -16,14 +16,17 @@ import {
   removeNodes,
   specialKind,
 } from "./plan/operations";
+import { boxOf } from "./lib/view";
 import type { RecipeList, Remark } from "./ipc/types";
 import type { CalcResult, NodeKind, Plan, Issue } from "./plan/types";
-import { usePlanStore } from "./state/planStore";
+import { MOVE, usePlanStore } from "./state/planStore";
 import { useDrawStore } from "./state/drawStore";
 import { useFileStore } from "./state/fileStore";
 import { useRecipeStore } from "./state/recipeStore";
 import { DEFAULTS, useSettingsStore } from "./state/settingsStore";
 import { useShareStore } from "./state/shareStore";
+import { useOptimiserStore } from "./state/optimiserStore";
+import { planText } from "./plan/clipboard";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({
@@ -324,20 +327,21 @@ test("makes one undo step of typing in a limit field", async () => {
   expect(field).toHaveValue("123");
 });
 
+// d3 needs a `view`, which jsdom refuses in the event's options.
+function mouse(
+  type: "mouseDown" | "mouseMove" | "mouseUp",
+  target: Element | Window,
+  clientX: number,
+) {
+  const event = createEvent[type](target, { clientX });
+  Object.defineProperty(event, "view", { value: window });
+  fireEvent(target, event);
+}
+
 test("makes one undo step of a drag of the selection", async () => {
   stored = oreAndPlate;
   await canvas();
   await userEvent.keyboard("{Control>}a{/Control}");
-  // d3 needs a `view`, which jsdom refuses in the event's options.
-  const mouse = (
-    type: "mouseDown" | "mouseMove" | "mouseUp",
-    target: Element | Window,
-    clientX: number,
-  ) => {
-    const event = createEvent[type](target, { clientX });
-    Object.defineProperty(event, "view", { value: window });
-    fireEvent(target, event);
-  };
   mouse("mouseDown", screen.getByAltText("Ore"), 0);
   for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
   mouse("mouseUp", window, 60);
@@ -348,6 +352,75 @@ test("makes one undo step of a drag of the selection", async () => {
   expect(planNow()).toEqual(oreAndPlate);
   // Sent to the backend when the drag ended, not during it.
   expect(calls("plan_sync")).toHaveLength(2);
+});
+
+test("drops a machine where it was dragged, whatever comes in meanwhile", async () => {
+  /** Of the machine that is dragged, and how far the canvas is spread. */
+  const drag = async (meanwhile: () => void) => {
+    stored = { ...oreAndPlate, nodes: [{ ...oreAndPlate.nodes[0], x: 100 }] };
+    usePlanStore.setState(usePlanStore.getInitialState());
+    useFileStore.setState(useFileStore.getInitialState());
+    const { unmount } = render(<App />);
+    await act(async () => {});
+    mouse("mouseDown", screen.getByAltText("Ore"), 0);
+    for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
+    act(meanwhile);
+    mouse("mouseMove", window, 80);
+    mouse("mouseUp", window, 80);
+    const [{ x, y }] = planNow().nodes;
+    const at =
+      document.querySelector<HTMLElement>('[data-id="ore"]')!.style.transform;
+    unmount();
+    return { place: { x, y }, at };
+  };
+  const alone = await drag(() => {});
+  // Two of a friend, against each other: these need the canvas to spread.
+  const joined = await drag(() =>
+    usePlanStore.getState().update((plan) => ({
+      ...plan,
+      nodes: [
+        ...plan.nodes,
+        { ...oreAndPlate.nodes[1], id: "a", x: 500, y: 500 },
+        { ...oreAndPlate.nodes[1], id: "b", x: 596, y: 500 },
+      ],
+    })),
+  );
+  expect(alone.place.x).toBeGreaterThan(100);
+  expect(joined.place).toEqual(alone.place);
+  // After the drop it does.
+  expect(joined.at).not.toBe(alone.at);
+});
+
+test("moves a machine off the grid along one axis only with the arrow keys", async () => {
+  const [ore] = oreAndPlate.nodes;
+  const spots = [0.1, 7.3, 33.337, 512.9, -101.7].flatMap((x) =>
+    [0.2, 11.13, 77.7].map((y) => ({ x, y })),
+  );
+  // Two against each other spread the canvas, so that places are rounded.
+  const plate = { ...oreAndPlate.nodes[1], x: 2000, y: 2000 };
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      ...spots.map((at, i) => ({ ...ore, ...at, id: `n${i}` })),
+      plate,
+      { ...plate, id: "beside", x: 2101 },
+    ],
+  };
+  await canvas();
+  act(() =>
+    useSettingsStore
+      .getState()
+      .change({ machineGrid: { on: true, x: 10, y: 10 } }),
+  );
+  for (const [i, { x, y }] of spots.entries()) {
+    const element = document.querySelector<HTMLElement>(`[data-id="n${i}"]`)!;
+    fireEvent.keyDown(element, { key: "Enter" });
+    fireEvent.keyDown(element, { key: "ArrowRight" });
+    const now = planNow().nodes[i];
+    expect(now.x).toBeGreaterThan(x);
+    expect(now.y).toBe(y);
+    fireEvent.keyDown(element, { key: "Escape" });
+  }
 });
 
 test("leaves keys and the clipboard alone in a text field", async () => {
@@ -584,6 +657,171 @@ test("tidies up the canvas as one step, but not in build mode", async () => {
   expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
 });
 
+test("spreads the canvas again when the layout changes as a whole", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [ore, { ...plate, x: 101 }, { ...plate, id: "third", x: 202 }],
+  };
+  await canvas();
+  /** Between the two, on the canvas for each unit of the plan. */
+  const spread = () => {
+    const [a, b] = ["plate", "third"].map((id) => {
+      const { transform } = document.querySelector<HTMLElement>(
+        `[data-id="${id}"]`,
+      )!.style;
+      return transform.match(/-?[\d.]+/g)!.map(Number);
+    });
+    const [, from, to] = planNow().nodes;
+    return (
+      Math.hypot(b[0] - a[0], b[1] - a[1]) /
+      Math.hypot(to.x - from.x, to.y - from.y)
+    );
+  };
+  const tight = spread();
+  expect(tight).toBeGreaterThan(2.2);
+  await userEvent.click(screen.getByRole("button", { name: "Tidy up layout" }));
+  // Tidied up, there is room for machines of this size.
+  expect(spread()).toBeCloseTo(2);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(planNow()).toEqual(stored);
+  expect(spread()).toBeCloseTo(tight);
+});
+
+test("spreads the canvas again when one machine moves without a drag", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [ore, { ...plate, x: 500 }, { ...plate, id: "third", x: 596 }],
+    connections: [],
+  };
+  await canvas();
+  /** Of the canvas: where a machine that stays is, for each unit of the plan. */
+  const spread = () =>
+    Number(
+      document
+        .querySelector<HTMLElement>('[data-id="plate"]')!
+        .style.transform.match(/-?[\d.]+/)![0],
+    );
+  const tight = spread();
+  const { update, endGroup } = usePlanStore.getState();
+  const third = (x: number) => (plan: Plan) => ({
+    ...plan,
+    nodes: plan.nodes.map((n) => (n.id === "third" ? { ...n, x } : n)),
+  });
+  // By a drag the canvas stands still.
+  act(() => update(third(900), MOVE));
+  act(endGroup);
+  expect(spread()).toBe(tight);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+  expect(spread()).toBeLessThan(tight);
+  await userEvent.keyboard("{Control>}z{/Control}");
+  expect(planNow()).toEqual(stored);
+  expect(spread()).toBe(tight);
+});
+
+test("ends the drag of a machine that a friend deletes", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      { ...ore, x: 100 },
+      { ...plate, x: 500 },
+      { ...plate, id: "third", x: 900 },
+    ],
+    connections: [],
+  };
+  await canvas();
+  const { update } = usePlanStore.getState();
+  const place = () =>
+    document.querySelector<HTMLElement>('[data-id="plate"]')!.style.transform;
+  const before = place();
+  const { nodes } = planNow();
+  mouse("mouseDown", screen.getByAltText("Ore"), 0);
+  for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
+  act(() => update((p) => ({ ...p, nodes: p.nodes.slice(1) })));
+  mouse("mouseUp", window, 60);
+  expect(document.querySelector("[data-busy]")).toBeNull();
+  // Back again, with the others against each other: the canvas has to spread.
+  const [, second, third] = nodes;
+  act(() =>
+    update((p) => ({
+      ...p,
+      nodes: [nodes[0], { ...second, y: 40 }, { ...third, x: 596 }],
+    })),
+  );
+  expect(place()).not.toBe(before);
+});
+
+test("leaves the rest of a selection where it is when a friend deletes the dragged one", async () => {
+  const [ore, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      { ...ore, x: 103, y: 7 },
+      { ...plate, x: 511, y: 13 },
+      { ...plate, id: "third", x: 917, y: 29 },
+    ],
+    connections: [],
+  };
+  await canvas();
+  const grid = { on: true, x: 10, y: 10 };
+  act(() => useSettingsStore.getState().change({ machineGrid: grid }));
+  await userEvent.keyboard("{Control>}a{/Control}");
+  mouse("mouseDown", screen.getByAltText("Ore"), 0);
+  for (const x of [20, 40, 63]) mouse("mouseMove", window, x);
+  const dragged = planNow().nodes.slice(1);
+  expect(dragged[0].x).toBeGreaterThan(511);
+  const { update } = usePlanStore.getState();
+  act(() => update((p) => ({ ...p, nodes: p.nodes.slice(1) })));
+  const steps = usePlanStore.getState().past.length;
+  mouse("mouseMove", window, 87);
+  // A browser sends both, in this order.
+  fireEvent.pointerUp(window);
+  mouse("mouseUp", window, 87);
+  expect(planNow().nodes).toEqual(dragged);
+  expect(usePlanStore.getState().past).toHaveLength(steps);
+
+  // The arrow keys work again.
+  await act(() => new Promise((done) => setTimeout(done)));
+  const element = document.querySelector<HTMLElement>('[data-id="plate"]')!;
+  fireEvent.keyDown(element, { key: "ArrowRight" });
+  expect(planNow().nodes[0].x).toBeGreaterThan(dragged[0].x);
+  expect(usePlanStore.getState().past).toHaveLength(steps + 1);
+});
+
+test("puts a design in the middle of the screen on a canvas that is spread", async () => {
+  const [, plate] = oreAndPlate.nodes;
+  stored = {
+    ...oreAndPlate,
+    nodes: [plate, { ...plate, id: "beside", x: 101 }],
+  };
+  await canvas();
+  const post = node("post", specialKind("outpost"));
+  await act(async () =>
+    useOptimiserStore.setState({
+      placing: planText({ ...emptyPlan, nodes: [post] }),
+    }),
+  );
+  const { nodes } = planNow();
+  expect(nodes.slice(0, 2)).toEqual(stored.nodes);
+  expect(nodes[2]).toMatchObject({ x: 0, y: 300 });
+  const numbers = (selector: string) =>
+    document
+      .querySelector<HTMLElement>(selector)!
+      .style.transform.match(/-?[\d.]+/g)!
+      .map(Number);
+  const [x, y] = numbers(".react-flow__viewport");
+  const left = (id: string) => numbers(`[data-id="${id}"]`)[0];
+  /** What a unit of the plan is on the canvas. */
+  const by = (left("beside") - left("plate")) / 101;
+  expect(by).toBeGreaterThan(2.2);
+  // Where the middle of an outpost is, on a screen of 500 by 500.
+  expect(55 * by + x).toBeCloseTo(250);
+  expect((300 + 75) * by + y).toBeCloseTo(250);
+});
+
 test("works by keyboard and disables what cannot act", async () => {
   await canvas();
   const button = screen.getByRole("button", { name: "Menu" });
@@ -661,21 +899,31 @@ test("changes settings at once, for the canvas and the backend", async () => {
   await userEvent.type(backups, "0{Tab}");
   expect(backups).toHaveValue(10);
 
-  // The slider: shown while it moves, saved once it is let go.
-  const slider = screen.getByLabelText<HTMLInputElement>("Icon size");
-  const iconSize = () =>
-    document.documentElement.style.getPropertyValue("--icon-size");
-  const saves = calls("settings_save").length;
-  fireEvent.input(slider, { target: { value: "150" } });
-  expect(iconSize()).toBe("1.5");
-  expect(calls("settings_save")).toHaveLength(saves);
-  fireEvent.change(slider);
-  expect(calls("settings_save").slice(-1)[0][1]).toMatchObject({
-    settings: { iconSize: 150 },
-  });
-  await userEvent.click(screen.getByRole("button", { name: "Reset to 100%" }));
-  expect(iconSize()).toBe("1");
-  expect(slider).toHaveValue("100");
+  // The sliders: shown while they move, saved once they are let go.
+  for (const [label, name, property, from] of [
+    ["Icon size", "iconSize", "--icon-size", 1],
+    ["Factory size", "factorySize", "--factory-size", 1.2],
+    ["Waypoint size", "waypointSize", "--waypoint-size", 1.2],
+  ] as const) {
+    const slider = screen.getByLabelText<HTMLInputElement>(label);
+    const size = () =>
+      Number(document.documentElement.style.getPropertyValue(property));
+    expect(size()).toBe(from);
+    const saves = calls("settings_save").length;
+    fireEvent.input(slider, { target: { value: "150" } });
+    expect(size()).toBeCloseTo(from * 1.5);
+    expect(calls("settings_save")).toHaveLength(saves);
+    fireEvent.change(slider);
+    expect(calls("settings_save").slice(-1)[0][1]).toMatchObject({
+      settings: { [name]: 150 },
+    });
+    const reset = { name: "Reset to 100%" };
+    await userEvent.click(
+      within(slider.parentElement!).getByRole("button", reset),
+    );
+    expect(size()).toBe(from);
+    expect(slider).toHaveValue("100");
+  }
 
   await userEvent.click(screen.getByLabelText("Autosave"));
   await userEvent.selectOptions(screen.getByLabelText("Theme"), "light");
@@ -685,6 +933,8 @@ test("changes settings at once, for the canvas and the backend", async () => {
       autosave: false,
       backups: 10,
       iconSize: 100,
+      factorySize: 100,
+      waypointSize: 100,
       theme: "light",
       numbers: { machine: { decimals: 3 } },
     },
@@ -1763,6 +2013,122 @@ test("draws on the canvas, and leaves the factory alone", async () => {
   expect(own()).toHaveLength(1);
   fireEvent.doubleClick(pane);
   expect(screen.getByRole("dialog", { name: "Add machine" })).toBeVisible();
+});
+
+test.each([75, 120, 175])(
+  "shows and draws the same places when machines are drawn at %i%%",
+  async (factorySize) => {
+    const [ore, plate] = oreAndPlate.nodes;
+    // Close together, so that the canvas has to move them apart.
+    const nodes = [ore, { ...plate, x: 0, y: 60 }];
+    stored = { ...oreAndPlate, nodes, connections: [] };
+    const pane = await canvas();
+    act(() => useSettingsStore.getState().change({ factorySize }));
+    const size = (factorySize / 100) * 1.2;
+    /** The middle of each machine, on the plan and as drawn. */
+    const [from, to] = nodes.map(({ id, x, y }, i) => {
+      const { width, height, lift } = boxOf("recipe", i, 1);
+      const [left, top] = document
+        .querySelector<HTMLElement>(`[data-id="${id}"]`)!
+        .style.transform.match(/-?[\d.]+/g)!
+        .map(Number);
+      return {
+        plan: { x: x + width / 4, y: y + (height / 2 - lift) / 2 },
+        drawn: { x: left + (width * size) / 2, y: top + (height * size) / 2 },
+      };
+    });
+    const apart = (to.drawn.y - from.drawn.y) / (to.plan.y - from.plan.y);
+    if (factorySize === 75) expect(apart).toBeCloseTo(2);
+    else expect(apart).toBeGreaterThan(2.1);
+
+    act(() => {
+      useShareStore.setState({
+        status: "connected",
+        friend: { level: null, at: to.plan },
+      });
+      const points = [from.plan.x, from.plan.y, to.plan.x, to.plan.y];
+      useDrawStore.setState({ friend: [{ id: "line", level: null, points }] });
+    });
+    const numbers = (text: string) => text.match(/-?[\d.]+/g)!.map(Number);
+    const pointer = screen.getByText("Friend").parentElement!;
+    const shown = [
+      ...numbers(pointer.style.translate),
+      ...numbers(
+        document.querySelector("[data-player=guest] path")!.getAttribute("d")!,
+      ),
+    ];
+    [to, from, to].forEach(({ drawn }, i) => {
+      expect(shown[2 * i]).toBeCloseTo(drawn.x);
+      expect(shown[2 * i + 1]).toBeCloseTo(drawn.y);
+    });
+
+    // And back: from one machine to the other gives their places on the plan.
+    act(() => useDrawStore.setState({ drawing: true }));
+    const { transform } = document.querySelector<HTMLElement>(
+      ".react-flow__viewport",
+    )!.style;
+    const [left, top, zoom] = numbers(transform);
+    const at = ({ drawn }: typeof from) => ({
+      button: 0,
+      buttons: 1,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: left + drawn.x * zoom,
+      clientY: top + drawn.y * zoom,
+    });
+    fireEvent.pointerDown(pane, at(from));
+    fireEvent.pointerMove(pane, at(to));
+    fireEvent.pointerUp(pane, at(to));
+    const [{ points }] = useDrawStore.getState().own;
+    [from.plan.x, from.plan.y, to.plan.x, to.plan.y].forEach((v, i) =>
+      expect(Math.abs(points[i] - v)).toBeLessThan(0.1),
+    );
+  },
+);
+
+/** Drags the ore a bit to the right, without letting go. */
+async function dragOre(open = true) {
+  if (open) {
+    stored = { ...oreAndPlate, connections: [] };
+    await canvas();
+  }
+  mouse("mouseDown", screen.getByAltText("Ore"), 0);
+  for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
+}
+
+test("taking the pencil during a drag leaves nothing held", async () => {
+  await dragOre();
+  const { nodes } = planNow();
+  const pencil = (drawing: boolean) =>
+    act(() => useDrawStore.setState({ drawing }));
+  const at = () => planNow().nodes[0].x;
+
+  pencil(true);
+  mouse("mouseMove", window, 90);
+  expect(planNow().nodes).toEqual(nodes);
+  mouse("mouseUp", window, 90);
+  expect(document.querySelector("[data-busy]")).toBeNull();
+  pencil(false);
+  const before = at();
+  await dragOre(false);
+  mouse("mouseUp", window, 60);
+  expect(at()).toBeGreaterThan(before);
+
+  // The same when a friend deletes what is dragged.
+  await dragOre(false);
+  pencil(true);
+  const { update } = usePlanStore.getState();
+  act(() => update((p) => ({ ...p, nodes: p.nodes.slice(1) })));
+  expect(document.querySelector("[data-busy]")).toBeNull();
+  fireEvent.pointerUp(window);
+  mouse("mouseUp", window, 60);
+  await act(() => new Promise((done) => setTimeout(done)));
+  pencil(false);
+  act(() => update((p) => ({ ...p, nodes })));
+  const again = at();
+  await dragOre(false);
+  mouse("mouseUp", window, 60);
+  expect(at()).toBeGreaterThan(again);
 });
 
 test("another factory comes without the drawings of the last one", async () => {

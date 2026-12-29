@@ -144,8 +144,13 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   inputs: "Ingangen",
   interfaceSize: "Grootte van de interface",
   iconSize: "Grootte van de iconen",
-  "iconSize.room": "Op machines en lijnen groeien iconen zover er ruimte is.",
-  "iconSize.reset": "Terug naar 100%",
+  "iconSize.help":
+    "Op machines en lijnen groeien iconen zover er ruimte is. Grotere fabrieken hebben meer ruimte.",
+  factorySize: "Grootte van de fabrieken",
+  "factorySize.help": "De machines, buitenposten en splitters op het canvas.",
+  waypointSize: "Grootte van de tussenpunten",
+  "waypointSize.help": "De labels en de punten op de lijnen.",
+  "size.reset": "Terug naar 100%",
   invalidLimit: "Geen geldige limiet",
   invalidLimitHelp:
     "“{entered}” telt niet als limiet. Vul een getal in, zoals 6, 1.2 of 6/5.",

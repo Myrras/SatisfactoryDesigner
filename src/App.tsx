@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import Calculating from "./components/Calculating";
 import Canvas from "./components/Canvas";
@@ -13,7 +13,12 @@ import { keepCalculated } from "./state/calculation";
 import { keepSaved, useFileStore } from "./state/fileStore";
 import { useOptimiserStore } from "./state/optimiserStore";
 import { useRecipeStore } from "./state/recipeStore";
-import { useSettingsStore, useSolver } from "./state/settingsStore";
+import {
+  factorySize,
+  useSettingsStore,
+  useSolver,
+  waypointSize,
+} from "./state/settingsStore";
 import { keepSummarised } from "./state/summaryStore";
 import styles from "./App.module.css";
 
@@ -25,7 +30,10 @@ export default function App() {
   const optimising = useOptimiserStore((s) => s.open);
   const loadSettings = useSettingsStore((s) => s.load);
   const theme = useSettingsStore((s) => s.settings.theme);
-  const iconSize = useSettingsStore((s) => s.settings.iconSize);
+  const loaded = useSettingsStore((s) => s.loaded);
+  const iconSize = useSettingsStore((s) => s.settings.iconSize / 100);
+  const factory = useSettingsStore((s) => factorySize(s.settings));
+  const waypoint = useSettingsStore((s) => waypointSize(s.settings));
   const language = useSettingsStore((s) => s.language);
 
   useEffect(() => void loadSettings(), [loadSettings]);
@@ -61,12 +69,13 @@ export default function App() {
     return () => light?.removeEventListener("change", apply);
   }, [theme]);
 
-  useEffect(() => {
-    document.documentElement.style.setProperty(
-      "--icon-size",
-      String(iconSize / 100),
-    );
-  }, [iconSize]);
+  // Before the canvas measures its machines.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--icon-size", String(iconSize));
+    style.setProperty("--factory-size", String(factory));
+    style.setProperty("--waypoint-size", String(waypoint));
+  }, [iconSize, factory, waypoint]);
 
   useEffect(() => {
     void load();
@@ -95,7 +104,8 @@ export default function App() {
         </p>
       ) : (
         list &&
-        ready && (
+        ready &&
+        loaded && (
           <>
             <div
               className={styles.workspace}

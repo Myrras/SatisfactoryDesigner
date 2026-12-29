@@ -16,7 +16,14 @@ import styles from "./FriendPointer.module.css";
  * The mouse of the friend: where it is on this canvas, or on the outpost here
  * that the friend is inside of, however deep.
  */
-export default function FriendPointer({ level }: { level: string | null }) {
+export default function FriendPointer({
+  level,
+  spread,
+}: {
+  level: string | null;
+  /** Of the canvas, see `lib/view`. */
+  spread: number;
+}) {
   const t = useT();
   const friend = useShareStore((s) => s.friend);
   const player = usePlayers().friend;
@@ -28,7 +35,7 @@ export default function FriendPointer({ level }: { level: string | null }) {
     [nodes, inside, level],
   );
   const node = useInternalNode(outpost?.id ?? "");
-  const here = friend?.at && inside === level && toView(friend.at);
+  const here = friend?.at && inside === level && toView(friend.at, spread);
   if (!here && !node) return null;
 
   const corner = node?.internals.positionAbsolute ?? { x: 0, y: 0 };

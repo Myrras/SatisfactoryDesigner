@@ -1,8 +1,8 @@
 import { getBezierPath, Position } from "@xyflow/react";
 import { expect, test } from "vitest";
 
-import { curvePath, route2d, routeDirect } from "../lib/route";
-import { toPlan, toView } from "../lib/view";
+import { curvePath, LOOP, route2d, routeDirect } from "../lib/route";
+import { boxOf, extentOf, spreadOf, toPlan, toView } from "../lib/view";
 import {
   addPort,
   portCount,
@@ -124,7 +124,7 @@ function sampled(line: Point[] | string): Point[] {
         3 * n[a + 2] * (1 - t) ** 2 * t +
         3 * n[a + 4] * (1 - t) * t ** 2 +
         n[a + 6] * t ** 3;
-      points.push(toPlan({ x: on(i), y: on(i + 1) }));
+      points.push(toPlan({ x: on(i), y: on(i + 1) }, 1));
     }
   }
   return points;
@@ -135,7 +135,7 @@ const STYLES: Record<string, (points: Point[]) => Point[] | string> = {
   direct: (p) => routeDirect(p[0], p[p.length - 1], p.slice(1, -1)),
   "2d": (p) => route2d(p[0], p[p.length - 1], p.slice(1, -1)),
   curves: (p) => {
-    const [source, ...rest] = p.map(toView);
+    const [source, ...rest] = p.map((at) => toView(at, 1));
     const target = rest.pop()!;
     if (rest.length) return curvePath(source, target, rest);
     return getBezierPath({
@@ -221,6 +221,7 @@ const overlapping = (plan: Plan, gap = 0, by = 1) =>
 /** As the app draws them, `by` times as large. */
 const sizes = (plan: Plan, by = 1): Sizes => ({
   label: { width: 50 * by, height: 20 * by },
+  loop: LOOP * by,
   box: (id) => {
     const [panel, outpost] = id.split(":");
     if (outpost) {
@@ -500,9 +501,29 @@ test("makes room for larger machines and labels", () => {
   const next = tidyWith(plan, recipes, null, loose, sizes(plan, 1.7));
   expect(overlapping(next, 30, 1.7)).toEqual([]);
   // Unmeasured, as those of a friend can be, it still works.
-  const bare = { label: { width: 0, height: 0 }, box: () => null };
+  const bare = { label: { width: 0, height: 0 }, loop: LOOP, box: () => null };
   const blind = tidyWith(plan, recipes, null, loose, bare);
   expect(blind.nodes.every((n) => Number.isFinite(n.x + n.y))).toBe(true);
+});
+
+test("leaves room for machines of any size, so that the canvas needs no spread", () => {
+  const plan = messy(6, 30, true);
+  for (const size of [0.9, 1.2, 2.1]) {
+    const shape = (n: PlanNode) =>
+      boxOf(n.kind.type, ports(n, "in"), ports(n, "out"));
+    const box = (id: string) => {
+      const n = at(plan, id);
+      const counts = { in: ports(n, "in"), out: ports(n, "out") };
+      return extentOf(shape(n), counts, size);
+    };
+    const drawn = { ...sizes(plan, size), box };
+    const next = tidyWith(plan, recipes, null, loose, drawn);
+    const machines = next.nodes.map((n) => ({ at: n, box: shape(n) }));
+    const waypoints = next.connections.flatMap((c) => c.waypoints ?? []);
+    expect(waypoints).not.toEqual([]);
+    expect(spreadOf(machines, waypoints, size)).toBe(1);
+    expect(tidyWith(next, recipes, null, loose, drawn)).toBe(next);
+  }
 });
 
 test("changes one canvas only, along the ports of its outpost", () => {

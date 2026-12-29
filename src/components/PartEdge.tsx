@@ -23,7 +23,7 @@ import {
 } from "../lib/route";
 import { SCALE, toPlan, toView } from "../lib/view";
 import type { Point } from "../plan/types";
-import { useSettingsStore } from "../state/settingsStore";
+import { factorySize, useSettingsStore } from "../state/settingsStore";
 import AmountText from "./AmountText";
 import Glyph from "./Glyph";
 import styles from "./PartEdge.module.css";
@@ -36,6 +36,8 @@ export type PartEdgeType = Edge<
     /** Why there is no such number, or what is wrong with it. */
     reason?: string;
     waypoints: Point[];
+    /** Of the canvas, see `lib/view`. */
+    spread: number;
     /** A machine at one of its ends is selected. */
     selected: boolean;
     /** It does not fit the recipe at one of its ends. */
@@ -87,16 +89,17 @@ function useLine(
   const style = useSettingsStore((s) => s.settings.connectionStyle);
   const waypoints = props.data?.waypoints ?? [];
   const self = props.source === props.target;
+  // The way around machines grows along with them, not with their places.
+  const size = useSettingsStore((s) => factorySize(s.settings));
 
   if (style !== "curves") {
     const route = style === "2d" ? route2d : routeDirect;
-    // Laid out on the plan, so that the way around machines grows along.
     const points = route(
-      toPlan(source),
-      toPlan(target),
-      waypoints.map(toPlan),
+      toPlan(source, size),
+      toPlan(target, size),
+      waypoints.map((p) => toPlan(p, size)),
       self,
-    ).map(toView);
+    ).map((p) => toView(p, size));
     return { path: linePath(points), middle: halfway(points) };
   }
   const [path, x, y] = getBezierPath(props);
@@ -108,7 +111,7 @@ function useLine(
   // A machine feeding itself would draw a line straight behind it: loop below.
   const middle = {
     x: (source.x + target.x) / 2,
-    y: Math.max(source.y, target.y) + LOOP * SCALE,
+    y: Math.max(source.y, target.y) + LOOP * SCALE * size,
   };
   return {
     path:
@@ -133,7 +136,7 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
   );
   if (!data) return null;
 
-  const { waypoints, selected, amount, built, misfit } = data;
+  const { waypoints, selected, amount, built, misfit, spread } = data;
   const color = materialColor(data.part);
   // The middle waypoint carries the label, the others are small handles.
   const labelled = Math.floor((waypoints.length - 1) / 2);
@@ -142,9 +145,9 @@ function PartEdge(props: EdgeProps<PartEdgeType>) {
     "data-connection": id,
     "data-waypoint": index,
     "data-spot": JSON.stringify({
-      at: toPlan(at),
-      source: toPlan(source),
-      target: toPlan(target),
+      at: toPlan(at, spread),
+      source: toPlan(source, spread),
+      target: toPlan(target, spread),
     }),
     style: {
       transform: `translate(-50%, -50%) translate(${at.x}px, ${at.y}px)`,

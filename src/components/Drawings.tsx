@@ -1,5 +1,12 @@
 import { useReactFlow, useViewportStore, ViewportPortal } from "@xyflow/react";
-import { memo, useEffect, useState, type CSSProperties } from "react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import { toPlan, toView } from "../lib/view";
 import type { Point } from "../plan/types";
@@ -23,11 +30,17 @@ const PRESSES = [
 
 const rounded = (v: number) => Math.round(v * 10) / 10;
 
-const Line = memo(function Line({ stroke }: { stroke: Stroke }) {
+const Line = memo(function Line({
+  stroke,
+  spread,
+}: {
+  stroke: Stroke;
+  spread: number;
+}) {
   const { points } = stroke;
   const places: string[] = [];
   for (let i = 0; i < points.length; i += 2) {
-    const { x, y } = toView({ x: points[i], y: points[i + 1] });
+    const { x, y } = toView({ x: points[i], y: points[i + 1] }, spread);
     places.push(`${x},${y}`);
   }
   // Without the `h0` a single point would not show.
@@ -41,12 +54,22 @@ const Line = memo(function Line({ stroke }: { stroke: Stroke }) {
 });
 
 /** What both players drew on this canvas, and drawing with the left button. */
-export default function Drawings({ level }: { level: string | null }) {
+export default function Drawings({
+  level,
+  spread,
+}: {
+  level: string | null;
+  /** Of the canvas, see `lib/view`. */
+  spread: number;
+}) {
   const { drawing, own, friend } = useDrawStore();
   const players = usePlayers();
   const zoom = useViewportStore((s) => s.transform[2]);
   const [sheet, setSheet] = useState<SVGSVGElement | null>(null);
   const { screenToFlowPosition } = useReactFlow();
+  /** Not to break off a line when a friend's change moves places apart. */
+  const spreadNow = useRef(spread);
+  useLayoutEffect(() => void (spreadNow.current = spread), [spread]);
 
   /*
    * On the window, before React Flow and the canvas get to see a press. So
@@ -65,7 +88,7 @@ export default function Drawings({ level }: { level: string | null }) {
         pen = { ...pen!, id: crypto.randomUUID(), count: 0 };
       }
       const points = spots.flatMap((spot) => {
-        const { x, y } = toPlan(screenToFlowPosition(spot));
+        const { x, y } = toPlan(screenToFlowPosition(spot), spreadNow.current);
         return [rounded(x), rounded(y)];
       });
       draw({ id: pen!.id, level, points });
@@ -143,7 +166,7 @@ export default function Drawings({ level }: { level: string | null }) {
           {strokes
             .filter((s) => s.level === level)
             .map((s) => (
-              <Line key={s.id} stroke={s} />
+              <Line key={s.id} stroke={s} spread={spread} />
             ))}
         </svg>
       ))}

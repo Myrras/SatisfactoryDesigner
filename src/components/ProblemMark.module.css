@@ -7,15 +7,15 @@
 }
 
 .mark {
-  min-width: 34px;
-  height: 34px;
+  min-width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
   min-height: 0;
-  padding: 0 6px;
+  padding: 0 calc(6 * var(--u));
   border: 0;
-  border-radius: 17px;
-  box-shadow: 0 0 0 2px var(--casing);
+  border-radius: calc(17 * var(--u));
+  box-shadow: 0 0 0 calc(2 * var(--u)) var(--casing);
   font-family: var(--font-condensed);
-  font-size: 19px;
+  font-size: calc(19 * var(--u));
   font-weight: 700;
 }
 
@@ -33,34 +33,34 @@
 
 .mark[data-level="info"],
 .mark[data-level="info"]:hover {
-  min-width: 24px;
-  height: 24px;
+  min-width: calc(24 * var(--u));
+  height: calc(24 * var(--u));
   padding: 0;
-  margin: 5px;
+  margin: calc(5 * var(--u));
   color: var(--chip-muted);
   background: var(--chip);
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
 }
 
 /* Easy to hit, also the small one. */
 .mark::before {
   content: "";
   position: absolute;
-  inset: -4px;
+  inset: calc(-4 * var(--u));
 }
 
 :global([data-far]) .anchor {
-  top: calc(var(--corner) - 16px);
-  left: -20px;
+  top: calc(-34 * var(--u));
+  left: calc(-22 * var(--u));
 }
 
 :global([data-far]) .mark {
-  min-width: 72px;
-  height: 72px;
-  padding: 0 12px;
+  min-width: calc(54 * var(--u));
+  height: calc(54 * var(--u));
+  padding: 0 calc(9 * var(--u));
   margin: 0;
-  border-radius: 36px;
-  font-size: 42px;
+  border-radius: calc(27 * var(--u));
+  font-size: calc(32 * var(--u));
 }
 
 /* Of no use from afar. */

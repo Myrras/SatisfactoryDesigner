@@ -334,8 +334,8 @@ can undo it.
 
 ![The settings screen](docs/media/settings.png)
 
-- **General:** language, theme, interface size, icon size, how far the mouse moves before
-  a drag starts, and whether to check for updates.
+- **General:** language, theme, interface size, the size of factories, waypoints and icons,
+  how far the mouse moves before a drag starts, and whether to check for updates.
 - **Game data:** which recipes and machines the app uses, see [Game data](#game-data).
 - **Solver:** how the numbers are worked out. Leave it on **Full**. **Basic** is a
   simpler way, **Manual** only works out what follows from the numbers you enter, and

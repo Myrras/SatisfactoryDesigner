@@ -5,6 +5,7 @@
  */
 
 import { t } from "./i18n";
+import { showFar } from "./view";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -221,8 +222,16 @@ async function inlineImages(tree: Element) {
   return { css: (await Promise.all(rules)).join("\n"), read };
 }
 
-/** A PNG of the whole canvas of this React Flow element, shown at `zoom`. */
-export async function picture(flow: HTMLElement, zoom: number): Promise<Blob> {
+/**
+ * A PNG of the whole canvas of this React Flow element, shown at `zoom`. For
+ * the size of machines and the `spread` see `lib/view`.
+ */
+export async function picture(
+  flow: HTMLElement,
+  zoom: number,
+  size: number,
+  spread: number,
+): Promise<Blob> {
   const viewport = flow.querySelector(".react-flow__viewport")!;
   const box = bounds(viewport, zoom);
   const scale = pictureScale(box.width, box.height);
@@ -230,10 +239,13 @@ export async function picture(flow: HTMLElement, zoom: number): Promise<Blob> {
   const height = Math.round(box.height * scale);
 
   const tree = copy(flow, box);
+  // By how large machines are in the picture, not on the screen.
+  showFar(tree, scale * size);
   const [css, icons] = await Promise.all([styleSheet(), inlineImages(tree)]);
 
-  // The theme and the icon size are set on the root, which the SVG now is.
+  // The theme and the sizes are set on the root, which the SVG now is.
   const root = document.documentElement;
+  const tile = TILE * spread;
   const svg = document.createElementNS(SVG, "svg");
   const { squares, fonts } = samples(icons.read);
   const perRow = Math.floor(box.width / CELL);
@@ -256,14 +268,14 @@ ${icons.css}
 .react-flow { background: none !important; }
 /* WebKit draws a box shadow wrong when scaled: rings as outlines instead. */
 * { box-shadow: none !important; }
-.react-flow__handle { outline: 2px solid var(--casing); }
-[data-connection] { outline: 1px solid var(--casing); }
-[data-connection][data-misfit] { outline: 4px solid var(--danger); }
+.react-flow__handle { outline: calc(2 * var(--u)) solid var(--casing); }
+[data-connection] { outline: var(--w) solid var(--casing); }
+[data-connection][data-misfit] { outline: calc(4 * var(--w)) solid var(--danger); }
 body {
   overflow: hidden;
   background:
-    linear-gradient(var(--joint) 1px, transparent 1px) 0 ${-box.y}px / 100% ${TILE}px,
-    linear-gradient(90deg, var(--joint) 1px, transparent 1px) ${-box.x}px 0 / ${TILE}px 100%,
+    linear-gradient(var(--joint) 1px, transparent 1px) 0 ${-box.y}px / 100% ${tile}px,
+    linear-gradient(90deg, var(--joint) 1px, transparent 1px) ${-box.x}px 0 / ${tile}px 100%,
     var(--floor);
 }`;
   const foreign = document.createElementNS(SVG, "foreignObject");
