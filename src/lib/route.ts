@@ -126,6 +126,9 @@ export function routeDirect(
 export const linePath = (points: Point[]) =>
   `M ${points.map((p) => `${p.x},${p.y}`).join(" L ")}`;
 
+/** How far aside a curve can go for a turn, with room to spare between columns. */
+const ASIDE = 96;
+
 /** A smooth line through the waypoints, level where it meets the ports. */
 export function curvePath(
   source: Point,
@@ -139,7 +142,9 @@ export function curvePath(
     const [before, at, after] = points.slice(i - 1);
     // A level piece stays level, or it would sag into what is beside it.
     const level = (a: Point, b: Point) =>
-      Math.abs(a.y - b.y) <= 1 ? Math.sign(b.x - a.x) : 0;
+      Math.abs(b.y - a.y) * 20 <= Math.abs(b.x - a.x)
+        ? Math.sign(b.x - a.x)
+        : 0;
     const way = level(at, after) || level(before, at);
     if (way) return { x: way, y: 0 };
     const x = after.x - before.x;
@@ -149,9 +154,16 @@ export function curvePath(
   });
   const pieces = points.slice(1).map((b, i) => {
     const a = points[i];
-    const reach = Math.hypot(b.x - a.x, b.y - a.y) / 3;
-    const out = shift(a, ways[i].x * reach, ways[i].y * reach);
-    const in_ = shift(b, -ways[i + 1].x * reach, -ways[i + 1].y * reach);
+    const room = Math.max(Math.abs(b.x - a.x), ASIDE);
+    /** Long for a smooth turn, but not so that it goes behind what is beside. */
+    const reach = ({ x }: Point) =>
+      Math.min(
+        Math.hypot(b.x - a.x, b.y - a.y) / 3,
+        room / Math.max(Math.abs(x), 0.01),
+      );
+    const [from, to] = [ways[i], ways[i + 1]];
+    const out = shift(a, from.x * reach(from), from.y * reach(from));
+    const in_ = shift(b, -to.x * reach(to), -to.y * reach(to));
     return `C ${out.x},${out.y} ${in_.x},${in_.y} ${b.x},${b.y}`;
   });
   return `M ${source.x},${source.y} ${pieces.join(" ")}`;

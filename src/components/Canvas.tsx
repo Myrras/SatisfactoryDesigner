@@ -539,20 +539,25 @@ function Graph({
   const onTidy = () => {
     const grids = { machines: machineGrid, waypoints: waypointGrid };
     const highest = Math.min(...here.map((n) => n.y));
+    /** The same wherever it is, whatever calculating leaves. */
+    const exact = (n: number) => Math.round(n * 100) / 100;
     const box = (id: string): Box | null => {
       const drawn = getInternalNode(id);
       const { width, height } = drawn?.measured ?? {};
       if (!drawn || !width || !height) return null;
       const corner = toPlan(drawn.internals.positionAbsolute);
       const own = here.find((n) => n.id === id);
+      // The panels go back to their own place, below.
+      const place = own?.y ?? highest + (offsets[id]?.y ?? 0);
       const size = toPlan({ x: width, y: height });
       const ports = (side: "source" | "target") =>
         (drawn.internals.handleBounds?.[side] ?? [])
           .map((port) => toPlan({ x: 0, y: port.y + port.height / 2 }).y)
+          .map(exact)
           .sort((a, b) => a - b);
       return {
-        left: own ? corner.x - own.x : 0,
-        top: corner.y - (own?.y ?? highest),
+        left: own ? exact(corner.x - own.x) : 0,
+        top: exact(corner.y - place),
         width: size.x,
         height: size.y,
         ports: { in: ports("target"), out: ports("source") },
@@ -566,6 +571,11 @@ function Graph({
       height: Math.max(0, ...labels.map((l) => l.y)),
     };
     update((p) => tidy(p, recipes, level, grids, { box, label }));
+    if (level !== null) {
+      for (const side of ["in", "out"] as const) {
+        onOffset(panelId(level, side), { x: 0, y: 0 });
+      }
+    }
     // Once the machines are where they go.
     requestAnimationFrame(() => void fitView(FIT));
   };

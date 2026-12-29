@@ -2,6 +2,9 @@
  * Tidies up one canvas. The layered way of Sugiyama: machines go in columns, so
  * that lines run to the right, and each column gets the order with the fewest
  * crossings. A line that passes a column takes a place in it, like a machine.
+ *
+ * Only what is there and how it is connected counts, not where it is now. So a
+ * second time changes nothing.
  */
 
 import type { Grid } from "../ipc/types";
@@ -68,6 +71,8 @@ interface Item {
   below: number;
   /** The port numbers from top to bottom. */
   ports: Record<Side, number[]>;
+  /** Those may be put in another order. */
+  free: boolean;
   links: Record<Side, Link[]>;
 }
 
@@ -80,6 +85,11 @@ interface Link {
   line: PlanConnection;
 }
 
+/** A whole line, with its places in the columns between. */
+interface Route extends Link {
+  lanes: Item[];
+}
+
 const SIDES = ["in", "out"] as const;
 const NO_PORTS = { in: [], out: [] };
 
@@ -89,6 +99,7 @@ const item = (some: Pick<Item, "box"> & Partial<Item>): Item => ({
   y: 0,
   below: 0,
   ports: { in: [0], out: [0] },
+  free: false,
   links: { in: [], out: [] },
   ...some,
 });
@@ -163,7 +174,7 @@ function read(
     if (node.parent !== level) continue;
     const box = sizes.box(node.id) ?? { ...UNMEASURED, ports: NO_PORTS };
     const ports = { in: order("in"), out: order("out") };
-    items.set(node.id, item({ node, box, ports, y: node.y + box.top }));
+    items.set(node.id, item({ node, box, ports }));
   }
 
   const find = (ref: PortRef, end: Side) => {
@@ -188,7 +199,22 @@ function read(
   }
 
   for (const each of items.values()) {
-    const { box, ports } = each;
+    const { node, box, ports, links } = each;
+    /*
+     * Not those of others: of an outpost they are also inside it, and of a
+     * priority splitter they differ. Nor of a recipe that the game data lacks.
+     */
+    each.free =
+      node?.kind.type === "recipe" &&
+      recipes.has(node.kind.recipe) &&
+      SIDES.every(
+        (side) => ports[side].length === portCount(node.kind, recipes, side),
+      );
+    for (const side of SIDES) {
+      // From the normal order; one that makes no difference stays as it is.
+      const used = new Set(links[side].map((l) => l[side]));
+      if (each.free && used.size > 1) ports[side].sort((a, b) => a - b);
+    }
     const spread = (side: Side) => {
       const count = ports[side].length;
       return box.ports[side].length === count
@@ -225,11 +251,8 @@ function split(items: Item[]): Item[][] {
  * from the front of `items` to the back, which is put in that order.
  */
 function breakCircles(items: Item[]): Link[] {
-  const left = (i: Item) => (i.panel ? 0 : i.node!.x);
   const roots = [...items].sort(
-    (a, b) =>
-      Number(a.links.in.length > 0) - Number(b.links.in.length > 0) ||
-      left(a) - left(b),
+    (a, b) => Number(a.links.in.length > 0) - Number(b.links.in.length > 0),
   );
   const state = new Map<Item, "open" | "done">();
   const back: Link[] = [];
@@ -269,7 +292,10 @@ function assignColumns(items: Item[]) {
     each.column = each.panel === "in" ? 0 : Math.max(first, ...before);
   }
   const last = items.find((i) => i.panel === "out");
-  if (last) last.column = Math.max(...items.map((i) => i.column)) + 1;
+  if (last) {
+    const others = items.filter((i) => i !== last);
+    last.column = Math.max(...others.map((i) => i.column)) + 1;
+  }
   for (const each of [...items].reverse()) {
     const { links, panel } = each;
     if (panel || links.out.length <= links.in.length) continue;
@@ -277,41 +303,22 @@ function assignColumns(items: Item[]) {
   }
 }
 
-/** Where a line without lanes yet passes a column, by how it runs now. */
-function heightAt(link: Link, part: number) {
-  const { from, to, line } = link;
-  const start = { x: from.node?.x ?? NaN, y: middle(from) };
-  const end = { x: to.node?.x ?? NaN, y: middle(to) };
-  const between = (a: Point, b: Point, at: number) => a.y + (b.y - a.y) * at;
-  const x = start.x + (end.x - start.x) * part;
-  const points = [start, ...(line.waypoints ?? []), end];
-  for (let i = 1; i < points.length; i++) {
-    const [a, b] = [points[i - 1], points[i]];
-    if (a.x <= x && x < b.x) return between(a, b, (x - a.x) / (b.x - a.x));
-  }
-  return between(start, end, part);
-}
-
-/** Give every line that passes columns a place in them. */
-function addLanes(items: Item[], height: number): Map<Link, Item[]> {
-  const lanes = new Map<Link, Item[]>();
+/** Give every line a place in the columns that it passes. */
+function addLanes(items: Item[], height: number): Route[] {
+  const routes: Route[] = [];
   const ports = { in: [height / 2], out: [height / 2] };
   const box = { left: 0, top: 0, width: 0, height, ports };
   for (const from of [...items]) {
-    from.links.out = from.links.out.flatMap((link) => {
+    from.links.out = from.links.out.map((link) => {
       const { to, line } = link;
-      const length = to.column - from.column;
-      if (length === 1) return [link];
-      const added = Array.from({ length: length - 1 }, (_, i) =>
-        item({
-          column: from.column + i + 1,
-          box,
-          y: heightAt(link, (i + 1) / length) - height / 2,
-        }),
+      const lanes = Array.from(
+        { length: to.column - from.column - 1 },
+        (_, i) => item({ column: from.column + i + 1, box }),
       );
-      lanes.set(link, added);
-      items.push(...added);
-      const all = [from, ...added, to];
+      routes.push({ ...link, lanes });
+      if (!lanes.length) return link;
+      items.push(...lanes);
+      const all = [from, ...lanes, to];
       const parts = all.slice(1).map((next, i): Link => ({
         from: all[i],
         to: next,
@@ -321,11 +328,11 @@ function addLanes(items: Item[], height: number): Map<Link, Item[]> {
       }));
       parts.slice(1).forEach((p) => p.from.links.out.push(p));
       parts.slice(0, -1).forEach((p) => p.to.links.in.push(p));
-      to.links.in[to.links.in.indexOf(link)] = parts[length - 1];
-      return [parts[0]];
+      to.links.in[to.links.in.indexOf(link)] = parts[parts.length - 1];
+      return parts[0];
     });
   }
-  return lanes;
+  return routes;
 }
 
 const number = (column: Item[]) =>
@@ -379,19 +386,15 @@ function swapNeighbours(column: Item[]) {
   number(column);
 }
 
-/**
- * Order the columns, and the ports of machines. The ports of others stay: those
- * of an outpost are also inside it, and of a priority splitter they differ.
- */
+/** Order the columns, and the ports that may be. */
 function orderColumns(columns: Item[][]) {
   const sortPorts = (each: Item) => {
-    if (each.node?.kind.type !== "recipe") return;
+    if (!each.free) return;
     for (const side of SIDES) {
-      const own = side === "in" ? "in" : "out";
       sortSome(each.ports[side], (port) =>
         mean(
           each.links[side]
-            .filter((l) => l[own] === port)
+            .filter((l) => l[side] === port)
             .map((l) => rank(l, side)),
         ),
       );
@@ -416,10 +419,7 @@ function orderColumns(columns: Item[][]) {
     });
   };
 
-  columns.forEach((column) => {
-    column.sort((a, b) => middle(a) - middle(b));
-    number(column);
-  });
+  columns.forEach(number);
   const start = keep();
   let best = start;
   // Which end to begin at can make a difference.
@@ -503,12 +503,12 @@ function settleColumn(column: Item[], sides: readonly Side[]) {
 /** Give everything its height; machines on the lines of the grid. */
 function place(columns: Item[][], step: number) {
   const nodes = columns.flat().filter((i) => i.node);
+  const panels = columns.flat().filter((i) => i.panel);
+  const highest = () => Math.min(...nodes.map((n) => n.y - n.box.top));
   // The panels are level with the highest machine, see `Canvas`.
   const settlePanels = () => {
-    const top = Math.min(...nodes.map((n) => n.y - n.box.top));
-    for (const column of columns) {
-      for (const each of column) if (each.panel) each.y = top + each.box.top;
-    }
+    const top = highest();
+    for (const each of panels) each.y = top + each.box.top;
   };
   const inner = columns.filter((column) => !column.some((i) => i.panel));
   // Not from where things are now, or a second time would change them again.
@@ -537,6 +537,7 @@ function place(columns: Item[][], step: number) {
     });
   }
   settlePanels();
+  const top = highest();
 
   // What is nearly straight gets straight.
   const straight = (each: Item, y: number) =>
@@ -560,8 +561,14 @@ function place(columns: Item[][], step: number) {
             if (y < least || y > most || Math.abs(y - each.y) > near) continue;
             const then = straight(each, y);
             if (then <= now) continue;
-            now = then;
+            const old = each.y;
             each.y = y;
+            // The panels would move along, and their lines with them.
+            if (panels.length && highest() !== top) {
+              each.y = old;
+              continue;
+            }
+            now = then;
             better = true;
           }
         }
@@ -582,7 +589,7 @@ interface Group {
 function arrange(group: Item[], grid: Grid, label: Sizes["label"]): Group {
   const back = breakCircles(group);
   assignColumns(group);
-  const lanes = addLanes(group, label.height);
+  const routes = addLanes(group, label.height);
   const columns: Item[][] = [];
   for (const each of group) (columns[each.column] ??= []).push(each);
   orderColumns(columns);
@@ -605,21 +612,50 @@ function arrange(group: Item[], grid: Grid, label: Sizes["label"]): Group {
   const before = (column: number) => x[column] + reach[column].left - TURN;
   const after = (column: number) => x[column] + reach[column].right + TURN;
 
-  const waypoints = new Map<PlanConnection, Point[]>();
-  for (const [{ from, to, out, in: input, line }, places] of lanes) {
-    const points: Point[] = [];
-    for (const lane of places) {
-      const y = middle(lane);
-      points.push({ x: before(lane.column), y }, { x: after(lane.column), y });
+  /** Those without inputs go to the right, so that their lines start free. */
+  const xOf = ({ box, column, ports }: Item) => {
+    const room = reach[column].right - box.left - box.width;
+    const aside = ports.in.length ? 0 : Math.floor(room / grid.x) * grid.x;
+    return x[column] + aside;
+  };
+  const portOf = (at: Item, side: Side, port: number): Point => {
+    const y = at.y + portY(at, side, port);
+    if (at.panel === "in") return { x: -COLUMN_GAP, y };
+    if (at.panel) {
+      const last = at.column - 1;
+      return { x: x[last] + reach[last].right + COLUMN_GAP, y };
     }
-    const start = from.y + portY(from, "out", out);
-    const end = to.y + portY(to, "in", input);
+    const edge = side === "in" ? 0 : at.box.width;
+    return { x: xOf(at) + at.box.left + edge, y };
+  };
+  /** Whether a line from `a` to `b` is above or below its machine by `edge`. */
+  const cuts = (a: Point, b: Point, edge: number) =>
+    Math.abs(((b.y - a.y) * (edge - a.x)) / (b.x - a.x)) > MACHINE_GAP;
+
+  const waypoints = new Map<PlanConnection, Point[]>();
+  for (const { from, to, out, in: input, line, lanes } of routes) {
+    const [start, end] = [portOf(from, "out", out), portOf(to, "in", input)];
+    const points = lanes.flatMap((lane) => [
+      { x: before(lane.column), y: middle(lane) },
+      { x: after(lane.column), y: middle(lane) },
+    ]);
     // Only where the line bends.
     const bends = points.filter(
       ({ y }, i) =>
-        !isLevel(points[i - 1]?.y ?? start, y) ||
-        !isLevel(points[i + 1]?.y ?? end, y),
+        !isLevel((points[i - 1] ?? start).y, y) ||
+        !isLevel((points[i + 1] ?? end).y, y),
     );
+    // Beside a wider machine it first has to get out of the column.
+    const [right, left] = [
+      x[from.column] + reach[from.column].right,
+      x[to.column] + reach[to.column].left,
+    ];
+    if (from.node && cuts(start, bends[0] ?? end, right)) {
+      bends.unshift({ x: after(from.column), y: start.y });
+    }
+    if (to.node && cuts(end, bends[bends.length - 1] ?? start, left)) {
+      bends.push({ x: before(to.column), y: end.y });
+    }
     waypoints.set(line, bends);
   }
   // Lines back go below everything that is between, the shortest closest.
@@ -642,8 +678,10 @@ function arrange(group: Item[], grid: Grid, label: Sizes["label"]): Group {
   const up = Math.floor(top / grid.y) * grid.y;
   for (const points of waypoints.values()) points.forEach((p) => (p.y -= up));
   return {
-    spots: inner.flatMap(({ node, column, y, box }) =>
-      node ? [{ node, at: { x: x[column], y: y - box.top - up } }] : [],
+    spots: inner.flatMap((i) =>
+      i.node
+        ? [{ node: i.node, at: { x: xOf(i), y: i.y - i.box.top - up } }]
+        : [],
     ),
     waypoints,
     width: Math.max(...inner.map((i) => x[i.column] + reach[i.column].right)),
@@ -667,7 +705,13 @@ export function tidy(
   if (!old.length) return plan;
   const grid = grids.machines.on ? grids.machines : { on: true, x: 1, y: 1 };
   const { items, lines } = read(plan, recipes, level, sizes);
-  const groups = split(items).filter((g) => g.some((i) => i.node));
+  const all = split(items);
+  const groups = all.filter((g) => g.some((i) => i.node));
+  /** Lines from panel to panel, with no machine on either. */
+  const passing = all
+    .filter((g) => !groups.includes(g))
+    .flatMap((g) => g.flatMap((i) => i.links.out))
+    .sort((a, b) => share(a.from, "out", a.out) - share(b.from, "out", b.out));
   const connected = groups.filter((g) => g.some((i) => i.panel));
   const rest = groups.filter((g) => !connected.includes(g));
   // The largest first, and what is loose at the end.
@@ -707,6 +751,24 @@ export function tidy(
     row = Math.max(row, step(group.height, grid.y));
   }
 
+  // Those go above everything.
+  const corners = [...places].flatMap(([{ id }, { x, y }]) => {
+    const { left, top, width } = sizes.box(id) ?? UNMEASURED;
+    return [{ left: x + left, right: x + left + width, top: y + top }];
+  });
+  const height = sizes.label.height;
+  passing.forEach(({ line }, i) => {
+    const y =
+      Math.min(...corners.map((c) => c.top)) -
+      LANE_GAP -
+      height / 2 -
+      (passing.length - 1 - i) * (height + LANE_GAP);
+    waypoints.set(line, [
+      { x: Math.min(...corners.map((c) => c.left)) - TURN, y },
+      { x: Math.max(...corners.map((c) => c.right)) + TURN, y },
+    ]);
+  });
+
   const cornerOf = (all: Point[]) => ({
     x: Math.min(...all.map((p) => p.x)),
     y: Math.min(...all.map((p) => p.y)),
@@ -718,22 +780,18 @@ export function tidy(
     y: p.y + then.y - now.y,
   });
 
-  const orders = new Map(items.map((i) => [i.node, i.ports]));
+  const byNode = new Map(items.map((i) => [i.node, i]));
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
   let changed = false;
   const nodes = plan.nodes.map((n) => {
     const at = places.get(n);
     if (!at) return n;
-    let next: PlanNode = { ...n, ...shift(at) };
-    // Only those of machines were sorted.
-    if (n.kind.type === "recipe") {
-      for (const side of SIDES) {
-        const order = orders.get(n)![side];
-        const count = portCount(n.kind, recipes, side);
-        if (count && order.length === count)
-          next = withOrder(next, side, order);
-      }
+    // On the grid once more, against what calculating leaves.
+    let next: PlanNode = { ...n, ...onGrid(shift(at), grid) };
+    const { free, ports } = byNode.get(n)!;
+    for (const side of SIDES) {
+      if (free) next = withOrder(next, side, ports[side]);
     }
     if (same(next, n)) return n;
     changed = true;
