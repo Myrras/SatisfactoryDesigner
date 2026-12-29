@@ -12,8 +12,14 @@ const STEP = 3;
 /** Longer lines go on as a new one, so that no message gets too large. */
 const MAX_POINTS = 1000;
 
-/** The presses that go to the canvas and what is on it, unless one draws. */
-const PRESSES = ["mousedown", "touchstart", "click", "dblclick"] as const;
+/** What goes to the canvas and what is on it, unless one draws. */
+const PRESSES = [
+  "mousedown",
+  "touchstart",
+  "click",
+  "dblclick",
+  "contextmenu",
+] as const;
 
 const rounded = (v: number) => Math.round(v * 10) / 10;
 
@@ -53,6 +59,11 @@ export default function Drawings({ level }: { level: string | null }) {
     let pen: { id: string; pointer: number; last: Point; count: number } | null;
     pen = null;
     const add = (spots: Point[]) => {
+      // What was taken back while it is drawn does not come back.
+      const { own } = useDrawStore.getState();
+      if (pen!.count && !own.some((s) => s.id === pen!.id)) {
+        pen = { ...pen!, id: crypto.randomUUID(), count: 0 };
+      }
       const points = spots.flatMap((spot) => {
         const { x, y } = toPlan(screenToFlowPosition(spot));
         return [rounded(x), rounded(y)];
@@ -63,9 +74,9 @@ export default function Drawings({ level }: { level: string | null }) {
     const ours = (e: Event) => canvas.contains(e.target as Node);
 
     const onDown = (e: PointerEvent) => {
-      if (e.button || !ours(e)) return;
+      if (!ours(e)) return;
       e.stopPropagation();
-      if (!e.isPrimary) return;
+      if (e.button || !e.isPrimary) return;
       canvas.setPointerCapture?.(e.pointerId);
       // The press that is held back would have done this.
       (document.activeElement as HTMLElement | null)?.blur();
@@ -93,10 +104,10 @@ export default function Drawings({ level }: { level: string | null }) {
       if (e.pointerId === pen?.pointer) pen = null;
     };
     const onPress = (e: Event) => {
-      if ((e as MouseEvent).button || !ours(e)) return;
+      if (!ours(e)) return;
       e.stopPropagation();
-      // Else the browser starts to drag an icon.
-      if (e.type === "mousedown") e.preventDefault();
+      // Else the browser starts to drag an icon, or shows its own menu.
+      if (e.type !== "touchstart") e.preventDefault();
     };
 
     const listening = new AbortController();
@@ -124,6 +135,7 @@ export default function Drawings({ level }: { level: string | null }) {
           key={mine}
           ref={mine ? setSheet : undefined}
           className={styles.drawings}
+          data-editing
           data-player={mine ? players.me : players.friend}
           style={pen}
           aria-hidden="true"

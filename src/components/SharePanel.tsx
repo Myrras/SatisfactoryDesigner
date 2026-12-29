@@ -15,12 +15,11 @@ export default function SharePanel({ onVisit }: { onVisit: () => void }) {
     useShareStore();
   const level = useShareStore((s) => s.friend?.level);
   const place = usePlanStore((s) => {
-    const way = outpostsTo(s.plan.nodes, level ?? null).map(({ kind }) =>
-      kind.type === "outpost" ? kind.title : "",
+    if (level === undefined) return null;
+    const names = outpostsTo(s.plan.nodes, level)?.map(
+      ({ kind }) => (kind.type === "outpost" && kind.title) || t("Outpost"),
     );
-    return [t("factory"), ...way.map((title) => title || t("Outpost"))].join(
-      " / ",
-    );
+    return names ? [t("factory"), ...names].join(" / ") : null;
   });
   const player = usePlayers().friend;
   const guest = usePlanStore((s) => !!s.shared?.guest);
@@ -47,7 +46,7 @@ export default function SharePanel({ onVisit }: { onVisit: () => void }) {
             <i data-share={status} />
             <span>
               {t(`share.${status}`)}
-              {level !== undefined && (
+              {place && (
                 <small>
                   {t("friendAt")}: {place}
                 </small>
@@ -62,7 +61,7 @@ export default function SharePanel({ onVisit }: { onVisit: () => void }) {
           </p>
         )}
       </div>
-      {level !== undefined && (
+      {place && (
         <section>
           <button type="button" onClick={onVisit}>
             <i className={styles.player} data-player={player} />

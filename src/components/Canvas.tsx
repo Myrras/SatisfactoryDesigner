@@ -271,13 +271,14 @@ export default function Canvas(props: RecipeList) {
         spots.reduce((sum, p) => sum + p[axis], 0) / (spots.length || 1);
       next = { level, at: { x: between("x"), y: between("y") }, id: line.id };
     }
-    go(outpostsTo(nodes, next.level).map((n) => n.id));
+    go(outpostsTo(nodes, next.level)!.map((n) => n.id));
     setGoal(next);
   };
   const visit = () => {
     const { friend } = useShareStore.getState();
-    if (!friend) return;
-    go(outpostsTo(nodes, friend.level).map((n) => n.id));
+    const way = friend && outpostsTo(nodes, friend.level);
+    if (!way) return;
+    go(way.map((n) => n.id));
     if (friend.at) setGoal({ level: friend.level, at: friend.at, id: "" });
   };
   const level = path[path.length - 1] ?? null;
@@ -384,8 +385,13 @@ function Graph({
   onVisit: () => void;
   onReplaced: () => void;
 }) {
-  const { plan, result, building, update, endGroup, undo, redo } =
-    usePlanStore();
+  const store = usePlanStore();
+  const { plan, result, building, endGroup, undo, redo } = store;
+  const drawing = useDrawStore((s) => s.drawing);
+  /** While drawing, no key or button may change what is drawn on. */
+  const update: typeof store.update = drawing ? nothing : store.update;
+  /** Nothing can be selected or edited. */
+  const locked = building || drawing;
   const {
     screenToFlowPosition,
     getIntersectingNodes,
@@ -395,7 +401,6 @@ function Graph({
     getInternalNode,
   } = useReactFlow();
   const screenToPlan = (p: Point) => toPlan(screenToFlowPosition(p));
-  const drawing = useDrawStore((s) => s.drawing);
   const known = useMemo(
     () => ({ recipes, machines: new Map(machines.map((m) => [m.name, m])) }),
     [recipes, machines],
@@ -480,11 +485,12 @@ function Graph({
 
   const [renaming, setRenaming] = useState<string | null>(null);
 
-  if (building && (selected.size || chooser || renaming)) {
+  if (locked && (selected.size || chooser || renaming)) {
     setSelected(new Set());
     setChooser(null);
     setRenaming(null);
   }
+  if (drawing && menu) setMenu(null);
   /** Before the click that may turn out to be the first of a double one. */
   const unchecked = useRef<ReturnType<typeof usePlanStore.getState> | null>(
     null,
@@ -535,7 +541,7 @@ function Graph({
   const editing: EditActions = {
     undo: drawing ? () => useDrawStore.getState().undo(level) : undo,
     redo: drawing ? nothing : redo,
-    selectAll: () => !building && setSelected(new Set(here.map((n) => n.id))),
+    selectAll: () => !locked && setSelected(new Set(here.map((n) => n.id))),
     copy: () => copyText(plan, chosen()),
     remove: () => update((p) => removeNodes(p, recipes, chosen())),
     save: () => void save(),
@@ -544,7 +550,7 @@ function Graph({
       else if (titles.length) onLeave(titles.length - 1);
     },
     paste: (text) => {
-      if (building) return;
+      if (locked) return;
       const bounds = root.current!.getBoundingClientRect();
       const at = screenToPlan(
         pointer.current ?? {
@@ -1252,7 +1258,7 @@ function Graph({
           moved.push({ id, position: stepped(id, position) });
         dropped ||= !dragging;
       } else if (change.type === "select") {
-        if (building) continue;
+        if (locked) continue;
         setSelected((old) => {
           const next = new Set(old);
           if (change.selected) next.add(change.id);
@@ -1524,7 +1530,7 @@ function Graph({
             connectionPart(plan, recipes, ...ends(c)) !== null
           }
           connectOnClick={false}
-          nodesDraggable={!building}
+          nodesDraggable={!locked}
           // Lines only take clicks when there is something to call.
           onEdgeClick={building ? nothing : undefined}
           ariaLabelConfig={
@@ -1540,7 +1546,7 @@ function Graph({
           // Automatic raising would draw a selected node's lines over their labels.
           zIndexMode="manual"
           deleteKeyCode={
-            building || chooser || menu || appMenu || settingsOpen || optimising
+            locked || chooser || menu || appMenu || settingsOpen || optimising
               ? null
               : ["Delete", "Backspace"]
           }
@@ -1568,7 +1574,7 @@ function Graph({
       <AppMenu
         editing={editing}
         hasSelection={chosen().size > 0}
-        hasNodes={here.length > 0 && !building}
+        hasNodes={here.length > 0 && !locked}
         onVisit={onVisit}
         onTidy={onTidy}
         onReplaced={onReplaced}

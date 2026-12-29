@@ -19,7 +19,14 @@ import {
 import { logErr } from "../lib/log";
 import { readPlan, SharedPlan } from "../plan/shared";
 import type { Plan, Point } from "../plan/types";
-import { extend, readStroke, useDrawStore, type Stroke } from "./drawStore";
+import {
+  extend,
+  isPlace,
+  isText,
+  readStroke,
+  useDrawStore,
+  type Stroke,
+} from "./drawStore";
 import { useFileStore } from "./fileStore";
 import { usePlanStore, type PlanState } from "./planStore";
 import { useRecipeStore } from "./recipeStore";
@@ -179,11 +186,8 @@ const flush = ({ shared }: Live) => shared.write(usePlanStore.getState().plan);
 function sendStrokes(at: Live) {
   if (!at.ready || useShareStore.getState().blind) return;
   const { own } = useDrawStore.getState();
-  const kept = new Map(own.map((s) => [s.id, s.points.length]));
-  // One that got shorter was taken back while the mouse still drew it.
-  const gone = [...at.drawn]
-    .filter(([id, sent]) => (kept.get(id) ?? 0) < sent)
-    .map(([id]) => id);
+  const kept = new Set(own.map((s) => s.id));
+  const gone = [...at.drawn.keys()].filter((id) => !kept.has(id));
   for (const id of gone) at.drawn.delete(id);
   if (gone.length) post(at, DRAW, encode({ gone }));
   for (const stroke of own) {
@@ -350,10 +354,10 @@ async function receive(at: Live, message: Uint8Array) {
       break;
     case POINTER: {
       const { level, at: spot } = decode(body) as Partial<Friend>;
-      const known = Number.isFinite(spot?.x) && Number.isFinite(spot?.y);
+      const known = isPlace(spot?.x) && isPlace(spot?.y);
       set({
         friend: {
-          level: typeof level === "string" ? level : null,
+          level: isText(level) ? level : null,
           at: known ? { x: spot!.x, y: spot!.y } : null,
         },
       });

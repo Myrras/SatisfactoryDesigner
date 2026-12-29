@@ -300,16 +300,6 @@ test("shows what is drawn on the other side while it is drawn", async () => {
   expect(JSON.stringify(host.draft ?? host.file)).not.toContain("points");
 });
 
-test("takes back a line that is still being drawn", async () => {
-  await together();
-  a.pen().draw(stroke("s", [1, 1, 2, 2]));
-  await wait();
-  a.pen().undo(null);
-  a.pen().draw(stroke("s", [3, 3]));
-  await wait();
-  expect(seen(b)).toEqual([stroke("s", [3, 3])]);
-});
-
 test("brings the drawings together again, and tidies them up at the end", async () => {
   // Drawn alone: the host's is for the guest too, the guest's own is not.
   a.pen().draw(stroke("before", [0, 0]));
@@ -364,6 +354,23 @@ test("says so when the app of the friend knows no drawings", async () => {
   await wait();
   expect(got).not.toContain(5);
   expect(b.ids()).toEqual(["ours", "a"]);
+});
+
+test("takes no pointer from outside any plan", async () => {
+  await together();
+  const send = (value: unknown) => {
+    const body = new TextEncoder().encode(JSON.stringify(value));
+    host.tell({ type: "message", body: new Uint8Array([4, ...body]) });
+  };
+  for (const at of [{ x: 1e300, y: 0 }, { x: 0, y: -2e6 }, { x: 0 }]) {
+    send({ level: "hall", at });
+    await wait();
+    expect(a.share().friend).toEqual({ level: "hall", at: null });
+  }
+  send({ level: "x".repeat(1001), at: { x: 1, y: 1 } });
+  await wait();
+  expect(a.share().friend).toEqual({ level: null, at: { x: 1, y: 1 } });
+  expect(a.share().status).toBe("connected");
 });
 
 test("takes no more drawings than a friend can make", async () => {

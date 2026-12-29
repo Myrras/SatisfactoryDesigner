@@ -21,9 +21,9 @@ export default function Breadcrumb({
   const inside = useShareStore((s) => s.friend?.level);
   /** How deep the friend is on this way: further up, or off it from there. */
   const depth = usePlanStore((s) => {
-    if (inside === undefined) return -1;
-    const theirs = outpostsTo(s.plan.nodes, inside);
+    const theirs = inside !== undefined && outpostsTo(s.plan.nodes, inside);
     const ours = outpostsTo(s.plan.nodes, level);
+    if (!theirs || !ours) return -1;
     return ours.findIndex((n, i) => n !== theirs[i]);
   });
   return (

@@ -1627,6 +1627,64 @@ test("shows in which outpost the friend is, and goes there", async () => {
   expect(
     within(path()).getByRole("button", { name: "Factory Friend" }),
   ).toBeInTheDocument();
+
+  // Nobody knows where that is, so there is no way to it.
+  friendIn("unknown");
+  expect(within(path()).queryByText("Friend")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Your friend is in/)).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Go to your friend" }),
+  ).not.toBeInTheDocument();
+  expect(usePlanStore.getState().view.level).toBe("shed");
+});
+
+test("edits nothing while drawing", async () => {
+  stored = oreAndPlate;
+  const pane = await canvas();
+  const { plan } = usePlanStore.getState();
+  const ore = pane
+    .closest(".react-flow")!
+    .querySelector<HTMLElement>('.react-flow__node[data-id="ore"]')!;
+  const selected = () =>
+    document.querySelectorAll(".react-flow__node.selected").length;
+  editMenu("selectAll");
+  expect(selected()).toBe(2);
+  const text = clipboard("copy", pane);
+
+  const tool = screen.getByRole("button", { name: "Draw" });
+  await userEvent.click(tool);
+  expect(selected()).toBe(0);
+  await userEvent.keyboard("{Delete}{Backspace}");
+  editMenu("selectAll");
+  await userEvent.keyboard("{Control>}a{/Control}{Meta>}a{/Meta}{Delete}");
+  expect(selected()).toBe(0);
+  clipboard("cut", pane);
+  clipboard("paste", pane, text);
+  rightClick(pane);
+  rightClick(ore);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  // By keyboard a machine still gets the focus, and a field the text.
+  act(() => ore.focus());
+  await userEvent.keyboard("{Enter}{ArrowRight}{Delete}");
+  await userEvent.type(screen.getByLabelText("Limit: Ore"), "5");
+  await act(async () => {});
+  expect(planNow()).toBe(plan);
+  expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  for (const name of [/^Cut/, /^Paste/, /^Select all/, /^Optimiser/]) {
+    expect(screen.getByRole("menuitem", { name })).toBeDisabled();
+  }
+
+  // The first one closes the menu.
+  await userEvent.keyboard("{Escape}");
+  expect(tool).toHaveAttribute("aria-pressed", "true");
+  await userEvent.keyboard("{Escape}");
+  expect(tool).toHaveAttribute("aria-pressed", "false");
+  editMenu("selectAll");
+  await userEvent.keyboard("{Delete}");
+  await act(async () => {});
+  expect(planNow().nodes).toEqual([]);
 });
 
 test("draws on the canvas, and leaves the factory alone", async () => {
@@ -1677,6 +1735,24 @@ test("draws on the canvas, and leaves the factory alone", async () => {
   );
   expect(own()).toHaveLength(0);
   expect(usePlanStore.getState()).toMatchObject({ plan, past: [] });
+
+  // One that is taken back halfway stays away: the rest is a new one.
+  const move = (clientX: number) =>
+    fireEvent.pointerMove(pane, { ...mouse, buttons: 1, clientX, clientY: 0 });
+  fireEvent.pointerDown(pane, { ...mouse, clientX: 0, clientY: 0 });
+  move(10);
+  const [{ id }] = own();
+  await userEvent.keyboard("{Control>}z{/Control}{Meta>}z{/Meta}");
+  expect(own()).toHaveLength(0);
+  move(20);
+  move(30);
+  fireEvent.pointerUp(pane, mouse);
+  expect(own()).toHaveLength(1);
+  expect(own()[0].id).not.toBe(id);
+  expect(own()[0].points).toHaveLength(4);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Undo your last drawing" }),
+  );
 
   drag(pane);
   await userEvent.keyboard("{Escape}");

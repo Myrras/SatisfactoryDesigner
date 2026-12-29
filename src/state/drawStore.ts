@@ -49,17 +49,19 @@ export function extend(strokes: Stroke[], part: Stroke): Stroke[] {
   return next.slice(from);
 }
 
-const isText = (v: unknown): v is string =>
+export const isText = (v: unknown): v is string =>
   typeof v === "string" && v.length <= MAX_TEXT;
+
+export const isPlace = (v: unknown): v is number =>
+  typeof v === "number" && Math.abs(v) <= MAX_PLACE;
 
 /** A piece of a stroke as the friend sent it, `null` if it is none. */
 export function readStroke(sent: Partial<Stroke>): Stroke | null {
   const { id, level, points } = sent;
   const known = isText(id) && (level === null || isText(level));
   if (!known || !Array.isArray(points)) return null;
-  const fits = (v: unknown) =>
-    typeof v === "number" && Math.abs(v) <= MAX_PLACE;
-  if (!points.length || points.length % 2 || !points.every(fits)) return null;
+  if (!points.length || points.length % 2 || !points.every(isPlace))
+    return null;
   return { id, level, points };
 }
 

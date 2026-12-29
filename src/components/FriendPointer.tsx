@@ -24,7 +24,7 @@ export default function FriendPointer({ level }: { level: string | null }) {
   const zoom = useViewportStore((s) => s.transform[2]);
   const inside = friend?.level ?? null;
   const outpost = useMemo(
-    () => outpostsTo(nodes, inside).find((n) => n.parent === level),
+    () => outpostsTo(nodes, inside)?.find((n) => n.parent === level),
     [nodes, inside, level],
   );
   const node = useInternalNode(outpost?.id ?? "");
@@ -42,6 +42,7 @@ export default function FriendPointer({ level }: { level: string | null }) {
       {node && (
         <div
           className={styles.inside}
+          data-editing
           data-player={player}
           style={{
             translate: `${corner.x}px ${corner.y}px`,

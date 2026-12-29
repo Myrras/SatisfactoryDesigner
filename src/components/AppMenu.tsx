@@ -150,7 +150,7 @@ export default function AppMenu({
     {
       label: t("edit.paste"),
       key: "V",
-      disabled: building,
+      disabled: building || drawing,
       run: () => void paste(),
     },
     {
@@ -189,7 +189,7 @@ export default function AppMenu({
     null,
     {
       label: `${t("optimiser")}…`,
-      disabled: building,
+      disabled: building || drawing,
       run: () => showOptimiser(true),
     },
     {
