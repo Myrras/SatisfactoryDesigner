@@ -10,6 +10,11 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Make the icons of parts and machines larger or smaller, with a slider under
+  Settings, General.
+
 ### Fixed
 
 - The icons of parts and machines show on Windows.

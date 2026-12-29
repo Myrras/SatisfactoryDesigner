@@ -1,7 +1,7 @@
 /* Twice as large as in an imported plan, see `lib/view`. */
 .panel {
   /* From a chip to the far side of the panel. */
-  --beside: 22px;
+  --beside: calc(54px - var(--port));
 
   position: relative;
   display: flex;

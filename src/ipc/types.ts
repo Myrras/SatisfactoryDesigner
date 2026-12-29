@@ -163,6 +163,8 @@ export interface Settings {
   checkUpdates: boolean;
   /** Percent. */
   uiSize: number;
+  /** Percent, 75 to 175. */
+  iconSize: number;
   dragSensitivity: number;
   solver: Solver;
   autosave: boolean;

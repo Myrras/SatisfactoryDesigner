@@ -20,6 +20,7 @@ export default function App() {
   const settingsOpen = useSettingsStore((s) => s.open);
   const loadSettings = useSettingsStore((s) => s.load);
   const theme = useSettingsStore((s) => s.settings.theme);
+  const iconSize = useSettingsStore((s) => s.settings.iconSize);
   const language = useSettingsStore((s) => s.language);
 
   useEffect(() => void loadSettings(), [loadSettings]);
@@ -48,6 +49,13 @@ export default function App() {
     light?.addEventListener("change", apply);
     return () => light?.removeEventListener("change", apply);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--icon-size",
+      String(iconSize / 100),
+    );
+  }, [iconSize]);
 
   useEffect(() => {
     void load();

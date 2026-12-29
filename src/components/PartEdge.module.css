@@ -38,18 +38,21 @@
 }
 
 .label {
+  /* Lines from ports below each other are 48px apart. */
+  --icon: min(42px, 26px * var(--icon-size));
+
   position: absolute;
   display: flex;
   align-items: center;
   gap: 3px;
-  height: 30px;
+  height: calc(var(--icon) + 4px);
   padding: 0 8px 0 4px;
   color: var(--chip-text);
   /* Solid: the line must not show through the text. */
   background: var(--chip);
   /* In the colour of the part. */
   border: 3px solid;
-  border-radius: 15px;
+  border-radius: 23px;
   box-shadow: 0 0 0 1px var(--casing);
   font-family: var(--font-condensed);
   font-size: 16px;
@@ -87,8 +90,8 @@
 }
 
 .label img {
-  width: 26px;
-  height: 26px;
+  width: var(--icon);
+  height: var(--icon);
   object-fit: contain;
 }
 

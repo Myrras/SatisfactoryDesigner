@@ -1,7 +1,7 @@
 /* On the corner of the machine, across from the check mark of build mode. */
 .anchor {
   position: absolute;
-  top: -14px;
+  top: var(--corner);
   left: var(--mark);
   z-index: 1;
 }
@@ -50,7 +50,7 @@
 }
 
 :global([data-far]) .anchor {
-  top: -30px;
+  top: calc(var(--corner) - 16px);
   left: -20px;
 }
 
