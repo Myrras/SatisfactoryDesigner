@@ -44,6 +44,8 @@ interface FileState {
   save: () => Promise<void>;
   /** Left out it is the open plan. */
   exportFile: (plan?: Plan) => Promise<void>;
+  /** A picture is being made or saved: one at a time. */
+  picturing: boolean;
   /** Saves the PNG that `draw` makes. */
   exportPicture: (draw: () => Promise<Blob>) => Promise<void>;
   /** Both resolve to whether the plan was replaced. */
@@ -103,6 +105,7 @@ export const useFileStore = create<FileState>((set, get) => {
     notice: null,
     menu: null,
     backups: [],
+    picturing: false,
 
     open: async () => {
       // Once only: a second read would not see the damaged file again.
@@ -149,11 +152,15 @@ export const useFileStore = create<FileState>((set, get) => {
     },
 
     exportPicture: async (draw) => {
+      if (get().picturing) return;
+      set({ picturing: true });
       try {
         const png = await (await draw()).arrayBuffer();
         await pictureExport(new Uint8Array(png));
       } catch (e) {
         fail(t("exportFailed"), e);
+      } finally {
+        set({ picturing: false });
       }
     },
 

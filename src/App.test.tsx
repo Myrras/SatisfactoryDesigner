@@ -595,6 +595,27 @@ test("hands a picture of the canvas to the backend to save", async () => {
   expect(new TextDecoder().decode(png as Uint8Array)).toBe("PNG");
 });
 
+test("makes one picture at a time", async () => {
+  stored = oreAndPlate;
+  let saved = () => {};
+  invoke.mockImplementation((command: string, args) =>
+    command === "picture_export"
+      ? new Promise<void>((resolve) => (saved = resolve))
+      : backend(command, args as { plan: Plan; code: string }),
+  );
+  await canvas();
+  const draw = vi.fn(async () => new Blob());
+  await menu("Export picture…");
+  await vi.waitFor(() => expect(calls("picture_export")).toHaveLength(1));
+  await act(() => useFileStore.getState().exportPicture(draw));
+  expect(draw).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  const item = screen.getByRole("menuitem", { name: "Export picture…" });
+  expect(item).toBeDisabled();
+  await act(async () => saved());
+  expect(item).toBeEnabled();
+});
+
 test("has no picture to export of an empty canvas", async () => {
   await canvas();
   await userEvent.click(screen.getByRole("button", { name: "Menu" }));

@@ -158,7 +158,7 @@ export default function AppMenu({
     { label: `${t("export")}…`, run: () => void file.exportFile() },
     {
       label: `${t("picture")}…`,
-      disabled: !onPicture,
+      disabled: !onPicture || file.picturing,
       run: () => onPicture?.(),
     },
     {
