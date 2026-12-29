@@ -101,6 +101,7 @@ async function app(backend: Backend, plan: Plan, recipes = "Ore") {
   const { useFileStore, keepSaved } = await import("./fileStore");
   const { useShareStore, pointAt } = await import("./shareStore");
   const { useRecipeStore } = await import("./recipeStore");
+  const { useDrawStore } = await import("./drawStore");
   const list = { recipes: [recipes], machines: [] } as unknown as RecipeList;
   useRecipeStore.setState({ list });
   usePlanStore.getState().reset(plan);
@@ -112,6 +113,7 @@ async function app(backend: Backend, plan: Plan, recipes = "Ore") {
     share: useShareStore.getState,
     file: useFileStore.getState,
     pointAt,
+    pen: useDrawStore.getState,
     ids: () => store().plan.nodes.map((n) => n.id),
     add: (id: string) =>
       store().update((p) => addNode(p, id, specialKind("sink"), 0, 0)),
@@ -239,6 +241,144 @@ test("tells where the mouse of the friend is", async () => {
   cut();
   await wait();
   expect(a.share().friend).toBeNull();
+});
+
+const stroke = (id: string, points: number[], level: string | null = null) => ({
+  id,
+  level,
+  points,
+});
+const seen = (app: App) => app.pen().friend;
+
+test("shows what is drawn on the other side while it is drawn", async () => {
+  await together();
+  const { plan } = a.store();
+  a.pen().draw(stroke("s", [1, 2]));
+  await wait();
+  expect(seen(b)).toEqual([stroke("s", [1, 2])]);
+  // More of it, and one in an outpost.
+  a.pen().draw(stroke("s", [3, 4]));
+  a.pen().draw(stroke("s", [5, 6]));
+  a.pen().draw(stroke("t", [7, 8], "hall"));
+  b.pen().draw(stroke("mine", [9, 9]));
+  await wait();
+  const drawn = [stroke("s", [1, 2, 3, 4, 5, 6]), stroke("t", [7, 8], "hall")];
+  expect(seen(b)).toEqual(drawn);
+  expect(seen(a)).toEqual([stroke("mine", [9, 9])]);
+
+  // Undo and clear are about the own ones on one level.
+  a.pen().undo(null);
+  await wait();
+  expect(seen(b)).toEqual([drawn[1]]);
+  expect(b.pen().own).toHaveLength(1);
+  a.pen().clear("hall");
+  await wait();
+  expect(seen(b)).toEqual([]);
+
+  // None of it is part of the factory, or of its steps.
+  expect(a.store().plan).toBe(plan);
+  expect(a.store().shared).toMatchObject({ canUndo: false });
+  expect(JSON.stringify(host.draft ?? host.file)).not.toContain("points");
+});
+
+test("takes back a line that is still being drawn", async () => {
+  await together();
+  a.pen().draw(stroke("s", [1, 1, 2, 2]));
+  await wait();
+  a.pen().undo(null);
+  a.pen().draw(stroke("s", [3, 3]));
+  await wait();
+  expect(seen(b)).toEqual([stroke("s", [3, 3])]);
+});
+
+test("brings the drawings together again, and tidies them up at the end", async () => {
+  // Drawn alone: the host's is for the guest too, the guest's own is not.
+  a.pen().draw(stroke("before", [0, 0]));
+  b.pen().draw(stroke("private", [0, 0]));
+  await together();
+  await wait();
+  expect(seen(b)).toEqual([stroke("before", [0, 0])]);
+  expect(seen(a)).toEqual([]);
+  expect(b.pen().own).toEqual([]);
+
+  cut();
+  await wait();
+  a.pen().clear(null);
+  a.pen().draw(stroke("s", [1, 1]));
+  b.pen().draw(stroke("t", [2, 2]));
+  await wait();
+  connectBoth(guest);
+  await until(() => seen(a).length === 1 && seen(b)[0]?.id === "s");
+  expect(seen(b)).toEqual([stroke("s", [1, 1])]);
+
+  b.share().stop();
+  await wait(2000);
+  expect(b.pen()).toMatchObject({
+    own: [stroke("private", [0, 0])],
+    friend: [],
+  });
+  expect(a.pen()).toMatchObject({ own: [stroke("s", [1, 1])], friend: [] });
+});
+
+test("says so when the app of the friend knows no drawings", async () => {
+  // What an older app sends first, and what it gets.
+  const got: number[] = [];
+  const [toHost, toGuest] = [host.tell.bind(host), guest.tell.bind(guest)];
+  host.tell = (event) => {
+    if (event.type === "message" && event.body[0] === 0) {
+      const text = new TextDecoder().decode(event.body.subarray(1));
+      const { data } = JSON.parse(text) as { data: string };
+      const old = new TextEncoder().encode(JSON.stringify({ data }));
+      return toHost({ type: "message", body: new Uint8Array([0, ...old]) });
+    }
+    toHost(event);
+  };
+  guest.tell = (event) => {
+    if (event.type === "message") got.push(event.body[0]);
+    toGuest(event);
+  };
+  await together();
+  expect(a.share().blind).toBe(true);
+  expect(b.share().blind).toBe(false);
+  a.pen().draw(stroke("s", [1, 1]));
+  a.add("a");
+  await wait();
+  expect(got).not.toContain(5);
+  expect(b.ids()).toEqual(["ours", "a"]);
+});
+
+test("takes no more drawings than a friend can make", async () => {
+  await together();
+  const send = (value: unknown) => {
+    const body = new TextEncoder().encode(JSON.stringify(value));
+    host.tell({ type: "message", body: new Uint8Array([5, ...body]) });
+  };
+  for (const bad of [
+    {},
+    { ...stroke("x", []) },
+    { ...stroke("x", [1]) },
+    { ...stroke("x", [1, 1e9]) },
+    { id: "x", level: 3, points: [1, 1] },
+    { id: "x".repeat(2000), level: null, points: [1, 1] },
+    { id: "x", level: null, points: [1, "1"] },
+    { gone: "x" },
+    stroke("large", Array<number>(40_000).fill(1)),
+  ]) {
+    send(bad);
+  }
+  await wait();
+  expect(seen(a)).toEqual([]);
+  expect(a.share().status).toBe("connected");
+
+  // All of them count, also those that are refused.
+  for (let i = 0; i < 1000; i++) send(stroke(`s${i}`, [i, i]));
+  await wait();
+  expect(seen(a)).toHaveLength(200);
+  expect(seen(a)[199].id).toBe("s590");
+  await wait(11_000);
+  send(stroke("later", [1, 1]));
+  await wait();
+  expect(seen(a)[199].id).toBe("later");
 });
 
 test("says why it does not work", async () => {

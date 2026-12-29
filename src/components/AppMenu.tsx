@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 
 import { useT } from "../lib/i18n";
 import type { Level } from "../plan/problems";
+import { useDrawStore } from "../state/drawStore";
 import { useFileStore } from "../state/fileStore";
 import { usePlanStore } from "../state/planStore";
 import { useSettingsStore } from "../state/settingsStore";
@@ -41,6 +42,7 @@ export default function AppMenu({
   hasSelection,
   hasNodes,
   onReplaced,
+  onVisit,
   problems,
 }: {
   editing: EditActions;
@@ -48,6 +50,8 @@ export default function AppMenu({
   hasNodes: boolean;
   /** Another factory was imported. */
   onReplaced: () => void;
+  /** Go to where the friend is. */
+  onVisit: () => void;
   /** Left out if there is nothing to list. */
   problems?: ProblemButton;
 }) {
@@ -61,6 +65,14 @@ export default function AppMenu({
   const locale =
     navigator.languages.find((tag) => tag.startsWith(language)) ?? language;
   const { plan, past, future, shared, building } = usePlanStore();
+  const level = usePlanStore((s) => s.view.level);
+  const { drawing, clear } = useDrawStore();
+  const drawn = useDrawStore((s) => s.own.some((o) => o.level === level));
+  const unseen = useShareStore((s) => s.status === "connected" && s.blind);
+  const toggleDrawing = () => {
+    useDrawStore.setState({ drawing: !drawing });
+    if (!drawing && unseen) file.notify(t("draw.unseen"));
+  };
   const toggleBuilding = () => usePlanStore.setState({ building: !building });
   const sharing = useShareStore((s) => s.open);
   const status = useShareStore((s) => s.status);
@@ -106,14 +118,14 @@ export default function AppMenu({
     {
       label: t("edit.undo"),
       key: "Z",
-      disabled: shared ? !shared.canUndo : !past.length,
+      disabled: drawing ? !drawn : shared ? !shared.canUndo : !past.length,
       run: editing.undo,
     },
     {
       label: t("edit.redo"),
       key: "Z",
       shift: true,
-      disabled: shared ? !shared.canRedo : !future.length,
+      disabled: drawing || (shared ? !shared.canRedo : !future.length),
       run: editing.redo,
     },
     null,
@@ -257,6 +269,40 @@ export default function AppMenu({
             <i data-share={ended ? "ended" : status} />
           )}
         </button>
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={t("draw")}
+          title={t("draw.help")}
+          aria-pressed={drawing}
+          onClick={toggleDrawing}
+        >
+          <Glyph name="pencil" />
+        </button>
+        {drawing && (
+          <>
+            <button
+              type="button"
+              className={styles.button}
+              aria-label={t("draw.undo")}
+              title={t("draw.undo")}
+              disabled={!drawn}
+              onClick={editing.undo}
+            >
+              <Glyph name="undo" />
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              aria-label={t("draw.clear")}
+              title={t("draw.clear")}
+              disabled={!drawn}
+              onClick={() => clear(level)}
+            >
+              <Glyph name="bin" />
+            </button>
+          </>
+        )}
         {problems && (
           <button
             type="button"
@@ -272,7 +318,7 @@ export default function AppMenu({
             {problems.all > 0 && problems.all}
           </button>
         )}
-        {sharing && <SharePanel />}
+        {sharing && <SharePanel onVisit={onVisit} />}
         {view === "about" && (
           <div
             role="dialog"

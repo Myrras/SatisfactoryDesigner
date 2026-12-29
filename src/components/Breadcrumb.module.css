@@ -50,3 +50,14 @@
   padding: 0 var(--sp-3);
   font-weight: 700;
 }
+
+.path i {
+  margin-inline-start: var(--sp-2);
+  padding: 1px 6px;
+  color: var(--player-text);
+  background: var(--player);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  font-style: normal;
+  font-weight: 600;
+}

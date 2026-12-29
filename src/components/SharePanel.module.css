@@ -84,3 +84,10 @@
 .panel .privacy {
   margin: 0;
 }
+
+.player {
+  width: 12px;
+  height: 12px;
+  background: var(--player);
+  border-radius: 50%;
+}

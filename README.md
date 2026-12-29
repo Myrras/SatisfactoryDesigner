@@ -188,6 +188,15 @@ lists all problems. Click one to go to it.
 You see each other's changes and mouse pointer right away. Undo only takes back your
 own changes.
 
+- **Find each other:** the outpost your friend is inside of is marked with their
+  pointer. The share panel says where that is, and **Go to your friend** takes you
+  there.
+- **Draw:** click the pencil and draw on the canvas to show what you mean. Your friend
+  sees it right away. The buttons beside it undo or clear your own drawings, and
+  Escape stops. Drawings are not saved, and also work when you don't share.
+
+Good to know:
+
 - You share with one friend at a time, for as long as your app is open. Both of you
   need the same version of the app.
 - Your app saves the shared factory. Your friend's own factory is kept safe and comes

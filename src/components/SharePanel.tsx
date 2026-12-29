@@ -2,20 +2,27 @@ import { useState } from "react";
 
 import { useT } from "../lib/i18n";
 import { useFileStore } from "../state/fileStore";
+import { outpostsTo } from "../plan/operations";
 import { usePlanStore } from "../state/planStore";
-import { useShareStore } from "../state/shareStore";
+import { usePlayers, useShareStore } from "../state/shareStore";
 import Glyph from "./Glyph";
 import styles from "./SharePanel.module.css";
 
 /** Share the factory, or join a friend's, and how that goes. */
-export default function SharePanel() {
+export default function SharePanel({ onVisit }: { onVisit: () => void }) {
   const t = useT();
-  const { status, invite, reason, copy, start, join, stop } = useShareStore();
+  const { status, invite, reason, copy, blind, start, join, stop } =
+    useShareStore();
   const level = useShareStore((s) => s.friend?.level);
   const place = usePlanStore((s) => {
-    const kind = s.plan.nodes.find((n) => n.id === level)?.kind;
-    return kind?.type === "outpost" ? kind.title || t("Outpost") : t("factory");
+    const way = outpostsTo(s.plan.nodes, level ?? null).map(({ kind }) =>
+      kind.type === "outpost" ? kind.title : "",
+    );
+    return [t("factory"), ...way.map((title) => title || t("Outpost"))].join(
+      " / ",
+    );
   });
+  const player = usePlayers().friend;
   const guest = usePlanStore((s) => !!s.shared?.guest);
   const [given, setGiven] = useState("");
   const [copied, setCopied] = useState(false);
@@ -48,7 +55,21 @@ export default function SharePanel() {
             </span>
           </p>
         )}
+        {status === "connected" && blind && (
+          <p className={styles.reason}>
+            <Glyph name="alert" />
+            <span>{t("draw.unseen")}</span>
+          </p>
+        )}
       </div>
+      {level !== undefined && (
+        <section>
+          <button type="button" onClick={onVisit}>
+            <i className={styles.player} data-player={player} />
+            {t("goToFriend")}
+          </button>
+        </section>
+      )}
       {copy && (
         <section>
           <button

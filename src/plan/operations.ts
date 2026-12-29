@@ -86,6 +86,18 @@ export function hasLimit(kind: NodeKind): boolean {
   );
 }
 
+/** The outposts on the way from the top level to `level`, which is the last. */
+export function outpostsTo(nodes: PlanNode[], level: string | null) {
+  const way: PlanNode[] = [];
+  for (let id = level; id !== null; id = way[0].parent) {
+    const outpost = nodes.find((n) => n.id === id);
+    // A friend can be in one that is not here yet, or no longer.
+    if (!outpost) return [];
+    way.unshift(outpost);
+  }
+  return way;
+}
+
 const LIMIT =
   /^(?:(\d*\.?\d+)(?:\s*\/\s*(\d*\.?\d+))?|\d+\s+\d+\s*\/\s*(\d+))$/;
 

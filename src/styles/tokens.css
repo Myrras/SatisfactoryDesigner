@@ -62,9 +62,11 @@
   /* What is built, in build mode. */
   --done: #2f9e4d;
   --done-text: #ffffff;
-  /* The friend a factory is shared with. */
-  --friend: #7b3fd1;
-  --friend-text: #ffffff;
+  /* The two that share a factory: the same on the screens of both. */
+  --host: #3db8ff;
+  --host-text: #0d2230;
+  --guest: #d08bff;
+  --guest-text: #2a1040;
 
   /* The icons, as set in the settings: 0.75 to 1.75 */
   --icon-size: 1;
@@ -137,6 +139,11 @@
   --warning-bg: #ffe6b3;
 
   --highlight: #ffc400;
+
+  --host: #0067b8;
+  --host-text: #ffffff;
+  --guest: #7b3fd1;
+  --guest-text: #ffffff;
 
   --shadow-md: 0 4px 16px rgba(23, 34, 43, 0.2);
   --shadow-lg: 0 12px 40px rgba(23, 34, 43, 0.28);
