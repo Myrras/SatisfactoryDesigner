@@ -62,6 +62,15 @@ export interface RecipeList {
   iconDir: string;
   recipes: Recipe[];
   machines: MachineInfo[];
+  /** Where the data come from: the app, or the game of the user. */
+  gameData:
+    | { source: "builtIn" }
+    /** Milliseconds since 1970. */
+    | { source: "own"; loadedAt: number }
+    /** The user's own cannot be read any more, so it is the app's. */
+    | { source: "broken" };
+  /** The same for a friend's app if all game data are. */
+  fingerprint: string;
 }
 
 /** What new machines of one kind start with, unset for the game data's. */

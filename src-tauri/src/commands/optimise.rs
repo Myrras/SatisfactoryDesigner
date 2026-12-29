@@ -19,16 +19,22 @@ pub struct Designing(Running);
 /// What a request can name.
 #[tauri::command]
 pub fn optimise_catalogue(app: AppHandle) -> Result<Catalogue, IpcError> {
-    Ok(optimise::catalogue(game_data(&app)?))
+    Ok(optimise::catalogue(&game_data(&app)?.data))
 }
 
 /// A call that is overtaken by another one fails with kind `cancelled`.
 #[tauri::command]
 pub async fn optimise(app: AppHandle, request: Request) -> Result<Outcome, IpcError> {
     let cancel = app.state::<Designing>().0.replace();
-    spawn_blocking(move || Ok(optimise::optimise(&request, game_data(&app)?, &cancel)?))
-        .await
-        .map_err(|e| IpcError::new("internal", e.to_string()))?
+    spawn_blocking(move || {
+        Ok(optimise::optimise(
+            &request,
+            &game_data(&app)?.data,
+            &cancel,
+        )?)
+    })
+    .await
+    .map_err(|e| IpcError::new("internal", e.to_string()))?
 }
 
 #[tauri::command]
@@ -57,7 +63,7 @@ pub async fn unlocked_import(
         .map_err(|e| IpcError::new("io", e.to_string()))?;
     spawn_blocking(move || {
         let save = BufReader::new(File::open(path).map_err(SaveError::Io)?);
-        Ok(Some(save::unlocked(save, game_data(&app)?)?))
+        Ok(Some(save::unlocked(save, &game_data(&app)?.data)?))
     })
     .await
     .map_err(|e| IpcError::new("internal", e.to_string()))?

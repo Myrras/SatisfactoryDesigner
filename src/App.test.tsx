@@ -16,7 +16,7 @@ import {
   removeNodes,
   specialKind,
 } from "./plan/operations";
-import type { Remark } from "./ipc/types";
+import type { RecipeList, Remark } from "./ipc/types";
 import type { CalcResult, NodeKind, Plan, Issue } from "./plan/types";
 import { usePlanStore } from "./state/planStore";
 import { useFileStore } from "./state/fileStore";
@@ -99,13 +99,27 @@ const noNumbers = {
   issues: [],
 };
 
+/** Which game data the backend uses, and what loading others gives. */
+let gameData: RecipeList["gameData"];
+let loading: () => Promise<RecipeList | null>;
+const recipeList = (all = recipes): RecipeList => ({
+  iconDir: "/icons/",
+  recipes: all,
+  machines,
+  gameData,
+  fingerprint: "",
+});
+
 const backend = async (
   command: string,
   args?: { plan: Plan; code: string },
 ) => {
   if (command === "settings_load") return { ...DEFAULTS, checkUpdates };
-  if (command === "recipe_list") {
-    return { iconDir: "/icons/", recipes, machines };
+  if (command === "recipe_list") return recipeList();
+  if (command === "game_data_load") return loading();
+  if (command === "game_data_reset") {
+    gameData = { source: "builtIn" };
+    return recipeList();
   }
   if (command === "plan_calculate") return numbers;
   if (command === "plan_load") return { plan: stored, damaged };
@@ -122,6 +136,7 @@ const calls = (command: string) =>
 
 beforeEach(() => {
   stored = null;
+  gameData = { source: "builtIn" };
   remarks = [];
   damaged = null;
   checkUpdates = false;
@@ -639,6 +654,121 @@ test("changes settings at once, for the canvas and the backend", async () => {
   vi.useRealTimers();
 });
 
+test("takes the game data from the own game, and back", async () => {
+  stored = oreAndPlate;
+  await canvas();
+  await menu("Settings");
+  const button = (name: RegExp) => screen.getByRole("button", { name });
+  const section = within(screen.getByRole("region", { name: "Game data" }));
+  const back = button(/^Back to built-in/);
+  expect(section.getByRole("status")).toHaveTextContent("built into the app");
+  expect(back).toBeDisabled();
+
+  // A file that is no good changes nothing.
+  loading = () => Promise.reject({ kind: "docs", message: "no classes" });
+  await userEvent.click(button(/^Load from your game/));
+  expect(section.getByRole("alert")).toHaveTextContent(
+    "This is not the file en-US.json of the game, or this version of the app cannot read it. Nothing has changed. (no classes)",
+  );
+  expect(section.getByRole("status")).toHaveTextContent("built into the app");
+  expect(calls("plan_calculate")).toHaveLength(1);
+
+  // As does calling it off.
+  loading = () => Promise.resolve(null);
+  await userEvent.click(button(/^Load from your game/));
+  expect(section.queryByRole("alert")).not.toBeInTheDocument();
+  expect(back).toBeDisabled();
+
+  // Without the recipe of a machine in the factory, which stays.
+  loading = async () => {
+    gameData = { source: "own", loadedAt: Date.UTC(2027, 5, 15) };
+    return recipeList([recipes[0]]);
+  };
+  await userEvent.click(button(/^Load from your game/));
+  expect(section.getByRole("status")).toHaveTextContent(/loaded on .*2027/);
+  expect(calls("plan_calculate")).toHaveLength(2);
+  expect(planNow()).toBe(useFileStore.getState().saved);
+  expect(screen.getByAltText("Iron Plate")).toBeInTheDocument();
+
+  await userEvent.click(back);
+  expect(section.getByRole("status")).toHaveTextContent("built into the app");
+  expect(calls("plan_calculate")).toHaveLength(3);
+
+  // One at a time, and no friend joins on numbers that are about to go.
+  let done = (_: null) => {};
+  loading = () => new Promise((resolve) => (done = resolve));
+  await userEvent.click(button(/^Load from your game/));
+  expect(button(/^Load from your game/)).toBeDisabled();
+  for (const share of [
+    () => useShareStore.getState().start(),
+    () => useShareStore.getState().join("code"),
+  ]) {
+    await act(share);
+    expect(useShareStore.getState()).toMatchObject({
+      status: "off",
+      reason: "loading",
+    });
+  }
+  expect([...calls("share_start"), ...calls("share_join")]).toEqual([]);
+  await act(async () => done(null));
+  expect(button(/^Load from your game/)).toBeEnabled();
+
+  // The friend would keep the old numbers.
+  act(() => useShareStore.setState({ status: "waiting" }));
+  expect(button(/^Load from your game/)).toBeDisabled();
+});
+
+test("connects an imported machine to its ports once the game data have it", async () => {
+  const line = (id: string, port: number, part: string) => ({
+    id,
+    from: { node: "box", port: 0 },
+    to: { node: "new", port },
+    part,
+  });
+  stored = {
+    ...emptyPlan,
+    nodes: [
+      node("box", specialKind("splurger")),
+      node("new", { type: "recipe", recipe: "New" }),
+    ],
+    connections: [line("a", 0, "Ore"), line("b", 1, "Slag")],
+  };
+  await canvas();
+  act(() => usePlanStore.getState().update((p) => ({ ...p, multipliers: {} })));
+  loading = async () =>
+    recipeList([...recipes, recipe("New", ["Slag", "Ore"], ["Plate"])]);
+  await menu("Settings");
+  await userEvent.click(
+    screen.getByRole("button", { name: /^Load from your game/ }),
+  );
+  const ports = () => planNow().connections.map((c) => c.to.port);
+  expect(ports()).toEqual([1, 0]);
+  expect(usePlanStore.getState().past).toHaveLength(1);
+  act(() => usePlanStore.getState().undo());
+  expect(planNow().multipliers).toBeUndefined();
+  expect(ports()).toEqual([1, 0]);
+});
+
+test("says so when the own game data cannot be read any more", async () => {
+  gameData = { source: "broken" };
+  await canvas();
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "could not be read, so the app uses its built-in data",
+  );
+});
+
+test("shows the any part icon for a picture that is not there", async () => {
+  stored = oreAndPlate;
+  await canvas();
+  const icon = screen.getByAltText("Ore");
+  fireEvent.error(icon);
+  expect(icon.getAttribute("src")).toMatch(/anypart|^data:image/);
+  expect(screen.getByAltText("Iron Plate")).toHaveAttribute(
+    "src",
+    "asset:///icons/Press.png",
+  );
+});
+
 test("speaks Dutch, and searches in both languages", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["nl-BE"]);
   fireEvent.doubleClick(await canvas());
@@ -752,7 +882,9 @@ test("opens outposts, goes back up and stays on a level that exists", async () =
   );
   fireEvent.doubleClick(screen.getByAltText("Mall"));
   act(() =>
-    usePlanStore.getState().update((p) => removeNodes(p, new Set(["a"]))),
+    usePlanStore
+      .getState()
+      .update((p) => removeNodes(p, new Map(), new Set(["a"]))),
   );
   expect(path()).toBeUndefined();
   expect(planNow().nodes).toHaveLength(2);
@@ -856,6 +988,56 @@ test("says what is wrong on the machine and in a list that leads there", async (
   await userEvent.click(screen.getByRole("button", { name: "Build mode" }));
   expect(screen.queryByText(/^Problems/)).not.toBeInTheDocument();
   expect(screen.queryByLabelText(/^Not a valid limit/)).not.toBeInTheDocument();
+});
+
+test("shows connections that no longer fit a recipe", async () => {
+  const line = (id: string, port: number) => ({
+    id,
+    from: { node: "odd", port: 0 },
+    to: { node: "plate", port },
+    part: "Slag",
+  });
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      ...oreAndPlate.nodes,
+      node("odd", { type: "recipe", recipe: "Slag maker" }),
+    ],
+    connections: [line("other", 0), line("gone", 1)],
+  };
+  const issue = (id: string, port: number): Issue => ({
+    kind: "wrongPart",
+    nodes: ["plate"],
+    connections: [id],
+    port: { output: false, port },
+  });
+  numbers = {
+    ...noNumbers,
+    ports: { "plate:in:0": "50/3" },
+    issues: [issue("other", 0), issue("gone", 1)],
+  };
+  await canvas();
+  // What the machine still needs, and the port without which no line shows.
+  expect(screen.getByText("16.67")).toBeInTheDocument();
+  expect(screen.getByLabelText("Input Slag")).toBeInTheDocument();
+  expect(screen.getByLabelText("Input Ore")).toBeInTheDocument();
+  expect(screen.getByLabelText(/^Connection does not fit/).ariaLabel).toMatch(
+    /carries Slag, but “Iron Plate” has Ore at that port.*carries Slag, but “Iron Plate” has no such port/,
+  );
+
+  // The port that the recipe has is open, the one that is gone is not.
+  const told = async (handle: string) => {
+    const at = `[data-nodeid=plate][data-handleid="${handle}"]`;
+    await userEvent.click(document.querySelector(at)!);
+    return screen.getByRole("dialog").textContent;
+  };
+  expect(await told("in:0")).toMatch(/^OreTakes in16.67\/min.*Not connected/);
+  expect(await told("in:1")).not.toMatch(/Not connected/);
+  fireEvent.pointerDown(document.querySelector(".react-flow__pane")!);
+
+  await userEvent.click(screen.getByRole("button", { name: "Problems: 2" }));
+  act(() => usePlanStore.getState().update((p) => ({ ...p, connections: [] })));
+  expect(screen.queryByLabelText("Input Slag")).not.toBeInTheDocument();
 });
 
 test("says why there are no numbers at all", async () => {
@@ -1311,7 +1493,7 @@ test("does not trip over a machine that a friend deletes", async () => {
   expect(screen.getByText("Mark as built")).toBeInTheDocument();
   act(() =>
     usePlanStore.setState({
-      plan: removeNodes(oreAndPlate, new Set(["ore"])),
+      plan: removeNodes(oreAndPlate, new Map(), new Set(["ore"])),
     }),
   );
   expect(screen.queryByText("Mark as built")).not.toBeInTheDocument();

@@ -9,6 +9,11 @@
   stroke-width: 6;
 }
 
+/* Broken: nothing goes through it. */
+.line[data-misfit] {
+  stroke-dasharray: 14 10;
+}
+
 /* From afar more of its colour than of its casing. */
 :global([data-far]) .line {
   stroke-width: 8;
@@ -142,6 +147,10 @@ path.casing {
 .label:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
+}
+
+.label[data-misfit] {
+  box-shadow: 0 0 0 4px var(--danger);
 }
 
 /* A list led to it. */

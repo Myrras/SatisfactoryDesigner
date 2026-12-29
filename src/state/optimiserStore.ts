@@ -22,6 +22,7 @@ import { planText } from "../plan/clipboard";
 import { parseClock } from "../plan/machines";
 import { isValidLimit } from "../plan/operations";
 import { usePlanStore } from "./planStore";
+import { useRecipeStore } from "./recipeStore";
 import { useSettingsStore } from "./settingsStore";
 
 /** There is no end to it, so it is there unless it gets a limit. */
@@ -147,8 +148,12 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
       set({ open });
       if (!open) return get().stop();
       if (get().catalogue) return;
+      const { list } = useRecipeStore.getState();
       optimiseCatalogue().then(
-        (catalogue) => set({ catalogue }),
+        (catalogue) => {
+          // Else it is of the data before, and asked for again below.
+          if (list === useRecipeStore.getState().list) set({ catalogue });
+        },
         (e: unknown) => fail("optimise_catalogue", e),
       );
     },
@@ -214,4 +219,20 @@ usePlanStore.subscribe((now, before) => {
   if (now.plan.multipliers === before.plan.multipliers) return;
   if (multipliers(now) !== multipliers(before))
     useOptimiserStore.getState().change({});
+});
+
+// So are the game data. The new ones may not know a part that was chosen.
+useRecipeStore.subscribe(({ list }, before) => {
+  if (!list || list === before.list) return;
+  const sides = list.recipes.flatMap((r) => [...r.inputs, ...r.outputs]);
+  const parts = new Set(sides.map((p) => p.part));
+  const { open, form, change, show } = useOptimiserStore.getState();
+  const known = (entries: Entry[]) => entries.filter((e) => parts.has(e.part));
+  change({
+    products: known(form.products),
+    elsewhere: known(form.elsewhere),
+    avoid: form.avoid.filter((part) => parts.has(part)),
+  });
+  useOptimiserStore.setState({ catalogue: null });
+  if (open) show(true);
 });

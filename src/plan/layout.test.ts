@@ -74,8 +74,12 @@ test("keeps an outpost's order while ports come and go", () => {
   p = movePort(p, new Map(), "o", "in", 2, 0);
   expect(p.nodes[0].inputOrder).toEqual([2, 0, 1]);
   expect(addPort(p, "o", "in").nodes[0].inputOrder).toEqual([2, 0, 1, 3]);
-  expect(removePort(p, "o", "in", 0).nodes[0].inputOrder).toEqual([1, 0]);
-  expect(removePort(p, "o", "in", 2).nodes[0]).not.toHaveProperty("inputOrder");
+  expect(removePort(p, new Map(), "o", "in", 0).nodes[0].inputOrder).toEqual([
+    1, 0,
+  ]);
+  expect(removePort(p, new Map(), "o", "in", 2).nodes[0]).not.toHaveProperty(
+    "inputOrder",
+  );
 });
 
 test("copies waypoints and port orders, shifted with the machines", () => {

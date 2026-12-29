@@ -39,9 +39,16 @@ pub async fn plan_calculate(
     mode: Solver,
 ) -> Result<CalcResult, IpcError> {
     let cancel = app.state::<Running>().replace();
-    spawn_blocking(move || Ok(calc::calculate(&plan, game_data(&app)?, mode, &cancel)?))
-        .await
-        .map_err(|e| IpcError::new("internal", e.to_string()))?
+    spawn_blocking(move || {
+        Ok(calc::calculate(
+            &plan,
+            &game_data(&app)?.data,
+            mode,
+            &cancel,
+        )?)
+    })
+    .await
+    .map_err(|e| IpcError::new("internal", e.to_string()))?
 }
 
 /// Apart from the calculation, so that the numbers never wait for it.
@@ -54,7 +61,7 @@ pub async fn plan_summary(
 ) -> Result<Summary, IpcError> {
     spawn_blocking(move || {
         let data = game_data(&app)?;
-        Ok(summary::summarise(&plan, data, &result, &selection)?)
+        Ok(summary::summarise(&plan, &data.data, &result, &selection)?)
     })
     .await
     .map_err(|e| IpcError::new("internal", e.to_string()))?

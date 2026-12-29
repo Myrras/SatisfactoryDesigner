@@ -92,6 +92,20 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   friend: "Vriend",
   friendAt: "Je vriend is in",
   Full: "Vol",
+  gameData: "Spelgegevens",
+  "gameData.broken":
+    "De spelgegevens uit je eigen spel konden niet worden gelezen, dus de app gebruikt de ingebouwde gegevens. Laad ze opnieuw in de instellingen.",
+  "gameData.builtIn": "In gebruik: de gegevens die in de app zitten.",
+  "gameData.docs":
+    "Dit is niet het bestand en-US.json van het spel, of deze versie van de app kan het niet lezen. Er is niets veranderd.",
+  "gameData.failed": "De spelgegevens konden niet worden gewijzigd.",
+  "gameData.help":
+    "Na een update van het spel kun je de nieuwe recepten zelf laden. Kies het bestand en-US.json, in de map CommunityResources, Docs van het spel.",
+  "gameData.load": "Uit je spel laden…",
+  "gameData.own":
+    "In gebruik: de gegevens uit je eigen spel, geladen op {date}.",
+  "gameData.reset": "Terug naar ingebouwde gegevens",
+  "gameData.sharing": "Je kunt dit wijzigen als je stopt met delen.",
   general: "Algemeen",
   "grid.machines": "Machines op een raster",
   "grid.waypoints": "Tussenpunten op een raster",
@@ -316,6 +330,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "problem.unknownRecipe": "Onbekend recept",
   "problem.unknownSetting": "Onbekende machine-instelling",
   "problem.unlimited": "Geen limiet",
+  "problem.wrongPart": "Verbinding past niet",
   problems: "Problemen",
   problemsInside: "Problemen binnenin",
   problemsInsideHelp:
@@ -352,7 +367,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "share.full":
     "Er doet al iemand anders mee met deze fabriek. Er is plek voor één.",
   "share.gameData":
-    "De twee apps hebben andere spelgegevens, dus de getallen zouden verschillen. Gebruik dezelfde versie van de app.",
+    "De twee apps hebben andere spelgegevens, dus de getallen zouden verschillen. Gebruik dezelfde versie van de app, en dezelfde spelgegevens in de instellingen.",
   "share.guestHelp":
     "Dit is de fabriek van je vriend. Die van jou is opgeslagen en komt terug als je weggaat.",
   "share.joinHelp":
@@ -360,6 +375,8 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "share.joining": "Verbinden…",
   "share.joinTitle": "Meedoen met een vriend",
   "share.keep": "Een kopie van de gedeelde fabriek bewaren",
+  "share.loading":
+    "Er worden spelgegevens geladen. Probeer het opnieuw als dat klaar is.",
   "share.local":
     "De openbare relays zijn niet bereikbaar, dus je vriend kan alleen meedoen vanaf hetzelfde netwerk.",
   "share.lost":
@@ -462,4 +479,8 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   wholeMachines: "Hele machines",
   "wholeMachines.help":
     "Gebruikt een heel aantal machines en verlaagt de kloksnelheid daarop.",
+  wrongPartHelp:
+    "Deze verbinding vervoert {part}, maar “{name}” heeft {own} op die poort, dus de getallen laten die weg. Klik met rechts op de verbinding om die te verwijderen, en verbind de juiste onderdelen.",
+  wrongPortHelp:
+    "Deze verbinding vervoert {part}, maar “{name}” heeft zo'n poort niet, dus de getallen laten die weg. Klik met rechts op de verbinding om die te verwijderen.",
 };

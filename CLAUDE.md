@@ -75,6 +75,8 @@ Skip it for frontend-only, docs-only and purely cross-platform logic changes. If
   the game or the plan.
 - `crates/designer-share/`: encrypted line between two apps (iroh); knows nothing
   of what goes over it.
+- `crates/game-data/`: makes game data from the game's docs file, as a tool and in
+  the app, where the file is untrusted: errors, no panics.
 - `src-tauri/`: thin IPC adapter; `IpcError = { kind, message }`, camelCase wire.
 - `src/`: presentation only. Typed IPC in `ipc/`, Zustand stores in `state/`,
   design tokens in `styles/tokens.css`.

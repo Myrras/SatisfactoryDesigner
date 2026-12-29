@@ -8,6 +8,7 @@ import { describe } from "./describe";
 export const TITLES: Record<ProblemKind, Key> = {
   unknownRecipe: "problem.unknownRecipe",
   unknownSetting: "problem.unknownSetting",
+  wrongPart: "problem.wrongPart",
   invalidLimit: "invalidLimit",
   unsolved: "noSteadyState",
   negative: "problem.negative",
@@ -31,6 +32,15 @@ export function explain(
   const fill = (key: Key, values: Record<string, string> = {}) =>
     t(key).replace(/\{(\w+)\}/g, (all, name: string) => values[name] ?? all);
   const name = node.title || describe(node, recipes, t).name;
+  /** What the recipe or a neighbour has at `port`. */
+  const own =
+    port &&
+    partAt(
+      plan,
+      recipes,
+      { node: node.id, port: port.port },
+      port.output ? "out" : "in",
+    );
   switch (kind) {
     case "unlimited":
     case "unentered": {
@@ -54,19 +64,20 @@ export function explain(
       });
     case "held": {
       if (!port) return fill("heldHelp", { solver: t("solver.full") });
-      const side = port.output ? "out" : "in";
-      const part = partAt(
-        plan,
-        recipes,
-        { node: node.id, port: port.port },
-        side,
-      );
       return fill(port.output ? "heldOutHelp" : "heldInHelp", {
-        part: t(part || "anyPart"),
+        part: t(own || "anyPart"),
       });
     }
     case "unknownRecipe":
       return t("unknownRecipeHelp");
+    case "wrongPart": {
+      const line = plan.connections.find((c) => c.id === connections[0]);
+      return fill(own ? "wrongPartHelp" : "wrongPortHelp", {
+        name,
+        part: t(line?.part || "anyPart"),
+        own: t(own || "anyPart"),
+      });
+    }
     case "unknownSetting":
       return t("unknownSettingHelp");
     case "unsolved":

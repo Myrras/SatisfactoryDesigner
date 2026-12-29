@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
-import type { Design, OptimiseRequest, Outcome } from "../ipc/types";
+import type {
+  Catalogue,
+  Design,
+  OptimiseRequest,
+  Outcome,
+  RecipeList,
+} from "../ipc/types";
 import { planText } from "../plan/clipboard";
 import { emptyPlan } from "../plan/operations";
 import type { Plan } from "../plan/types";
@@ -17,6 +23,7 @@ import {
   useOptimiserStore,
 } from "../state/optimiserStore";
 import { usePlanStore } from "../state/planStore";
+import { useRecipeStore } from "../state/recipeStore";
 import { DEFAULTS, useSettingsStore } from "../state/settingsStore";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -102,6 +109,24 @@ const designs: Outcome = {
   })),
 };
 
+const list: RecipeList = {
+  iconDir: "/icons/",
+  machines: [],
+  recipes: [
+    recipe("Iron Ingot", "Iron Ore", "Iron Ingot"),
+    recipe("Pure Iron Ingot", "Iron Ore", "Iron Ingot"),
+    recipe("Pure Copper Ingot", "Copper Ore", "Copper Ingot"),
+  ],
+  gameData: { source: "builtIn" },
+  fingerprint: "",
+};
+const all: Catalogue = {
+  products: ["Iron Ingot", "Copper Ingot"],
+  raw: ["Iron Ore", "Copper Ore", "Water"],
+  tier: 9,
+};
+let catalogue: () => Promise<Catalogue>;
+
 /** What the backend answers to a request, and to an import. */
 let answer: () => Promise<Outcome>;
 let unlocked: () => Promise<string[] | null>;
@@ -111,21 +136,11 @@ const backend = async (command: string) => {
     case "settings_load":
       return { ...DEFAULTS, checkUpdates: false };
     case "recipe_list":
-      return {
-        iconDir: "/icons/",
-        machines: [],
-        recipes: [
-          recipe("Iron Ingot", "Iron Ore", "Iron Ingot"),
-          recipe("Pure Iron Ingot", "Iron Ore", "Iron Ingot"),
-          recipe("Pure Copper Ingot", "Copper Ore", "Copper Ingot"),
-        ],
-      };
+      return list;
+    case "game_data_load":
+      return { ...list, recipes: list.recipes.slice(0, 2) };
     case "optimise_catalogue":
-      return {
-        products: ["Iron Ingot", "Copper Ingot"],
-        raw: ["Iron Ore", "Copper Ore", "Water"],
-        tier: 9,
-      };
+      return catalogue();
     case "optimise":
       return answer();
     case "unlocked_import":
@@ -157,6 +172,7 @@ beforeEach(() => {
   useFileStore.setState(useFileStore.getInitialState());
   usePlanStore.setState(usePlanStore.getInitialState());
   useOptimiserStore.setState(useOptimiserStore.getInitialState());
+  catalogue = async () => all;
   answer = async () => designs;
   unlocked = async () => null;
   invoke.mockReset();
@@ -342,6 +358,36 @@ test("drops designs that were made with other multipliers", async () => {
   expect(screen.queryByText("Fewest machines")).not.toBeInTheDocument();
   await userEvent.click(button("Design the factory"));
   expect(requests()[1].multipliers).toEqual({ input: "2" });
+});
+
+test("starts over with other game data", async () => {
+  const dialog = await open();
+  await addProduct();
+  await userEvent.selectOptions(
+    screen.getByLabelText("Add a product"),
+    "Copper Ingot",
+  );
+  await userEvent.click(button("Design the factory"));
+  expect(screen.getByText("Fewest machines")).toBeInTheDocument();
+
+  // Closed and open again, still waiting for what the old data have.
+  let late: (old: Catalogue) => void = () => {};
+  act(() => useOptimiserStore.setState({ catalogue: null }));
+  catalogue = () => new Promise((resolve) => (late = resolve));
+  act(() => useOptimiserStore.getState().show(true));
+  catalogue = async () => ({ ...all, products: ["Iron Ingot", "Iron Plate"] });
+  await act(() => useRecipeStore.getState().change("own"));
+  await act(async () => late(all));
+
+  // No designs of the old data, nor a product that is gone.
+  expect(screen.queryByText("Fewest machines")).not.toBeInTheDocument();
+  const { form } = useOptimiserStore.getState();
+  expect(form.products.map((p) => p.part)).toEqual(["Iron Ingot"]);
+  const choice = within(dialog).getByLabelText("Add a product");
+  expect(choice).toHaveTextContent("Iron Plate");
+  expect(choice).not.toHaveTextContent("Copper Ingot");
+  await userEvent.click(button("Design the factory"));
+  expect(requests()).toHaveLength(2);
 });
 
 test("shows that it reads a save", async () => {

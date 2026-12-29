@@ -6,6 +6,7 @@ import { LANGUAGES } from "../lib/language";
 import { snapMachines, snapWaypoints, type SnapScope } from "../plan/layout";
 import { usePlanStore } from "../state/planStore";
 import { useSettingsStore } from "../state/settingsStore";
+import GameData from "./GameData";
 import MachineDefaults from "./MachineDefaults";
 import { useDismiss } from "./useDismiss";
 import styles from "./Settings.module.css";
@@ -390,6 +391,8 @@ export default function Settings() {
             />,
           )}
         </section>
+
+        <GameData />
 
         <section aria-labelledby="settings-layout">
           <h2 id="settings-layout">{t("layout")}</h2>

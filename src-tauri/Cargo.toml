@@ -18,6 +18,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 designer-core = { path = "../crates/designer-core" }
 designer-share = { path = "../crates/designer-share" }
+game-data = { path = "../crates/game-data" }
 open = "5"
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"

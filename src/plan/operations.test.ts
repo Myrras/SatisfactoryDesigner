@@ -12,6 +12,7 @@ import {
   partAt,
   removeNodes,
   setLimit,
+  settlePorts,
   specialKind,
 } from "./operations";
 import { moveNodes } from "./layout";
@@ -93,9 +94,9 @@ test("special nodes take a part, spread it and become free again", () => {
   expect(partAt(p, recipes, port("b"), "out")).toBe("Ore");
   expect(link(p, "x", "b", "Recycle")).toBe(p);
 
-  p = disconnect(p, "in");
+  p = disconnect(p, recipes, "in");
   expect(partAt(p, recipes, port("a"), "in")).toBe("Ore");
-  p = disconnect(p, "ab");
+  p = disconnect(p, recipes, "ab");
   expect(partAt(p, recipes, port("a"), "in")).toBe("");
 });
 
@@ -103,9 +104,84 @@ test("removes nodes together with their connections", () => {
   let p = plan(made("Ore"), made("Plate"), made("Recycle"));
   p = link(p, "a", "Ore", "Plate");
   p = link(p, "b", "Plate", "Recycle");
-  p = removeNodes(p, new Set(["Ore"]));
+  p = removeNodes(p, recipes, new Set(["Ore"]));
   expect(p.nodes.map((n) => n.id)).toEqual(["Plate", "Recycle"]);
   expect(p.connections.map((c) => c.id)).toEqual(["b"]);
+});
+
+test("frees special nodes from the part of a connection that did not fit", () => {
+  let p = plan(made("Ore"), made("Recycle"), splurger("a"), splurger("b"));
+  p = link(p, "ab", "a", "b");
+  p = link(p, "in", "Ore", "a");
+  p = link(p, "in2", "Ore", "b");
+  // An update of the game: it made Slag when this was saved.
+  p = {
+    ...p,
+    connections: p.connections.map((c) => ({ ...c, part: "Slag" })),
+  };
+  // Another recipe still gives it that part.
+  p = disconnect(p, recipes, "in");
+  expect(p.connections.map((c) => c.part)).toEqual(["Slag", "Slag"]);
+  expect(link(p, "in", "Ore", "a")).toBe(p);
+
+  for (const freed of [
+    disconnect(p, recipes, "in2"),
+    removeNodes(p, recipes, new Set(["Ore"])),
+  ]) {
+    expect(freed.connections).toEqual([
+      { id: "ab", from: port("a"), to: port("b"), part: "" },
+    ]);
+  }
+  p = link(disconnect(p, recipes, "in2"), "in", "Ore", "a");
+  expect(p.connections.map((c) => c.part)).toEqual(["Ore", "Ore"]);
+});
+
+test("moves connections to the ports of a recipe that was not known", () => {
+  // An import numbers the parts by name: Plate, Rod.
+  const line = (id: string, to: string, p: number, part: string) => ({
+    id,
+    from: port("a"),
+    to: port(to, p),
+    part,
+  });
+  const p: Plan = {
+    ...plan(splurger("a"), made("Frame"), made("Plate")),
+    connections: [
+      line("plate", "Frame", 0, "Plate"),
+      line("rod", "Frame", 1, "Rod"),
+      line("gone", "Frame", 2, "Slag"),
+      line("any", "Frame", 3, ""),
+      line("known", "Plate", 1, "Ore"),
+    ],
+  };
+  const was = new Map([...recipes].filter(([name]) => name !== "Frame"));
+  const ports = (q: Plan) => q.connections.map((c) => c.to.port);
+  const settled = settlePorts(p, was, recipes);
+  expect(ports(settled)).toEqual([1, 0, 2, 3, 1]);
+  expect(settlePorts(settled, was, recipes)).toBe(settled);
+  // What a known recipe has changed is for the user to look at.
+  expect(settlePorts(p, recipes, recipes)).toBe(p);
+  expect(settlePorts(p, recipes, was)).toBe(p);
+
+  // Two that would become the same: one stays, and so does what goes there.
+  const twice = {
+    ...p,
+    connections: [
+      line("a", "Frame", 0, "Plate"),
+      line("b", "Frame", 2, "Plate"),
+      line("c", "Frame", 3, "Rod"),
+    ],
+  };
+  expect(ports(settlePorts(twice, was, recipes))).toEqual([1, 2, 0]);
+  const stuck = {
+    ...p,
+    connections: [
+      line("a", "Frame", 1, "Plate"),
+      line("b", "Frame", 0, "Plate"),
+      line("c", "Frame", 3, "Rod"),
+    ],
+  };
+  expect(settlePorts(stuck, was, recipes)).toBe(stuck);
 });
 
 test("finds the port of a new node that takes a part", () => {
