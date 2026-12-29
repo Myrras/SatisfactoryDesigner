@@ -657,6 +657,46 @@ test("tidies up the canvas as one step, but not in build mode", async () => {
   expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
 });
 
+test("shows the world map on the top level only, where nothing is tidied up", async () => {
+  const block = {
+    type: "outpost",
+    title: "Block",
+    blueprint: false,
+    inputs: 0,
+    outputs: 0,
+  } as const;
+  stored = {
+    ...emptyPlan,
+    nodes: [
+      node("block", block),
+      { ...node("ore", { type: "recipe", recipe: "Ore" }), parent: "block" },
+    ],
+  };
+  const pane = await canvas();
+  const map = () => document.querySelector('img[src$="World_Map.webp"]');
+  const toggle = () => screen.getByRole("button", { name: "World map" });
+  const tidy = () => screen.getByRole("button", { name: "Tidy up layout" });
+  expect(map()).not.toBeInTheDocument();
+  await userEvent.click(toggle());
+  expect(map()).toBeInTheDocument();
+  expect(calls("settings_save")[0][1]).toMatchObject({
+    settings: { worldMap: true },
+  });
+  expect(tidy()).toBeDisabled();
+
+  fireEvent.doubleClick(
+    pane.closest(".react-flow")!.querySelector('[data-id="block"]')!,
+  );
+  expect(map()).not.toBeInTheDocument();
+  expect(toggle()).toBeDisabled();
+  expect(tidy()).toBeEnabled();
+  await userEvent.keyboard("{Escape}");
+  expect(map()).toBeInTheDocument();
+  await userEvent.click(toggle());
+  expect(map()).not.toBeInTheDocument();
+  expect(tidy()).toBeEnabled();
+});
+
 test("spreads the canvas again when the layout changes as a whole", async () => {
   const [ore, plate] = oreAndPlate.nodes;
   stored = {

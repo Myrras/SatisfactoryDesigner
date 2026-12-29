@@ -71,6 +71,13 @@
   pointer-events: none;
 }
 
+/* On the map it needs a plain ground. */
+.hint[data-mapped] {
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--floor);
+  border-radius: var(--radius-md);
+}
+
 .box {
   position: absolute;
   z-index: 5;

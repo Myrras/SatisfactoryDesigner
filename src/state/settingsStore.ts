@@ -26,6 +26,7 @@ export const DEFAULTS: Settings = {
   connectionStyle: "curves",
   machineGrid: { on: false, x: 10, y: 10 },
   waypointGrid: { on: false, x: 10, y: 10 },
+  worldMap: false,
   numbers: {
     machine: TWO_DECIMALS,
     connection: TWO_DECIMALS,

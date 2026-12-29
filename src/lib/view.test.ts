@@ -5,6 +5,8 @@ import {
   extentOf,
   machineToPlan,
   machineToView,
+  MAP,
+  SCALE,
   spreadOf,
   toPlan,
   toView,
@@ -35,6 +37,28 @@ test("a machine grows about its middle", () => {
   const small = machineToView({ x: 0, y: 0 }, box, 1, 1);
   const large = machineToView({ x: 0, y: 0 }, box, 1.5, 1);
   expect([small.x - large.x, small.y - large.y]).toEqual([48, 27]);
+});
+
+test("a machine stays on its place on the map, whatever its size", () => {
+  const spot = (size: number, spread: number) => {
+    const corner = machineToView({ x: 420, y: -910 }, box, size, spread);
+    const map = toView(MAP, spread);
+    const side = MAP.side * SCALE * spread;
+    return [
+      (corner.x + (box.width / 2) * size - map.x) / side,
+      (corner.y + (box.height / 2) * size - map.y) / side,
+    ];
+  };
+  const [x, y] = spot(1, 1);
+  for (const [size, spread] of [
+    [0.9, 1],
+    [1.2, 1.1],
+    [2.1, 2.1],
+  ]) {
+    const now = spot(size, spread);
+    expect(now[0]).toBeCloseTo(x, 9);
+    expect(now[1]).toBeCloseTo(y, 9);
+  }
 });
 
 test("a canvas spreads no further than its closest machines need", () => {

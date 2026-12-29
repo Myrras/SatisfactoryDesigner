@@ -10,6 +10,13 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- World map: show the map of the game behind the top level of your factory, and drag
+  your outposts to where they are in the game. Turn it on with the button with the map,
+  or in the menu. While it is on, **Tidy up layout** is off there, so that everything
+  stays on its place.
+
 ## [0.2.3] - 2026-12-29
 
 ### Added

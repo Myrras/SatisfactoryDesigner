@@ -164,6 +164,46 @@ const OUTPOST = factory(
   ],
 );
 
+const place = (id, title, x, y, inputs, outputs) =>
+  node(id, x, y, { type: "outpost", title, blueprint: false, inputs, outputs });
+
+/** Outposts that still have to go to their place on the map. */
+const PLACES = factory(
+  [
+    place("iron", "Iron mine", -900, 1440, 0, 1),
+    place("copper", "Copper mine", -900, 1640, 0, 1),
+    place("base", "Main base", -420, 1530, 2, 1),
+    place("depot", "Storage", 60, 1530, 1, 0),
+    recipe("Iron Ore", 0, 0, { ...MINER, id: "ore", parent: "iron" }),
+    recipe("Iron Ingot", 200, 0, { id: "ingot", parent: "iron" }),
+    recipe("Copper Ore", 0, 0, { ...MINER, id: "ore2", parent: "copper" }),
+    recipe("Copper Ingot", 200, 0, { id: "ingot2", parent: "copper" }),
+    recipe("Iron Plate", 0, 0, { id: "plate", parent: "base" }),
+    recipe("Wire", 0, 120, { id: "wire", parent: "base" }),
+    recipe("Stitched Iron Plate", 200, 60, {
+      id: "rip",
+      limit: "4",
+      parent: "base",
+    }),
+    { ...storage(0, 0), parent: "depot" },
+  ],
+  [
+    ["ore > ingot", "Iron Ore"],
+    ["ingot > iron'", "Iron Ingot"],
+    ["iron > base", "Iron Ingot"],
+    ["ore2 > ingot2", "Copper Ore"],
+    ["ingot2 > copper'", "Copper Ingot"],
+    ["copper > base:1", "Copper Ingot"],
+    ["base' > plate", "Iron Ingot"],
+    ["base:1' > wire", "Copper Ingot"],
+    ["plate > rip", "Iron Plate"],
+    ["wire > rip:1", "Wire"],
+    ["rip > base'", "Reinforced Iron Plate"],
+    ["base > depot", "Reinforced Iron Plate"],
+    ["depot' > storage", "Reinforced Iron Plate"],
+  ],
+);
+
 const PROBLEMS = factory(
   [
     recipe("Iron Ore", 0, 40, { id: "ore", limit: "60", ppm: true }),
@@ -454,6 +494,27 @@ export const FILMS = {
       await page.say("Click the path at the top to go back");
       await page.click(await page.button("Factory"));
       await page.hold(1500);
+    },
+  },
+  "world-map": {
+    width: 1000,
+    height: 520,
+    scale: 1.2,
+    plan: PLACES,
+    run: async (page) => {
+      const bring = async (id, to) =>
+        page.drag([await page.machine(id), to]);
+      await page.hold(900);
+      await page.click(await page.button("World map"));
+      await page.say("Drag the outposts to where they are in the game");
+      await page.hold(900);
+      await bring("copper", [270, 420]);
+      await bring("iron", [130, 130]);
+      await bring("base", [560, 330]);
+      await bring("depot", [840, 220]);
+      await page.say("");
+      await page.move([700, 480]);
+      await page.hold(2000);
     },
   },
   tidy: {

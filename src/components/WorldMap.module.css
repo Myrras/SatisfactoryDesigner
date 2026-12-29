@@ -1,0 +1,8 @@
+/* Under the lines, and faint, so that those and the machines stand out. */
+.map {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  opacity: 0.5;
+  pointer-events: none;
+}
