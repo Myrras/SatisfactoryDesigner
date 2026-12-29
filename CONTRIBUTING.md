@@ -36,6 +36,10 @@ signing identity. Create the gitignored `src-tauri/tauri.dev-signed.conf.json`
 
 `just` lists all recipes.
 
+After a change that users can see, check the README and its pictures and films, and
+update them in the same pull request: `just readme-media [name...]` makes them again.
+It needs Google Chrome and ffmpeg.
+
 ## Layout
 
 - `crates/designer-core/`: game data, plans, import, summary.
@@ -47,6 +51,7 @@ signing identity. Create the gitignored `src-tauri/tauri.dev-signed.conf.json`
 - `game/`: game data and icons.
 - `schema/`: JSON Schema of the export format.
 - `docs/media/`: pictures and films of the README, with made-up factories.
+- `scripts/readme-media/`: makes those pictures and films.
 
 ## File format
 
