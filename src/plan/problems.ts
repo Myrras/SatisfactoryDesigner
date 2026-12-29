@@ -9,6 +9,7 @@ export type Level = "error" | "warning" | "info";
 export const LEVELS = {
   unknownRecipe: "error",
   unknownSetting: "error",
+  wrongPart: "error",
   invalidLimit: "error",
   unsolved: "error",
   negative: "error",

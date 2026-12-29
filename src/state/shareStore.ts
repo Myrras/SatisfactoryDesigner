@@ -131,12 +131,7 @@ const decode = (body: Uint8Array): unknown =>
   JSON.parse(new TextDecoder().decode(body));
 
 /** The same on both sides if the numbers will be too. */
-async function gameData() {
-  const { list } = useRecipeStore.getState();
-  const text = encode([list?.recipes, list?.machines]);
-  const hash = await crypto.subtle.digest("SHA-256", text);
-  return Array.from(new Uint8Array(hash), (b) => b.toString(16)).join(" ");
-}
+const gameData = () => useRecipeStore.getState().list?.fingerprint;
 
 /** Whether the own plan is on disk, before anything takes its place. */
 async function keepOwn() {
@@ -325,9 +320,7 @@ async function receive(at: Live, message: Uint8Array) {
   const inside = at.host || !!at.own;
   if (message[0] === HELLO) {
     const { data, draws } = decode(body) as Record<string, unknown>;
-    const same = data === (await gameData());
-    if (!same) return finish(at, "gameData");
-    if (live !== at) return;
+    if (data !== gameData()) return finish(at, "gameData");
     at.ready = true;
     set({ blind: draws !== true });
     if (inside) {
@@ -385,7 +378,7 @@ async function run(at: Live) {
           at.heard = { since: Date.now(), count: 0 };
           useDrawStore.setState({ friend: [] });
           set({ reason: null });
-          post(at, HELLO, encode({ data: await gameData(), draws: true }));
+          post(at, HELLO, encode({ data: gameData(), draws: true }));
           break;
         case "lost":
           at.ready = false;
@@ -412,6 +405,11 @@ async function run(at: Live) {
 
 async function begin(host: boolean, connect: () => Promise<Invite | null>) {
   if (live) return;
+  // The friend compares them once, when the two connect.
+  if (useRecipeStore.getState().changing) {
+    set({ reason: "loading" });
+    return;
+  }
   const { view, plan } = usePlanStore.getState();
   const at: Live = {
     host,

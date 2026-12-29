@@ -1,6 +1,7 @@
 //! The IPC-facing error type.
 
 use designer_share::ShareError;
+use game_data::LoadError;
 use serde::Serialize;
 
 use designer_core::{calc::CalcError, plan::PlanError, storage::StorageError, DataError};
@@ -40,6 +41,17 @@ impl From<PlanError> for IpcError {
 impl From<DataError> for IpcError {
     fn from(err: DataError) -> Self {
         Self::new("invalidData", err.to_string())
+    }
+}
+
+impl From<LoadError> for IpcError {
+    fn from(err: LoadError) -> Self {
+        // It can quote a file that may hold anything.
+        let message = err.to_string().chars().take(200).collect::<String>();
+        match err {
+            LoadError::Io(_) => Self::new("io", message),
+            LoadError::Docs(_) => Self::new("docs", message),
+        }
     }
 }
 

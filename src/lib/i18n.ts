@@ -99,6 +99,19 @@ export const ENGLISH = {
   friendInside: "Friend is inside",
   friendThere: "Your friend is there, or in another outpost from there",
   Full: "Full",
+  gameData: "Game data",
+  "gameData.broken":
+    "The game data from your own game could not be read, so the app uses its built-in data. Load them again in the settings.",
+  "gameData.builtIn": "In use: the data built into the app.",
+  "gameData.docs":
+    "This is not the file en-US.json of the game, or this version of the app cannot read it. Nothing has changed.",
+  "gameData.failed": "The game data could not be changed.",
+  "gameData.help":
+    "After an update of the game you can load its new recipes yourself. Choose the file en-US.json, in the folder CommunityResources, Docs of the game.",
+  "gameData.load": "Load from your game…",
+  "gameData.own": "In use: the data from your own game, loaded on {date}.",
+  "gameData.reset": "Back to built-in data",
+  "gameData.sharing": "You can change this once you stop sharing.",
   general: "General",
   "grid.machines": "Machines snap to a grid",
   "grid.waypoints": "Waypoints snap to a grid",
@@ -240,6 +253,7 @@ export const ENGLISH = {
   "problem.unknownRecipe": "Unknown recipe",
   "problem.unknownSetting": "Unknown machine setting",
   "problem.unlimited": "No limit",
+  "problem.wrongPart": "Connection does not fit",
   problems: "Problems",
   problemsInside: "Problems inside",
   problemsInsideHelp:
@@ -276,7 +290,7 @@ export const ENGLISH = {
   "share.full":
     "Someone else has already joined this factory. There is room for one.",
   "share.gameData":
-    "The two apps have different game data, so the numbers would not be the same. Use the same version of the app.",
+    "The two apps have different game data, so the numbers would not be the same. Use the same version of the app, and the same game data in the settings.",
   "share.guestHelp":
     "This is your friend’s factory. Your own is saved, and comes back when you leave.",
   "share.joinHelp":
@@ -284,6 +298,7 @@ export const ENGLISH = {
   "share.joining": "Connecting…",
   "share.joinTitle": "Join a friend",
   "share.keep": "Keep a copy of the shared factory",
+  "share.loading": "Game data are being loaded. Try again when that is done.",
   "share.local":
     "The public relays cannot be reached, so your friend can only join from the same network.",
   "share.lost":
@@ -387,6 +402,10 @@ export const ENGLISH = {
   wholeMachines: "Whole machines",
   "wholeMachines.help":
     "Uses a whole number of machines, and lowers the clock speed to match.",
+  wrongPartHelp:
+    "This connection carries {part}, but “{name}” has {own} at that port, so the numbers leave it out. Right-click the connection to delete it, and connect the right parts.",
+  wrongPortHelp:
+    "This connection carries {part}, but “{name}” has no such port, so the numbers leave it out. Right-click the connection to delete it.",
 };
 
 /** The names the game uses now; the keys are what saved factories have. */

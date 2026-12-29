@@ -1,6 +1,6 @@
 {
   "ci": {
-    "windows-test-scope": "-p designer-core -p designer-solver -p designer-share"
+    "windows-test-scope": "-p designer-core -p designer-solver -p designer-share -p game-data"
   },
   "release": {
     "title-prefix": "Satisfactory Designer"

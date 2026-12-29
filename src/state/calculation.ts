@@ -12,7 +12,6 @@ const LAYOUT = new Set([
   "x",
   "y",
   "title",
-  "part",
   "waypoints",
   "inputOrder",
   "outputOrder",

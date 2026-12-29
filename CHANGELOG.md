@@ -12,15 +12,25 @@ request adds its entry under `## [Unreleased]`.
 
 ### Added
 
+- Load the game data from your own game, under Settings, Game data. After an update
+  of the game you can use its new recipes without waiting for a new version of the
+  app. Factories keep machines whose recipe is gone, and you can always go back to
+  the built-in data. In the open factory, an imported machine that the app did not
+  know gets its connections at the right ports.
 - See where your friend is while you share: the outpost your friend is inside of is
   marked with their pointer, also from further up, and so is the way there in the
   path at the top left. **Go to your friend** in the share panel takes you there.
 - Draw on the canvas, with undo and clear. While you share, your friend sees it as
   you draw, on the same outpost. Drawings are not saved with the factory. Both need
-  this version; with an older one the app tells you, and the rest works as before.
+  this version; with an older one the app tells you.
 
 ### Changed
 
+- A connection that no longer fits its recipe, because an update of the game changed
+  the parts, is marked as a problem and left out of the numbers. Before, it counted
+  as if nothing had changed.
+- Sharing a factory needs the same game data on both sides, power and sink points
+  included.
 - You and your friend each have a colour that is the same on both screens: blue for
   who shares, purple for who joins.
 

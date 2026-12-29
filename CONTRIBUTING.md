@@ -41,7 +41,7 @@ signing identity. Create the gitignored `src-tauri/tauri.dev-signed.conf.json`
 - `crates/designer-core/`: game data, plans, import, summary.
 - `crates/designer-solver/`: exact material flow in a factory.
 - `crates/designer-share/`: encrypted connection for sharing a factory.
-- `crates/game-data/`: developer tool that makes the game data.
+- `crates/game-data/`: makes the game data, for `game/` and from the game of a user.
 - `src-tauri/`: Tauri shell, a thin IPC adapter.
 - `src/`: React frontend.
 - `game/`: game data and icons.
