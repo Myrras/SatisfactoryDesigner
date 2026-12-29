@@ -193,6 +193,89 @@ export const ENGLISH = {
   "number.title": "Numbers",
   "number.up": "Up",
   openFailed: "Could not open your factory",
+  optimiser: "Optimiser",
+  "optimiser.about":
+    "Choose what you want to make. You get the best factory for it, ready to place on the canvas.",
+  "optimiser.addPart": "Add a part",
+  "optimiser.addProduct": "Add a product",
+  "optimiser.all": "All",
+  "optimiser.alternates": "Alternate recipes",
+  "optimiser.as": "Place it as",
+  "optimiser.available": "Resources per minute",
+  "optimiser.available.help":
+    "What you leave empty is not used. Water is there without limit, unless you enter one.",
+  "optimiser.avoid": "Avoid",
+  "optimiser.avoid.help":
+    "These are not used or made at all. Avoid Crude Oil, for example, to go without everything that needs it.",
+  "optimiser.byAvailable": "From available resources",
+  "optimiser.byRates": "Amounts per minute",
+  "optimiser.clock": "Highest clock speed %",
+  "optimiser.decimals": "Most decimals",
+  "optimiser.elsewhere": "Made elsewhere",
+  "optimiser.elsewhere.help":
+    "Parts you bring in from another factory, and how many per minute there are at most.",
+  "optimiser.error": "It did not work",
+  "optimiser.error.damagedSave": "This save is damaged, or not complete.",
+  "optimiser.error.noRecipes":
+    "No recipes were found in this save. The game may have changed how it saves them; tick your recipes in the list instead.",
+  "optimiser.error.notASave":
+    "This is not a save of Satisfactory 1.0 or later.",
+  "optimiser.fewestMachines": "Fewest machines",
+  "optimiser.fewestResources": "Fewest resources",
+  "optimiser.import": "Import from your save",
+  "optimiser.import.help":
+    "Your save is a .sav file. Only the unlocked recipes are read from it, and it is not changed.",
+  "optimiser.impossible":
+    "{part} cannot be made with these choices. It takes this:",
+  "optimiser.impossible.always": "{part} cannot be made with these choices.",
+  "optimiser.importing": "Reading your save",
+  "optimiser.leastPower": "Least power",
+  "optimiser.left": "Also makes",
+  "optimiser.left.fluid":
+    "No AWESOME Sink takes this. Use it somewhere, or the factory stops when it is full.",
+  "optimiser.left.solid": "Use it somewhere, or put it in an AWESOME Sink.",
+  "optimiser.limits": "Limits",
+  "optimiser.makes": "Makes",
+  "optimiser.need.alternate":
+    "The alternate recipe “{name}”, which is not unlocked",
+  "optimiser.need.avoided": "{name}, which you avoid",
+  "optimiser.need.resource":
+    "{name}, which is not among the available resources",
+  "optimiser.need.supply":
+    "{name}, which no machine makes. Add it under “Made elsewhere” if you have it.",
+  "optimiser.need.tier": "The recipe “{name}”, which is of a higher tier",
+  "optimiser.needs": "Needs",
+  "optimiser.noLimit": "No limit",
+  "optimiser.notCounted":
+    "Rare resources count for more, and water for nothing. The machines and power to extract resources are not included.",
+  "optimiser.nothing":
+    "Rounded down nothing is left. The least that fits these decimals is {least} per minute.",
+  "optimiser.onlyUnlocked": "Only unlocked",
+  "optimiser.over": "More than there is",
+  "optimiser.place": "Place on the canvas",
+  "optimiser.rates": "How many of each per minute, such as 60 or 7.5.",
+  "optimiser.recipes": "Recipes",
+  "optimiser.round": "Round off the products",
+  "optimiser.round.down": "Down (fewer)",
+  "optimiser.round.help":
+    "Goes to the nearest amounts that end within these decimals for all products at once: 2.25 can stay, 0.333… cannot. The proportions stay the same.",
+  "optimiser.round.off": "No",
+  "optimiser.round.up": "Up (more)",
+  "optimiser.run": "Design the factory",
+  "optimiser.running": "Looking for the best factory…",
+  "optimiser.share": "parts",
+  "optimiser.shares":
+    "The proportions between them: 2 and 1 makes twice as many of the first.",
+  "optimiser.short":
+    "There is enough for {percent}% of this. These have a limit: {parts}.",
+  "optimiser.tickAll": "All",
+  "optimiser.tickNone": "None",
+  "optimiser.tier": "Highest tier",
+  "optimiser.unlimited":
+    "Nothing limits how much can be made. Enter an amount for one of the resources.",
+  "optimiser.unlocked": "Unlocked",
+  "optimiser.what": "What to make",
+  "optimiser.with": "What to use",
   otherMachines: "Other machines",
   Outpost: "Outpost",
   "outpost.about":

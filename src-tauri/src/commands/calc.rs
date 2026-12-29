@@ -23,7 +23,7 @@ pub struct Running(Mutex<Arc<AtomicBool>>);
 
 impl Running {
     /// Cancels it, and returns what cancels the next one.
-    fn replace(&self) -> Arc<AtomicBool> {
+    pub(super) fn replace(&self) -> Arc<AtomicBool> {
         let next = Arc::<AtomicBool>::default();
         let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         mem::replace(&mut *last, Arc::clone(&next)).store(true, Ordering::Relaxed);

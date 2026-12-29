@@ -468,7 +468,7 @@ fn ports(kind: &NodeKind) -> Vec<Port> {
 
 /// The machine of a node, as the calculation takes it.
 pub(crate) struct Built<'a> {
-    node: Node,
+    pub(crate) node: Node,
     /// What is shown when there is one of it.
     pub(crate) shown: Q,
     /// That is parts per minute.

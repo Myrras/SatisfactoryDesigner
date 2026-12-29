@@ -41,6 +41,7 @@ export const DEFAULTS: Settings = {
   highlightNonMatching: true,
   summary: { open: false, scope: "everything" },
   machines: {},
+  alternates: [],
 };
 
 const inUse = ({ language }: Settings) =>

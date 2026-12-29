@@ -12,10 +12,13 @@ import { listen } from "@tauri-apps/api/event";
 import type { CalcResult, Plan } from "../plan/types";
 import type {
   Backup,
+  Catalogue,
   Imported,
   Invite,
   IpcError,
   LoadedPlan,
+  OptimiseRequest,
+  Outcome,
   RecipeList,
   Selection,
   Settings,
@@ -86,6 +89,24 @@ export function planSummary(
   selection: Selection,
 ): Promise<Summary> {
   return invoke("plan_summary", { plan, result, selection });
+}
+
+export function optimiseCatalogue(): Promise<Catalogue> {
+  return invoke("optimise_catalogue");
+}
+
+/** Fails with kind `"cancelled"` when another call or a stop overtakes it. */
+export function optimise(request: OptimiseRequest): Promise<Outcome> {
+  return invoke("optimise", { request });
+}
+
+export function optimiseStop(): Promise<void> {
+  return invoke("optimise_stop");
+}
+
+/** The unlocked alternate recipes in a save; `null` when the dialog was cancelled. */
+export function unlockedImport(): Promise<string[] | null> {
+  return invoke("unlocked_import");
 }
 
 export function planLoad(): Promise<LoadedPlan> {
