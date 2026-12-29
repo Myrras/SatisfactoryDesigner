@@ -12,8 +12,6 @@ request adds its entry under `## [Unreleased]`.
 
 ### Added
 
-- Save a picture of your factory, or of the outpost you have open, as a PNG to
-  share, with **Export picture** in the menu.
 - See where your friend is while you share: the outpost your friend is inside of is
   marked with their pointer, also from further up, and so is the way there in the
   path at the top left. **Go to your friend** in the share panel takes you there.
@@ -25,6 +23,13 @@ request adds its entry under `## [Unreleased]`.
 
 - You and your friend each have a colour that is the same on both screens: blue for
   who shares, purple for who joins.
+
+## [0.2.1] - 2026-12-29
+
+### Added
+
+- Save a picture of your factory, or of the outpost you have open, as a PNG to
+  share, with **Export picture** in the menu.
 
 ## [0.2.0] - 2026-12-29
 
