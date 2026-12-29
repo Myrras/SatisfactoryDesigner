@@ -204,6 +204,7 @@ export const ENGLISH = {
   "parts.supplied": "Supplied",
   "parts.supplied.hover": "Comes from machines outside this scope",
   path: "Path",
+  picture: "Export picture",
   perMinute: "Parts per minute",
   "perMinute.short": "/min",
   portUnused: "Nothing is connected to this port, inside or outside.",

@@ -3,6 +3,7 @@ import { create } from "zustand";
 import {
   backupList,
   backupRead,
+  pictureExport,
   planExport,
   planImport,
   planLoad,
@@ -43,6 +44,8 @@ interface FileState {
   save: () => Promise<void>;
   /** Left out it is the open plan. */
   exportFile: (plan?: Plan) => Promise<void>;
+  /** Saves the PNG that `draw` makes. */
+  exportPicture: (draw: () => Promise<Blob>) => Promise<void>;
   /** Both resolve to whether the plan was replaced. */
   importFile: () => Promise<boolean>;
   importBackup: (name: string) => Promise<boolean>;
@@ -140,6 +143,15 @@ export const useFileStore = create<FileState>((set, get) => {
     exportFile: async (plan = usePlanStore.getState().plan) => {
       try {
         await planExport(plan);
+      } catch (e) {
+        fail(t("exportFailed"), e);
+      }
+    },
+
+    exportPicture: async (draw) => {
+      try {
+        const png = await (await draw()).arrayBuffer();
+        await pictureExport(new Uint8Array(png));
       } catch (e) {
         fail(t("exportFailed"), e);
       }

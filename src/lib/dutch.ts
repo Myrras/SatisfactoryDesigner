@@ -205,6 +205,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "parts.supplied": "Aangevoerd",
   "parts.supplied.hover": "Komt van machines buiten dit bereik",
   path: "Pad",
+  picture: "Afbeelding exporteren",
   perMinute: "Onderdelen per minuut",
   "perMinute.short": "/min",
   portUnused: "Op deze poort is niets aangesloten, binnen noch buiten.",

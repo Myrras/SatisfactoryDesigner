@@ -95,6 +95,11 @@ export function planExport(plan: Plan): Promise<void> {
   return invoke("plan_export", { plan });
 }
 
+/** Asks where to save it. */
+export function pictureExport(png: Uint8Array): Promise<void> {
+  return invoke("picture_export", png);
+}
+
 /** `null` when the dialog was cancelled. */
 export function planImport(): Promise<Imported | null> {
   return invoke("plan_import");

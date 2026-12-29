@@ -216,7 +216,7 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
       </div>
       {data.problem && <ProblemMark {...data.problem} />}
       {!!built?.all && (
-        <span className={styles.check}>
+        <span className={styles.check} data-editing>
           {done && <Glyph name="tick" />}
           {data.outpost && `${built.built}/${built.all}`}
         </span>
@@ -224,6 +224,7 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
       {!!built?.all && data.outpost && (
         <progress
           className={styles.progress}
+          data-editing
           aria-hidden
           max={built.all}
           value={built.built}

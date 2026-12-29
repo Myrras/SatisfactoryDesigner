@@ -11,7 +11,10 @@ use designer_core::{
     plan::Plan,
     storage::{self, Backup, Loaded, StorageError},
 };
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{
+    ipc::{InvokeBody, Request},
+    AppHandle, Manager, State, WebviewWindow,
+};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 
 use super::game_data;
@@ -93,6 +96,28 @@ pub async fn plan_export(
             .into_path()
             .map_err(|e| IpcError::new("io", e.to_string()))?;
         storage::write_plan(&path, &plan)?;
+    }
+    Ok(())
+}
+
+/// A picture of the factory, made by the webview: the bytes of a PNG.
+#[tauri::command]
+pub async fn picture_export(
+    app: AppHandle,
+    window: WebviewWindow,
+    request: Request<'_>,
+) -> Result<(), IpcError> {
+    let InvokeBody::Raw(png) = request.body() else {
+        return Err(IpcError::new("internal", "a picture is bytes"));
+    };
+    let chosen = dialog(&app, &window, &["png"])
+        .set_file_name("factory.png")
+        .blocking_save_file();
+    if let Some(path) = chosen {
+        let path = path
+            .into_path()
+            .map_err(|e| IpcError::new("io", e.to_string()))?;
+        std::fs::write(&path, png).map_err(StorageError::from)?;
     }
     Ok(())
 }

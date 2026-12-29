@@ -10,6 +10,11 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Save a picture of your factory, or of the outpost you have open, as a PNG to
+  share, with **Export picture** in the menu.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added

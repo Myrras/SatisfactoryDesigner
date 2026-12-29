@@ -38,6 +38,10 @@ vi.mock("@tauri-apps/api/event", () => ({
   },
 }));
 vi.mock("./lib/log", () => ({ logErr: vi.fn() }));
+// jsdom draws nothing.
+vi.mock("./lib/picture", () => ({
+  picture: async () => new Blob(["PNG"]),
+}));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.1.0" }));
 /** What GitHub answers; offline if nothing. */
 let release: string | null;
@@ -554,6 +558,23 @@ test("works by keyboard and disables what cannot act", async () => {
   await userEvent.keyboard("{Escape}");
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(button).toHaveFocus();
+});
+
+test("hands a picture of the canvas to the backend to save", async () => {
+  stored = oreAndPlate;
+  await canvas();
+  await menu("Export picture…");
+  await vi.waitFor(() => expect(calls("picture_export")).toHaveLength(1));
+  const [, png] = calls("picture_export")[0];
+  expect(new TextDecoder().decode(png as Uint8Array)).toBe("PNG");
+});
+
+test("has no picture to export of an empty canvas", async () => {
+  await canvas();
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  expect(
+    screen.getByRole("menuitem", { name: "Export picture…" }),
+  ).toBeDisabled();
 });
 
 test("changes settings at once, for the canvas and the backend", async () => {
@@ -1309,5 +1330,5 @@ test("gives a guest nothing to save or import", async () => {
     expect(item(name)).toBeDisabled();
   }
   expect(item(/^Undo/)).toBeEnabled();
-  expect(item(/^Export/)).toBeEnabled();
+  expect(item(/^Export…/)).toBeEnabled();
 });

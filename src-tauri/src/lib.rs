@@ -54,6 +54,7 @@ pub fn run() {
             commands::plan::plan_save,
             commands::plan::plan_export,
             commands::plan::plan_import,
+            commands::plan::picture_export,
             commands::plan::backup_list,
             commands::plan::backup_read,
             commands::share::share_start,
