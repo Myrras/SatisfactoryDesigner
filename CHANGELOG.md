@@ -10,15 +10,10 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
-## [0.1.2] - 2026-12-29
-
 ### Added
 
 - Sliders for the size of factories and of waypoints, next to the one for icons,
   under Settings, General. Icons on the canvas can grow along with the factories.
-- Tidy up the layout of a factory or outpost with one click: the machines go in
-  columns, so that their lines cross as little as possible. One undo brings the old
-  layout back.
 
 ### Changed
 
@@ -28,6 +23,14 @@ request adds its entry under `## [Unreleased]`.
 - Zoomed out, a factory shows large icons of what goes in and what it makes, with
   the number of machines clearly below its own icon. This starts sooner, and the
   name stays above them for as long as you can read it.
+
+## [0.1.2] - 2026-12-29
+
+### Added
+
+- Tidy up the layout of a factory or outpost with one click: the machines go in
+  columns, so that their lines cross as little as possible. One undo brings the old
+  layout back.
 
 ## [0.1.1] - 2026-12-29
 
