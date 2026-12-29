@@ -258,6 +258,7 @@ ${icons.css}
 * { box-shadow: none !important; }
 .react-flow__handle { outline: 2px solid var(--casing); }
 [data-connection] { outline: 1px solid var(--casing); }
+[data-connection][data-misfit] { outline: 4px solid var(--danger); }
 body {
   overflow: hidden;
   background:
