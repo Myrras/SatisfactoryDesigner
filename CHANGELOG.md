@@ -19,6 +19,9 @@ request adds its entry under `## [Unreleased]`.
 
 ### Changed
 
+- A connection that no longer fits its recipe, because an update of the game changed
+  the parts, is marked as a problem and left out of the numbers. Before, it counted
+  as if nothing had changed.
 - Sharing a factory needs the same game data on both sides, power and sink points
   included.
 

@@ -120,6 +120,8 @@ export interface Issue {
   kind:
     | "unknownRecipe"
     | "unknownSetting"
+    /** The recipe has another part at `port`, or no such port. */
+    | "wrongPart"
     | "unsolved"
     | "blueprint"
     | "unconnected"
@@ -133,7 +135,7 @@ export interface Issue {
   nodes: string[];
   /** Those that have the same problem. */
   connections: string[];
-  /** The one that blocks or holds back. */
+  /** The one that blocks, holds back or does not fit. */
   port?: { output: boolean; port: number };
 }
 

@@ -13,17 +13,14 @@ export default function GameData() {
   const t = useT();
   const language = useSettingsStore((s) => s.language);
   const sharing = useShareStore((s) => s.status !== "off");
-  const { list, change } = useRecipeStore();
-  const [busy, setBusy] = useState(false);
+  const { list, changing, change } = useRecipeStore();
   const [error, setError] = useState<IpcError | null>(null);
   if (!list) return null;
   const { gameData } = list;
 
   const run = async (to: "own" | "builtIn") => {
-    setBusy(true);
     setError(null);
     setError(await change(to));
-    setBusy(false);
   };
   const reason = error?.kind === "docs" ? "gameData.docs" : "gameData.failed";
 
@@ -43,14 +40,14 @@ export default function GameData() {
       <div className={styles.apply}>
         <button
           type="button"
-          disabled={busy || sharing}
+          disabled={changing || sharing}
           onClick={() => void run("own")}
         >
           {t("gameData.load")}
         </button>
         <button
           type="button"
-          disabled={busy || sharing || gameData.source === "builtIn"}
+          disabled={changing || sharing || gameData.source === "builtIn"}
           onClick={() => void run("builtIn")}
         >
           {t("gameData.reset")}

@@ -563,15 +563,9 @@ impl<'a> Converter<'a> {
         });
 
         let recipes: Vec<Recipe> = self.recipes.into_iter().map(|(_, r)| r).collect();
-        for names in [
-            recipes.iter().map(|r| &r.name).collect::<Vec<_>>(),
-            parts.iter().map(|p| &p.name).collect(),
-        ] {
-            let mut seen = HashSet::new();
-            if let Some(twice) = names.into_iter().find(|name| !seen.insert(*name)) {
-                return Err(format!("\"{twice}\" is there twice: add it to NAMES"));
-            }
-        }
+        no_doubles(self.machines.iter().map(|(_, m)| &m.name))?;
+        no_doubles(parts.iter().map(|p| &p.name))?;
+        no_doubles(recipes.iter().map(|r| &r.name))?;
         Ok(GameData {
             machines: self.machines.into_iter().map(|(_, m)| m).collect(),
             multi_machines,
@@ -583,4 +577,26 @@ impl<'a> Converter<'a> {
 
 fn write_tier((tier, step): Tier) -> String {
     format!("{tier}-{step}")
+}
+
+/// Plans know everything by its name.
+fn no_doubles<'a>(mut names: impl Iterator<Item = &'a String>) -> Result<()> {
+    let mut seen = HashSet::new();
+    match names.find(|name| !seen.insert(*name)) {
+        Some(twice) => Err(format!("\"{twice}\" is there twice: add it to NAMES")),
+        None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refuses_a_name_that_is_there_twice() {
+        let names = ["Smelter", "Foundry", "Smelter"].map(str::to_owned);
+        assert!(no_doubles(names[..2].iter()).is_ok());
+        let error = no_doubles(names.iter()).unwrap_err();
+        assert!(error.starts_with("\"Smelter\" is there twice"));
+    }
 }

@@ -242,6 +242,8 @@ struct Draft {
     unknown: Vec<usize>,
     /// Plan nodes that run without a connection on their ports.
     optional: HashSet<usize>,
+    /// Of the connections that are left out.
+    misfits: Vec<Issue>,
 }
 
 /// A node that passes on whatever it gets.
@@ -315,6 +317,12 @@ impl Draft {
                 draft.ports.get(&(index[end.node.as_str()], port)).copied()
             };
             let connection = &plan.connections[c];
+            let nodes = [&connection.from, &connection.to];
+            let nodes = nodes.map(|end| &plan.nodes[index[end.node.as_str()]]);
+            if let Some(issue) = issues::misfit(connection, nodes, data) {
+                draft.misfits.push(issue);
+                continue;
+            }
             let ends = (end(&connection.from, true), end(&connection.to, false));
             if let (Some(from), Some(to)) = ends {
                 draft.edges.push(Edge { from, to });

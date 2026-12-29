@@ -835,7 +835,12 @@ function Graph({
   const troubles = new Map<string, Problem[]>();
   /** Per connection. */
   const reasons = new Map<string, string>();
+  /** The connections that no longer fit a recipe, which nothing goes through. */
+  const misfits = new Set<string>();
   for (const problem of problems) {
+    if (problem.kind === "wrongPart") {
+      problem.connections.forEach((id) => misfits.add(id));
+    }
     for (const id of problem.nodes) {
       troubles.set(id, [...(troubles.get(id) ?? []), problem]);
     }
@@ -952,14 +957,15 @@ function Graph({
 
   const ports = (node: PlanNode, side: Side) => {
     const end = side === "in" ? "to" : "from";
-    // A recipe that the game data lacks, from an import: the ports that
-    // something is connected to.
     const { kind } = node;
-    const unknown = kind.type === "recipe" && !recipes.has(kind.recipe);
+    const count = portCount(kind, recipes, side);
+    // What is connected to ports that the recipe does not have, or no longer:
+    // without a port the line would not show. All of them if the game data lack
+    // the recipe, as after an import.
     const used = new Map(
-      unknown
+      kind.type === "recipe"
         ? plan.connections
-            .filter((c) => c[end].node === node.id)
+            .filter((c) => c[end].node === node.id && c[end].port >= count)
             .map((c) => [c[end].port, c.part])
         : [],
     );
@@ -967,16 +973,22 @@ function Graph({
     const copy =
       node.id === level && node.kind.type === "outpost" && node.kind.blueprint;
     // Listed, not counted: a file can name any port number.
-    const order = unknown
-      ? [...used.keys()].sort((a, b) => a - b)
-      : portOrder(node, side, portCount(kind, recipes, side));
+    const order = [
+      ...portOrder(node, side, count),
+      ...[...used.keys()].sort((a, b) => a - b),
+    ];
     return order.map((port) => {
       const ref = { node: node.id, port };
       const key = `${node.id}:${side}:${port}`;
       const connected =
         optional(key) ||
         plan.connections.some(
-          ({ [end]: c }) => c.node === node.id && c.port === port && !c.inside,
+          ({ id, [end]: c }) =>
+            c.node === node.id &&
+            c.port === port &&
+            !c.inside &&
+            // What the port needs shows beside it, unless there is no port.
+            (used.has(port) || !misfits.has(id)),
         );
       const total = copy ? undefined : amount("ports", key);
       return {
@@ -1114,6 +1126,7 @@ function Graph({
       waypoints: (c.waypoints ?? []).map(toView),
       selected: selected.has(c.from.node) || selected.has(c.to.node),
       highlighted: goal?.id === c.id,
+      misfit: misfits.has(c.id),
       built: building ? !!c.built : undefined,
       crowded: shown.length > CROWDED,
     },

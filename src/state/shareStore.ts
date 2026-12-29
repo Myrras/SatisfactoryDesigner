@@ -319,6 +319,11 @@ async function run(at: Live) {
 
 async function begin(host: boolean, connect: () => Promise<Invite | null>) {
   if (live) return;
+  // The friend compares them once, when the two connect.
+  if (useRecipeStore.getState().changing) {
+    set({ reason: "loading" });
+    return;
+  }
   const { view, plan } = usePlanStore.getState();
   const at: Live = {
     host,

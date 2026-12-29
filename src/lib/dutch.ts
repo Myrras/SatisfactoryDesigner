@@ -246,6 +246,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "problem.unknownRecipe": "Onbekend recept",
   "problem.unknownSetting": "Onbekende machine-instelling",
   "problem.unlimited": "Geen limiet",
+  "problem.wrongPart": "Verbinding past niet",
   problems: "Problemen",
   problemsInside: "Problemen binnenin",
   problemsInsideHelp:
@@ -290,6 +291,8 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "share.joining": "Verbinden…",
   "share.joinTitle": "Meedoen met een vriend",
   "share.keep": "Een kopie van de gedeelde fabriek bewaren",
+  "share.loading":
+    "Er worden spelgegevens geladen. Probeer het opnieuw als dat klaar is.",
   "share.local":
     "De openbare relays zijn niet bereikbaar, dus je vriend kan alleen meedoen vanaf hetzelfde netwerk.",
   "share.lost":
@@ -391,4 +394,8 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   wholeMachines: "Hele machines",
   "wholeMachines.help":
     "Gebruikt een heel aantal machines en verlaagt de kloksnelheid daarop.",
+  wrongPartHelp:
+    "Deze verbinding vervoert {part}, maar “{name}” heeft {own} op die poort, dus de getallen laten die weg. Klik met rechts op de verbinding om die te verwijderen, en verbind de juiste onderdelen.",
+  wrongPortHelp:
+    "Deze verbinding vervoert {part}, maar “{name}” heeft zo'n poort niet, dus de getallen laten die weg. Klik met rechts op de verbinding om die te verwijderen.",
 };

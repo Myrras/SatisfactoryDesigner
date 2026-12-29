@@ -668,6 +668,25 @@ test("takes the game data from the own game, and back", async () => {
   expect(section.getByRole("status")).toHaveTextContent("built into the app");
   expect(calls("plan_calculate")).toHaveLength(3);
 
+  // One at a time, and no friend joins on numbers that are about to go.
+  let done = (_: null) => {};
+  loading = () => new Promise((resolve) => (done = resolve));
+  await userEvent.click(button(/^Load from your game/));
+  expect(button(/^Load from your game/)).toBeDisabled();
+  for (const share of [
+    () => useShareStore.getState().start(),
+    () => useShareStore.getState().join("code"),
+  ]) {
+    await act(share);
+    expect(useShareStore.getState()).toMatchObject({
+      status: "off",
+      reason: "loading",
+    });
+  }
+  expect([...calls("share_start"), ...calls("share_join")]).toEqual([]);
+  await act(async () => done(null));
+  expect(button(/^Load from your game/)).toBeEnabled();
+
   // The friend would keep the old numbers.
   act(() => useShareStore.setState({ status: "waiting" }));
   expect(button(/^Load from your game/)).toBeDisabled();
@@ -910,6 +929,46 @@ test("says what is wrong on the machine and in a list that leads there", async (
   await userEvent.click(screen.getByRole("button", { name: "Build mode" }));
   expect(screen.queryByText(/^Problems/)).not.toBeInTheDocument();
   expect(screen.queryByLabelText(/^Not a valid limit/)).not.toBeInTheDocument();
+});
+
+test("shows connections that no longer fit a recipe", async () => {
+  const line = (id: string, port: number) => ({
+    id,
+    from: { node: "odd", port: 0 },
+    to: { node: "plate", port },
+    part: "Slag",
+  });
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      ...oreAndPlate.nodes,
+      node("odd", { type: "recipe", recipe: "Slag maker" }),
+    ],
+    connections: [line("other", 0), line("gone", 1)],
+  };
+  const issue = (id: string, port: number): Issue => ({
+    kind: "wrongPart",
+    nodes: ["plate"],
+    connections: [id],
+    port: { output: false, port },
+  });
+  numbers = {
+    ...noNumbers,
+    ports: { "plate:in:0": "50/3" },
+    issues: [issue("other", 0), issue("gone", 1)],
+  };
+  await canvas();
+  // What the machine still needs, and the port without which no line shows.
+  expect(screen.getByText("16.67")).toBeInTheDocument();
+  expect(screen.getByLabelText("Input Slag")).toBeInTheDocument();
+  expect(screen.getByLabelText("Input Ore")).toBeInTheDocument();
+  expect(screen.getByLabelText(/^Connection does not fit/).ariaLabel).toMatch(
+    /carries Slag, but “Iron Plate” has Ore at that port.*carries Slag, but “Iron Plate” has no such port/,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Problems: 2" }));
+  act(() => usePlanStore.getState().update((p) => ({ ...p, connections: [] })));
+  expect(screen.queryByLabelText("Input Slag")).not.toBeInTheDocument();
 });
 
 test("says why there are no numbers at all", async () => {

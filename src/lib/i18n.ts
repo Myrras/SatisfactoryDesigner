@@ -244,6 +244,7 @@ export const ENGLISH = {
   "problem.unknownRecipe": "Unknown recipe",
   "problem.unknownSetting": "Unknown machine setting",
   "problem.unlimited": "No limit",
+  "problem.wrongPart": "Connection does not fit",
   problems: "Problems",
   problemsInside: "Problems inside",
   problemsInsideHelp:
@@ -288,6 +289,7 @@ export const ENGLISH = {
   "share.joining": "Connecting…",
   "share.joinTitle": "Join a friend",
   "share.keep": "Keep a copy of the shared factory",
+  "share.loading": "Game data are being loaded. Try again when that is done.",
   "share.local":
     "The public relays cannot be reached, so your friend can only join from the same network.",
   "share.lost":
@@ -390,6 +392,10 @@ export const ENGLISH = {
   wholeMachines: "Whole machines",
   "wholeMachines.help":
     "Uses a whole number of machines, and lowers the clock speed to match.",
+  wrongPartHelp:
+    "This connection carries {part}, but “{name}” has {own} at that port, so the numbers leave it out. Right-click the connection to delete it, and connect the right parts.",
+  wrongPortHelp:
+    "This connection carries {part}, but “{name}” has no such port, so the numbers leave it out. Right-click the connection to delete it.",
 };
 
 /** The names the game uses now; the keys are what saved factories have. */
