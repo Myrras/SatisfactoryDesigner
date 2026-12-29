@@ -218,6 +218,8 @@ build:
 - **Lines:** the lowest mark of belt or pipe that carries it. `2× Mk.6` means two belts
   beside each other.
 - A `≈` is in front of a rounded number. Hover for the exact one.
+- An orange count with `≠ 2` beside it means that you entered 2, but the rest of the
+  factory leads to another number. Hover for the reason.
 
 Click each machine and line that is done. The panel shows how far you are and what is
 left. Click something in that list to go to it.

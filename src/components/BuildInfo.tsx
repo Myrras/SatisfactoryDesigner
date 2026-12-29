@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { CLOCK, formatAmount, formatHonest } from "../lib/amount";
 import { useT } from "../lib/i18n";
@@ -8,8 +8,8 @@ import { useSettingsStore } from "../state/settingsStore";
 import AmountText from "./AmountText";
 import styles from "./BuildInfo.module.css";
 
-/** From afar the clock speed has to be short to be large. */
-const GLANCE = { ...CLOCK, decimals: 1, rounding: "nearest" } as const;
+/** From afar the clock speed has to be short to be large. Up as well. */
+const GLANCE = { ...CLOCK, decimals: 1 };
 
 /** On a machine in build mode: how many to place, and how to set each of them. */
 export default function BuildInfo({
@@ -17,13 +17,19 @@ export default function BuildInfo({
   build,
   narrow,
   reason,
+  entered,
+  stored,
 }: {
   iconDir: string;
   build: ToBuild;
   /** The machine has ports on one side only. */
   narrow: boolean;
-  /** Why there is no number. */
+  /** Why there is no number, or what is wrong with it. */
   reason?: string;
+  /** The limit that the number contradicts. */
+  entered?: string;
+  /** For a storage in which something stays: how much. */
+  stored?: ReactNode;
 }) {
   const t = useT();
   const format = useSettingsStore((s) => s.settings.numbers.machine);
@@ -43,7 +49,8 @@ export default function BuildInfo({
   }
   const each = `${t("each")} `;
   const max = most ? `${t("most")} ` : "";
-  const many = lines.length > 1;
+  // What a storage passes on goes above what stays in it.
+  const many = lines.length > 1 || (!!stored && !!through);
   /** In characters of the size of the number. */
   const glanced = Math.max(
     0,
@@ -69,9 +76,19 @@ export default function BuildInfo({
           style={chars((count ? formatAmount(count).length : 0) + 1)}
           data-long={long || undefined}
           data-many={many || undefined}
-          title={count === null ? (reason ?? t("unknown")) : undefined}
+          data-mismatch={entered !== undefined || undefined}
+          title={reason ?? (count === null ? t("unknown") : undefined)}
         >
           {count === null ? "?" : `${formatAmount(count)}×`}
+        </div>
+      )}
+      {entered !== undefined && (
+        <div
+          className={styles.entered}
+          style={chars(entered.length + 2)}
+          title={reason}
+        >
+          ≠ {entered}
         </div>
       )}
       <div
@@ -123,6 +140,7 @@ export default function BuildInfo({
             <small>{unitOf(through)}</small>
           </div>
         )}
+        {stored}
         {copies && (
           <div className={styles.rates} style={chars(copies.length + 5)}>
             {formatHonest(copies, format)} <small>{t("needed")}</small>

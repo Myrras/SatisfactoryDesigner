@@ -64,12 +64,11 @@ export type Machine = Node<
 >;
 
 /** `+60` over a storage that fills up, `-30` over one that empties. */
-function Stored({ amount }: { amount: string | null }) {
+function Stored({ amount }: { amount: string }) {
   const t = useT();
   const { machine, machineHover: hover } = useSettingsStore(
     (s) => s.settings.numbers,
   );
-  if (!amount || amount === "0") return null;
   const sign = amount.startsWith("-") ? "" : "+";
   return (
     <div
@@ -110,6 +109,9 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
 
   const counted = data.counted && value !== null;
   const done = isBuilt(built);
+  const stored = data.stored && data.stored !== "0" && (
+    <Stored amount={data.stored} />
+  );
 
   const ports = (side: Side) =>
     data[side].length > 0 && (
@@ -133,7 +135,9 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
         title={[title !== name && title, hover ?? name]
           .filter(Boolean)
           .join("\n")}
-        onPointerEnter={() => setHover(machineHover(id, name, t, build))}
+        onPointerEnter={() =>
+          setHover(machineHover(id, name, t, build, shards))
+        }
       >
         {capacity && (
           <span
@@ -189,6 +193,8 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
             build={build}
             narrow={!data.in.length || !data.out.length}
             reason={data.reason}
+            entered={data.mismatch && limit ? limit.trim() : undefined}
+            stored={stored}
           />
         )}
         {clock && !build && (
@@ -218,7 +224,7 @@ function MachineNode({ id, data }: NodeProps<Machine>) {
               <AmountText amount={value} place="machine" reason={data.reason} />
             </div>
           )}
-          {data.stored !== undefined && <Stored amount={data.stored} />}
+          {!build && stored}
           {limit !== null && (
             <input
               className={`nodrag nopan ${styles.limit}`}

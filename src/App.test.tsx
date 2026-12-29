@@ -1593,6 +1593,13 @@ test("marks a limit that is reached, and in manual mode a value that differs", a
     nodes: oreAndPlate.nodes.map((n) => ({ ...n, limit: "2" })),
   };
   numbers = { ...noNumbers, values: { ore: "2", plate: "3/2" } };
+  const summed = { clock: "100", power: null, inputPoints: "0", cost: [] };
+  const plate = { ...summed, count: "3/2", outputPoints: "0" };
+  invoke.mockImplementation(async (command: string, args?: never) =>
+    command === "plan_summary"
+      ? { nodes: { plate }, parts: [] }
+      : backend(command, args),
+  );
   await canvas();
   const limit = (name: string) => screen.getByLabelText(`Limit: ${name}`);
   expect(limit("Ore")).toHaveAttribute("data-reached");
@@ -1609,6 +1616,16 @@ test("marks a limit that is reached, and in manual mode a value that differs", a
   expect(screen.getByText("1.5").parentElement).toHaveAttribute(
     "data-mismatch",
   );
+
+  // Also when building after it, where the limit itself does not show.
+  act(() => usePlanStore.setState({ building: true }));
+  const count = await screen.findByText("2×");
+  expect(count).toHaveAttribute("data-mismatch");
+  expect(count).toHaveAttribute(
+    "title",
+    expect.stringMatching(/You entered 2,/),
+  );
+  expect(screen.getByText("≠ 2")).toBeInTheDocument();
 });
 
 test("adds up what the panel asks for, and remembers the panel", async () => {

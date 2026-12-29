@@ -14,7 +14,15 @@ export function machineHover(
   t: (key: Key) => string,
   /** In build mode: what to place takes the place of what is calculated. */
   build?: ToBuild,
+  /** Somersloops, in build mode. */
+  shards?: number,
 ): string {
+  const exact = (value: string, format?: NumberFormat) =>
+    `${formatAmount(value, format)}${isRounded(value, format) ? ` (= ${value})` : ""}`;
+  // A blueprint is no machine.
+  if (build?.copies) {
+    return `${name}\n${build.count}×: ${exact(build.copies)} ${t("needed")}`;
+  }
   const machines = useSummaryStore.getState().summary?.nodes[id];
   if (!machines) return name;
   const { numbers } = useSettingsStore.getState().settings;
@@ -28,13 +36,12 @@ export function machineHover(
     .map((c) => `${formatAmount(c.amount)} ${t(c.part)}`)
     .join(", ");
   if (build) {
-    const exact = (value: string, format?: NumberFormat) =>
-      `${formatAmount(value, format)}${isRounded(value, format) ? ` (= ${value})` : ""}`;
+    const max = build.most ? `${t("most")} ` : "";
     const rates = (key: Key, all: Rate[]) =>
       all.map(({ part, fluid, amount }) =>
         line(
           key,
-          `${exact(amount)} ${t(fluid ? "cubicPerMinute" : "perMinute.short")} ${t(part || "anyPart")}`,
+          `${max}${exact(amount)} ${t(fluid ? "cubicPerMinute" : "perMinute.short")} ${t(part || "anyPart")}`,
         ),
       );
     return [
@@ -43,7 +50,11 @@ export function machineHover(
       ...(build.clock
         ? [line("clock.percent", exact(build.clock, CLOCK))]
         : []),
+      ...(shards ? [line("Somersloop", `${t("each")} ${shards}`)] : []),
       ...rates("eachGives", build.gives),
+      ...(build.power
+        ? [line("eachGives", `${max}${exact(build.power)} MW`)]
+        : []),
       ...rates("eachTakes", build.takes),
       ...(costs ? [line("buildCosts", costs)] : []),
     ].join("\n");

@@ -488,6 +488,11 @@ input.limit[aria-invalid="true"] {
   margin: 0;
 }
 
+/* What was entered takes its place. */
+.node[data-build] .body:has([data-mismatch]) .machine {
+  display: none;
+}
+
 /* What is asked for is in what to place. */
 .node[data-build] .numbers {
   display: contents;
@@ -498,8 +503,7 @@ input.limit[aria-invalid="true"] {
 }
 
 .node[data-build] .stored {
-  grid-area: 4 / 1 / auto / -1;
-  justify-self: end;
+  margin-left: auto;
 }
 
 /* From afar: name, number, clock speed and output below each other. */
@@ -546,7 +550,7 @@ input.limit[aria-invalid="true"] {
 }
 
 :global([data-far]) .node[data-build] .stored {
-  justify-self: center;
+  margin-right: auto;
   font-size: calc(18 * var(--u));
 }
 
