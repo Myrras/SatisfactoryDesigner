@@ -222,7 +222,7 @@ build:
 Click each machine and line that is done. The panel shows how far you are and what is
 left. Click something in that list to go to it.
 
-![Checking off machines and lines in build mode](docs/media/build-mode.gif)
+![Build mode shows how many machines to place, at what clock speed and on which belts, and checks off what is built](docs/media/build-mode.gif)
 
 ## When something is wrong
 
