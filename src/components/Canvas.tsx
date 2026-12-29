@@ -397,6 +397,7 @@ function Graph({
   const appMenu = useFileStore((s) => s.menu);
   const save = useFileStore((s) => s.save);
   const settingsOpen = useSettingsStore((s) => s.open);
+  const optimising = useOptimiserStore((s) => s.open);
   const drag = useSettingsStore((s) => s.settings.dragSensitivity);
   const machineGrid = useSettingsStore((s) => s.settings.machineGrid);
   const waypointGrid = useSettingsStore((s) => s.settings.waypointGrid);
@@ -1449,7 +1450,7 @@ function Graph({
           // Automatic raising would draw a selected node's lines over their labels.
           zIndexMode="manual"
           deleteKeyCode={
-            building || chooser || menu || appMenu || settingsOpen
+            building || chooser || menu || appMenu || settingsOpen || optimising
               ? null
               : ["Delete", "Backspace"]
           }

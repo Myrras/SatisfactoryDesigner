@@ -5,6 +5,7 @@ use designer_core::optimise::{catalogue, optimise, Design, Need, OptimiseError, 
 use designer_core::plan::NodeKind;
 use designer_core::settings::Solver;
 use designer_core::{Amount, GameData};
+use num_rational::BigRational;
 use serde_json::{json, Value};
 
 const GAME: &str = include_str!("../../../game/game_data.json");
@@ -68,6 +69,14 @@ fn check(design: &Design) {
         let port = &result.ports[&format!("outpost:out:{i}")];
         assert_eq!(port.as_ref(), Some(&product.per_minute), "{}", product.part);
     }
+    for (i, left) in design.left.iter().enumerate() {
+        let port = &result.ports[&format!("outpost:out:{}", design.products.len() + i)];
+        assert_eq!(port.as_ref(), Some(&left.per_minute), "{}", left.part);
+    }
+    let whole: BigRational = design.recipes.iter().map(|r| &r.count.0).sum();
+    assert_eq!(design.machines.0, whole);
+    let slowest = amount("1").0;
+    assert!(design.recipes.iter().all(|r| r.clock.0 >= slowest));
 }
 
 #[test]
@@ -186,6 +195,66 @@ fn rounds_to_amounts_that_end() {
 }
 
 #[test]
+fn takes_no_more_than_needed_beyond_what_there_is() {
+    let request = json!({
+        "products": entries(&[("Iron Rod", "1")]),
+        "available": entries(&[("Iron Ore", "100"), ("Coal", "100"), ("Water", "")]),
+        "alternates": null,
+        "round": {"decimals": 1, "up": true},
+    });
+    let over: Vec<Vec<(String, String)>> = designs(request)
+        .iter()
+        .map(|design| {
+            check(design);
+            let over = design.supplied.iter().filter(|s| s.over != amount("0"));
+            assert!(
+                over.clone().all(|s| s.over.0 < amount("1").0),
+                "{:?}",
+                design.supplied
+            );
+            over.map(|s| (s.part.clone(), s.over.to_string())).collect()
+        })
+        .collect();
+    assert!(!over[0].is_empty());
+    assert!(over.iter().all(|other| *other == over[0]), "{over:?}");
+}
+
+#[test]
+fn leaves_a_product_over_if_that_takes_less() {
+    // Making scrap gives far more silica than this.
+    let products = entries(&[("Aluminum Scrap", "60"), ("Silica", "1")]);
+    let all = designs(json!({"products": products, "avoid": ["SAM"]}));
+    assert_eq!(used(&all[0], "Bauxite"), "40");
+    for design in &all {
+        check(design);
+        assert_eq!(design.products[1].per_minute, amount("1"));
+    }
+    let left = all[0].left.iter().find(|left| left.part == "Silica");
+    assert_eq!(left.unwrap().per_minute, amount("47/3"));
+}
+
+#[test]
+fn a_higher_clock_speed_does_not_raise_the_least_power() {
+    let least = |clock: &str| {
+        let products = entries(&[("Steel Beam", "60"), ("Iron Plate", "50")]);
+        let all = designs(json!({"products": products, "clock": clock}));
+        all.iter().for_each(check);
+        (watt(&all[2]), all[1].machines.clone())
+    };
+    let (normal, fast) = (least("100"), least("250"));
+    assert!(fast.0 <= normal.0);
+    assert!(fast.1 .0 < normal.1 .0);
+}
+
+#[test]
+fn no_machine_is_slower_than_the_game_allows() {
+    let design = designs(json!({"products": entries(&[("Iron Plate", "1/10")])})).remove(0);
+    check(&design);
+    assert_eq!(design.machines, amount("2"));
+    assert!(design.recipes.iter().all(|r| r.clock == amount("1")));
+}
+
+#[test]
 fn rounds_all_products_together() {
     let round = |up: bool| {
         let request = json!({
@@ -292,6 +361,19 @@ fn says_what_is_missing() {
         "available": entries(&[("Iron Ore", "60")]),
     });
     assert_eq!(need(no_coal), [Need::Resource("Coal".into())]);
+    // None of it is the same as not on the list.
+    let none = json!({
+        "products": entries(&[("Iron Plate", "1")]),
+        "available": entries(&[("Iron Ore", "0"), ("Coal", "5")]),
+    });
+    assert_eq!(need(none), [Need::Resource("Iron Ore".into())]);
+    // Not what the least round amount is, if there can be none at all.
+    let round = json!({
+        "products": entries(&[("Rubber", "1/2")]),
+        "avoid": ["Crude Oil"],
+        "round": {"decimals": 0, "up": false},
+    });
+    assert_eq!(need(round), [Need::Avoided("Crude Oil".into())]);
     let waste = json!({"products": entries(&[("Non-Fissile Uranium", "1")])});
     assert_eq!(need(waste), [Need::Supply("Uranium Waste".into())]);
     let locked = json!({"products": entries(&[("Compacted Coal", "1")])});
@@ -330,6 +412,7 @@ fn refuses_what_makes_no_sense_and_can_be_cancelled() {
         json!({"products": entries(&[("Iron Ore", "1")])}),
         json!({"products": plate, "elsewhere": plate}),
         json!({"products": plate, "clock": "0"}),
+        json!({"products": plate, "clock": "0.9"}),
         json!({"products": plate, "clock": "251"}),
         json!({"products": plate, "round": {"decimals": 11, "up": true}}),
     ] {

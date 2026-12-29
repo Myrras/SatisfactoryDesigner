@@ -166,7 +166,7 @@ Good to know:
   Water counts for nothing.
 - Miners, extractors and their power are not included, and Somersloops are not used.
 - What is made besides your products is used again where possible. What is left over is
-  listed.
+  listed, and gets an output of its own.
 - For large factories it is a very good design, but there may be one with a machine less.
 - Nothing in your save is changed, and only the unlocked recipes are read.
 

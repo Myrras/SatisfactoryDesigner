@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::AtomicBool;
 
 use num_rational::BigRational as Q;
-use num_traits::{Signed, ToPrimitive};
+use num_traits::{One, Signed, ToPrimitive};
 use serde::Serialize;
 
 use super::model::{Flow, Model, Step};
-use super::{whole, Goal, Job, OptimiseError};
+use super::{slowest, whole, Goal, Job, OptimiseError};
 use crate::calc::{calculate, CalcError};
 use crate::plan::{Format, NodeKind, Plan, PlanConnection, PlanNode, PortRef};
 use crate::settings::{Solver, SummaryScope};
@@ -88,32 +88,82 @@ fn port(node: &str, port: usize, inside: bool) -> PortRef {
     }
 }
 
+/// The machines of one node on the canvas.
+struct Group {
+    /// Its step in the model.
+    step: usize,
+    /// At 100% clock speed.
+    run: Q,
+    /// Whole machines.
+    count: Q,
+    /// 1 for 100%.
+    clock: Q,
+    /// Its output of this product is all left over.
+    surplus: Option<usize>,
+}
+
 impl Job<'_> {
-    /// Whole machines at the highest clock speed or a little lower.
-    fn count(&self, run: &Q) -> Q {
-        (run / &self.clock).ceil()
+    /// The machines a solution takes: whole ones, at the highest clock speed or a little
+    /// lower. What is left over of a product comes from machines of its own, because
+    /// nothing else on the canvas divides an exact amount.
+    fn groups(&self, model: &Model, flow: &Flow, goal: Goal) -> Vec<Group> {
+        // Overclocking always takes more power.
+        let most = match goal {
+            Goal::Power => self.clock.clone().min(Q::one()),
+            _ => self.clock.clone(),
+        };
+        let mut groups = vec![];
+        let mut add = |step, run: Q, surplus| {
+            let count = (&run / &most).ceil();
+            // Slower than allowed is as slow as allowed, with pauses.
+            let clock = (&run / &count).max(slowest());
+            groups.push(Group {
+                step,
+                run,
+                count,
+                clock,
+                surplus,
+            });
+        };
+        let mut surplus = flow.surplus.clone();
+        for (i, (step, run)) in model.steps.iter().zip(&flow.runs).enumerate() {
+            let mut run = run.clone();
+            for (product, (part, _)) in model.products.iter().enumerate() {
+                let rate = step.outputs.iter().find(|(p, _)| p == part);
+                let Some((_, rate)) = rate else { continue };
+                let taken = (&surplus[product] / rate).min(run.clone());
+                if taken.is_positive() {
+                    surplus[product] -= rate * &taken;
+                    run -= &taken;
+                    add(i, taken, Some(product));
+                }
+            }
+            if run.is_positive() {
+                add(i, run, None);
+            }
+        }
+        groups
     }
 
-    pub(super) fn whole_machines(&self, flow: &Flow) -> Q {
-        flow.runs.iter().map(|run| self.count(run)).sum()
+    pub(super) fn whole_machines(&self, model: &Model, flow: &Flow, goal: Goal) -> Q {
+        let groups = self.groups(model, flow, goal);
+        groups.into_iter().map(|group| group.count).sum()
     }
 
-    /// Of the whole machines, near enough to compare.
-    fn power(&self, model: &Model, flow: &Flow) -> f64 {
+    /// Near enough to compare.
+    fn power(&self, model: &Model, flow: &Flow, goal: Goal) -> f64 {
         let float = |q: &Q| q.to_f64().unwrap_or(f64::MAX);
-        let used = model.steps.iter().zip(&flow.runs);
-        let used = used.filter(|(_, run)| run.is_positive());
-        used.map(|(step, run)| {
-            let runs = self.game.data.machines.iter();
-            let mut runs = runs.filter(|m| m.name == step.recipe.machine);
-            let exponent = runs
-                .next()
-                .and_then(|m| m.overclock_power_exponent.as_ref());
-            let count = self.count(run);
-            let clock = float(&(run / &count));
-            float(&step.power) * float(&count) * clock.powf(exponent.map_or(1.0, |e| float(&e.0)))
-        })
-        .sum()
+        let groups = self.groups(model, flow, goal).into_iter();
+        let power = groups.map(|group| {
+            let step = &model.steps[group.step];
+            let mut runs = self.game.data.machines.iter();
+            let runs = runs.find(|m| m.name == step.recipe.machine);
+            let exponent = runs.and_then(|m| m.overclock_power_exponent.as_ref());
+            let count = float(&(group.run / &group.clock));
+            let exponent = exponent.map_or(1.0, |e| float(&e.0));
+            float(&step.power) * count * float(&group.clock).powf(exponent)
+        });
+        power.sum()
     }
 
     pub(super) fn compare(&self, model: &Model, goal: Goal, a: &Flow, b: &Flow) -> Ordering {
@@ -121,13 +171,18 @@ impl Job<'_> {
             let taken = model.sources.iter().zip(&flow.taken);
             taken.map(|(source, taken)| &source.weight * taken).sum()
         };
-        let by = |goal| match goal {
+        let machines = |flow| self.whole_machines(model, flow, goal);
+        let by = |of| match of {
             Goal::Resources => resources(a).cmp(&resources(b)),
-            Goal::Machines => self.whole_machines(a).cmp(&self.whole_machines(b)),
-            Goal::Power => self.power(model, a).total_cmp(&self.power(model, b)),
+            Goal::Machines => machines(a).cmp(&machines(b)),
+            Goal::Power => {
+                let power = |flow| self.power(model, flow, goal);
+                power(a).total_cmp(&power(b))
+            }
         };
-        let orders = goal.order().into_iter().map(by);
-        orders.fold(Ordering::Equal, Ordering::then)
+        // Whatever the goal, no more than needed of what there is not.
+        let over = model.over(a).cmp(&model.over(b));
+        goal.order().into_iter().map(by).fold(over, Ordering::then)
     }
 
     pub(super) fn design(
@@ -138,8 +193,8 @@ impl Job<'_> {
         flow: &Flow,
         cancel: &AtomicBool,
     ) -> Result<Design, OptimiseError> {
-        let runs = model.steps.iter().zip(&flow.runs);
-        let runs: Vec<(&Step, &Q)> = runs.filter(|(_, run)| run.is_positive()).collect();
+        let groups = self.groups(model, flow, goal);
+        let steps: Vec<&Step> = groups.iter().map(|g| &model.steps[g.step]).collect();
         let products: Vec<(&str, Q)> = self
             .products
             .iter()
@@ -162,23 +217,23 @@ impl Job<'_> {
         for source in &supplied {
             *rest.entry(&source.part).or_default() += &source.per_minute.0;
         }
-        let inputs: Vec<&str> = rest.keys().copied().collect();
+        let inputs: Vec<(&str, bool)> = rest.keys().map(|part| (*part, false)).collect();
         for (part, rate) in &products {
             *rest.entry(part).or_default() -= rate;
         }
-        for (step, run) in &runs {
+        for (step, Group { run, .. }) in steps.iter().zip(&groups) {
             for (part, rate) in &step.inputs {
-                *rest.entry(part).or_default() -= rate * *run;
+                *rest.entry(part).or_default() -= rate * run;
             }
             for (part, rate) in &step.outputs {
-                *rest.entry(part).or_default() += rate * *run;
+                *rest.entry(part).or_default() += rate * run;
             }
         }
         rest.retain(|_, rate| rate.is_positive());
-        let mut outputs: Vec<&str> = products.iter().map(|(part, _)| *part).collect();
-        let others = rest.keys().filter(|part| !outputs.contains(part));
-        let others: Vec<&str> = others.copied().collect();
-        outputs.extend(others);
+        // The products, and then what is left over: also of a product.
+        let asked = |part: &str| products.iter().any(|(p, _)| *p == part);
+        let mut outputs: Vec<(&str, bool)> = products.iter().map(|(p, _)| (*p, false)).collect();
+        outputs.extend(rest.keys().map(|part| (*part, asked(part))));
 
         let mut outpost = PlanNode::new(
             OUTPOST.to_owned(),
@@ -195,21 +250,21 @@ impl Job<'_> {
         }
         let mut nodes = vec![outpost];
         let mut recipes = vec![];
-        let columns = columns(&runs);
-        let mut order: Vec<usize> = (0..runs.len()).collect();
+        let columns = columns(&steps);
+        let mut order: Vec<usize> = (0..steps.len()).collect();
         order.sort_by_key(|&i| columns[i]);
 
-        let mut parts: BTreeMap<&str, [Ends; 2]> = BTreeMap::new();
+        // Per part, apart for what is left over of a product, who gives and who takes.
+        let mut parts: BTreeMap<(&str, bool), [Ends; 2]> = BTreeMap::new();
         for (side, ports) in [&inputs, &outputs].into_iter().enumerate() {
-            for (i, part) in ports.iter().enumerate() {
-                let ends = parts.entry(part).or_default();
+            for (i, key) in ports.iter().enumerate() {
+                let ends = parts.entry(*key).or_default();
                 ends[side].outside = Some(port(OUTPOST, i, true));
             }
         }
         for &i in &order {
-            let (step, run) = runs[i];
-            let count = self.count(run);
-            let clock = run / &count * whole(100);
+            let (step, group) = (steps[i], &groups[i]);
+            let clock = &group.clock * whole(100);
             let id = format!("m{i}");
             let mut node = PlanNode::new(
                 id.clone(),
@@ -218,7 +273,7 @@ impl Job<'_> {
                     recipe: step.recipe.name.clone(),
                 },
             );
-            node.limit = count.to_string();
+            node.limit = (&group.run / &group.clock).to_string();
             node.clock = (clock != whole(100)).then(|| clock.to_string());
             // Otherwise the defaults of the user would change the numbers.
             node.auto_round = Some(false);
@@ -229,12 +284,14 @@ impl Job<'_> {
                 recipe: step.recipe.name.clone(),
                 machine: step.recipe.machine.clone(),
                 alternate: step.recipe.alternate,
-                count: Amount(count),
+                count: Amount(group.count.clone()),
                 clock: Amount(clock),
             });
             for (side, rates) in [&step.outputs, &step.inputs].into_iter().enumerate() {
                 for (at, (part, _)) in rates.iter().enumerate() {
-                    let ends = &mut parts.entry(part).or_default()[side];
+                    let product = group.surplus.map(|product| model.products[product].0);
+                    let left = side == 0 && product == Some(*part);
+                    let ends = &mut parts.entry((part, left)).or_default()[side];
                     ends.machines.push(port(&id, at, false));
                 }
             }
@@ -251,7 +308,7 @@ impl Job<'_> {
                 built: false,
             });
         };
-        for (i, (part, [gives, takes])) in parts.into_iter().enumerate() {
+        for (i, ((part, _), [gives, takes])) in parts.into_iter().enumerate() {
             // What is made here goes before what comes from outside, and what is
             // needed here before what leaves. Otherwise a machine could stand still.
             let both = |ends: &Ends| ends.outside.is_some() && !ends.machines.is_empty();
@@ -330,7 +387,7 @@ impl Job<'_> {
             supplied,
             left,
             recipes,
-            machines: Amount(self.whole_machines(flow)),
+            machines: Amount(groups.into_iter().map(|group| group.count).sum()),
             power: summary.power.used_average,
             cost: summary.costs,
             plan,
@@ -340,7 +397,7 @@ impl Job<'_> {
 
 /// How far to the right each one goes: after all that it gets parts from, apart
 /// from what goes round in a circle.
-fn columns(runs: &[(&Step, &Q)]) -> Vec<usize> {
+fn columns(steps: &[&Step]) -> Vec<usize> {
     fn visit(
         i: usize,
         before: &[Vec<usize>],
@@ -363,17 +420,17 @@ fn columns(runs: &[(&Step, &Q)]) -> Vec<usize> {
     }
     let makers = |part: &str| -> Vec<usize> {
         let makes = |step: &Step| step.outputs.iter().any(|(p, _)| *p == part);
-        (0..runs.len()).filter(|&i| makes(runs[i].0)).collect()
+        (0..steps.len()).filter(|&i| makes(steps[i])).collect()
     };
-    let before: Vec<Vec<usize>> = runs
+    let before: Vec<Vec<usize>> = steps
         .iter()
-        .map(|(step, _)| {
+        .map(|step| {
             let makers = step.inputs.iter().flat_map(|(part, _)| makers(part));
             makers.collect::<BTreeSet<_>>().into_iter().collect()
         })
         .collect();
-    let (mut done, mut open) = (vec![None; runs.len()], vec![false; runs.len()]);
-    (0..runs.len())
+    let (mut done, mut open) = (vec![None; steps.len()], vec![false; steps.len()]);
+    (0..steps.len())
         .map(|i| visit(i, &before, &mut done, &mut open))
         .collect()
 }

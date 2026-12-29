@@ -31,6 +31,18 @@ pub struct Source<'a> {
     pub weight: Q,
 }
 
+impl Source<'_> {
+    /// What one of it counts for beyond its limit. Also what is free otherwise is not
+    /// there then.
+    pub fn over_weight(&self) -> Q {
+        if self.weight.is_zero() {
+            Q::one()
+        } else {
+            self.weight.clone()
+        }
+    }
+}
+
 pub struct Model<'a> {
     pub steps: Vec<Step<'a>>,
     pub sources: Vec<Source<'a>>,
@@ -44,11 +56,17 @@ pub struct Model<'a> {
 pub enum Exact {
     /// Liquids and gases, because no sink takes them, and the products.
     FluidsAndProducts,
+    Fluids,
     Products,
     Nothing,
 }
 
-pub const EXACT: [Exact; 3] = [Exact::FluidsAndProducts, Exact::Products, Exact::Nothing];
+/// What to try in turn, each time with and without some of the products left over: that
+/// can be better if one of them also comes from making another.
+pub const EXACT: [[Exact; 2]; 2] = [
+    [Exact::FluidsAndProducts, Exact::Fluids],
+    [Exact::Products, Exact::Nothing],
+];
 
 /// What is asked of the cheapest solution.
 #[derive(Clone, Copy)]
@@ -68,6 +86,7 @@ pub struct Solved {
     goals: Vec<Var>,
     runs: Vec<Var>,
     taken: Vec<(Var, Option<Var>)>,
+    surplus: Vec<Var>,
 }
 
 impl Solved {
@@ -88,6 +107,7 @@ impl Solved {
             runs: self.runs.iter().map(|run| value(*run)).collect(),
             taken: taken.map(|((w, _), over)| value(*w) + over).collect(),
             over,
+            surplus: self.surplus.iter().map(|var| value(*var)).collect(),
         }
     }
 }
@@ -100,6 +120,8 @@ pub struct Flow {
     pub taken: Vec<Q>,
     /// What of that is over the limit.
     pub over: Vec<Q>,
+    /// Per minute, what is made of each product beyond what is asked.
+    pub surplus: Vec<Q>,
 }
 
 /// The program with a variable for each step and source, and what each part adds
@@ -160,25 +182,28 @@ impl<'a> Model<'a> {
             taken,
             parts,
         } = self.draft(ask.over);
+        let mut made = BTreeMap::new();
         for (part, terms) in parts {
             let wanted = self.products.iter().find(|(p, _)| *p == part);
             let exact = match ask.exact {
                 Exact::FluidsAndProducts => wanted.is_some() || self.fluids.contains(part),
+                Exact::Fluids => self.fluids.contains(part),
                 Exact::Products => wanted.is_some(),
                 Exact::Nothing => false,
             };
             let wanted = wanted.map_or_else(Q::zero, |(_, rate)| rate * ask.scale);
-            lp.bounded(-wanted, &terms, exact.then(Amount::default));
+            made.insert(
+                part,
+                lp.bounded(-wanted, &terms, exact.then(Amount::default)),
+            );
         }
 
         let sources = |over: bool| -> Terms {
             let taken = self.sources.iter().zip(&taken);
             let costs = taken.flat_map(|(source, (within, over_limit))| {
                 let vars = [(!over).then_some(*within), *over_limit];
-                // Also what counts for nothing is not there beyond its limit.
-                let free = over && source.weight.is_zero();
-                let weight = if free {
-                    Q::one()
+                let weight = if over {
+                    source.over_weight()
                 } else {
                     source.weight.clone()
                 };
@@ -210,7 +235,14 @@ impl<'a> Model<'a> {
             goals,
             runs,
             taken,
+            surplus: self.products.iter().map(|(part, _)| made[part]).collect(),
         }))
+    }
+
+    /// What a solution takes beyond the limits, by weight.
+    pub fn over(&self, flow: &Flow) -> Q {
+        let over = self.sources.iter().zip(&flow.over);
+        over.map(|(source, over)| source.over_weight() * over).sum()
     }
 
     /// How often the products can be made at most, `None` if nothing limits it.
@@ -224,7 +256,7 @@ impl<'a> Model<'a> {
             terms.insert(scale, -rate.clone());
         }
         for (part, terms) in parts {
-            if exact == Exact::FluidsAndProducts && self.fluids.contains(part) {
+            if exact == Exact::Fluids && self.fluids.contains(part) {
                 lp.equation(Q::zero(), &terms);
             } else {
                 lp.define(&terms);

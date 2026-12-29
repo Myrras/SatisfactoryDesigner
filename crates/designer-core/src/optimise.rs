@@ -155,6 +155,11 @@ impl From<CalcError> for OptimiseError {
     }
 }
 
+/// The lowest clock speed the game allows.
+fn slowest() -> Q {
+    Q::new(1.into(), 100.into())
+}
+
 fn whole(n: u32) -> Q {
     Q::from_integer(n.into())
 }
@@ -285,7 +290,7 @@ impl<'a> Job<'a> {
                 if !known(&e.part) || !seen.insert(&e.part) {
                     return Err(invalid("a part is unknown or there twice"));
                 }
-                let limit = match e.per_minute.trim() {
+                let limit: Option<Q> = match e.per_minute.trim() {
                     "" => None,
                     text => Some(parse_typed(text).ok_or(invalid("not an amount"))?),
                 };
@@ -299,7 +304,13 @@ impl<'a> Job<'a> {
             .collect::<Option<Vec<_>>>()
             .filter(|all| !all.is_empty())
             .ok_or(invalid("a product has no amount"))?;
-        let elsewhere = read(&request.elsewhere)?;
+        // None of it is as good as not on the list.
+        let some = |entries| -> Result<Vec<_>, OptimiseError> {
+            let mut list = read(entries)?;
+            list.retain(|(_, limit)| limit.as_ref().is_none_or(|limit| !limit.is_zero()));
+            Ok(list)
+        };
+        let elsewhere = some(&request.elsewhere)?;
         let given = |part| elsewhere.iter().any(|(p, _)| *p == part);
         if products
             .iter()
@@ -308,7 +319,7 @@ impl<'a> Job<'a> {
             return Err(invalid("a product comes from outside"));
         }
         let clock = parse_typed(&request.clock).map(|percent| percent / whole(100));
-        let clock = clock.filter(|c| c.is_positive() && *c <= Q::new(5.into(), 2.into()));
+        let clock = clock.filter(|c| (slowest()..=Q::new(5.into(), 2.into())).contains(c));
         if request.round.is_some_and(|r| r.decimals > MAX_DECIMALS) {
             return Err(invalid("too many decimals"));
         }
@@ -316,7 +327,7 @@ impl<'a> Job<'a> {
             game,
             request,
             products,
-            available: request.available.as_deref().map(read).transpose()?,
+            available: request.available.as_deref().map(some).transpose()?,
             elsewhere,
             clock: clock.ok_or(invalid("not a clock speed"))?,
         })
@@ -389,28 +400,39 @@ impl<'a> Job<'a> {
         over: bool,
         cancel: &AtomicBool,
     ) -> Result<Option<[Flow; 3]>, OptimiseError> {
-        for exact in EXACT {
-            let solve = |goal| {
-                let ask = Ask {
-                    scale,
-                    exact,
-                    goal,
-                    over,
+        for [exact, free] in EXACT {
+            let solve = |exact| -> Result<Option<Vec<Solved>>, SolveError> {
+                let solve = |goal| {
+                    let ask = Ask {
+                        scale,
+                        exact,
+                        goal,
+                        over,
+                    };
+                    model.cheapest(ask, cancel)
                 };
-                model.cheapest(ask, cancel)
+                std::thread::scope(|scope| {
+                    let runs = Goal::ALL.map(|goal| scope.spawn(move || solve(goal)));
+                    let all = runs.map(|run| run.join().expect("solving does not panic"));
+                    all.into_iter().collect()
+                })
             };
-            let solved = std::thread::scope(|scope| {
-                let runs = Goal::ALL.map(|goal| scope.spawn(move || solve(goal)));
-                let all = runs.map(|run| run.join().expect("solving does not panic"));
-                all.into_iter().collect::<Result<Option<Vec<_>>, _>>()
-            })?;
-            let Some(solved) = solved else { continue };
+            let Some(mut solved) = solve(free)? else {
+                continue;
+            };
+            let left = |flow: Flow| flow.surplus.iter().any(|left| !left.is_zero());
+            if solved.iter().any(|solved| left(solved.flow())) {
+                // First, so that it is chosen if it is as good.
+                let more = std::mem::take(&mut solved);
+                solved = solve(exact)?.unwrap_or_default();
+                solved.extend(more);
+            }
             let mut found: Vec<Flow> = solved.iter().map(Solved::flow).collect();
             // A machine that hardly runs counts as a whole one, which no linear
             // program knows. So try to do without each step, for as long as it helps.
             // shortcut: finds a good answer, not always the very best; use branch
             // and bound if factories turn up that are clearly larger than needed.
-            for mut best in solved {
+            for (mut best, goal) in solved.into_iter().zip(Goal::ALL.into_iter().cycle()) {
                 let mut flow = best.flow();
                 let mut better = true;
                 while std::mem::take(&mut better) {
@@ -422,7 +444,10 @@ impl<'a> Job<'a> {
                             continue;
                         };
                         let next_flow = next.flow();
-                        if self.whole_machines(&next_flow) < self.whole_machines(&flow) {
+                        let machines = |flow| self.whole_machines(model, flow, goal);
+                        if model.over(&next_flow) <= model.over(&flow)
+                            && machines(&next_flow) < machines(&flow)
+                        {
                             (best, flow, better) = (next, next_flow, true);
                         }
                     }
@@ -536,8 +561,8 @@ impl<'a> Job<'a> {
         // How often the products are made: once, or as often as there can be.
         let mut scale = Q::one();
         if self.available.is_some() {
-            for exact in EXACT {
-                let Some(most) = model.most(exact, cancel)? else {
+            for [_, free] in EXACT {
+                let Some(most) = model.most(free, cancel)? else {
                     return Ok(Outcome::Unlimited);
                 };
                 scale = most;
@@ -560,6 +585,10 @@ impl<'a> Job<'a> {
                 steps.floor()
             };
             if steps.is_zero() {
+                let most = model.most(Exact::Nothing, cancel)?;
+                if most.is_some_and(|most| most.is_zero()) {
+                    return self.diagnose(cancel);
+                }
                 let least = rates.iter().map(|rate| Amount(rate * &step));
                 return Ok(Outcome::Nothing {
                     least: least.collect(),

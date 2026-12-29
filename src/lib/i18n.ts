@@ -215,6 +215,7 @@ export const ENGLISH = {
   "optimiser.impossible":
     "{part} cannot be made with these choices. It takes this:",
   "optimiser.impossible.always": "{part} cannot be made with these choices.",
+  "optimiser.importing": "Reading your save",
   "optimiser.leastPower": "Least power",
   "optimiser.left": "Also makes",
   "optimiser.left.fluid":
@@ -235,7 +236,7 @@ export const ENGLISH = {
   "optimiser.notCounted":
     "Rare resources count for more, and water for nothing. The machines and power to extract resources are not included.",
   "optimiser.nothing":
-    "Rounded down nothing is left. The least you can make is {least} per minute.",
+    "Rounded down nothing is left. The least that fits these decimals is {least} per minute.",
   "optimiser.onlyUnlocked": "Only unlocked",
   "optimiser.over": "More than there is",
   "optimiser.place": "Place on the canvas",

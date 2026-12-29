@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import App from "../App";
 import type { Design, OptimiseRequest, Outcome } from "../ipc/types";
+import { planText } from "../plan/clipboard";
 import { emptyPlan } from "../plan/operations";
 import type { Plan } from "../plan/types";
 import { useFileStore } from "../state/fileStore";
@@ -272,7 +273,7 @@ test("explains why there is no factory", async () => {
     [{ type: "unlimited" }, "Nothing limits how much can be made."],
     [
       { type: "nothing", least: ["1/100"] },
-      "Rounded down nothing is left. The least you can make is 0.01 Iron Ingot per minute.",
+      "Rounded down nothing is left. The least that fits these decimals is 0.01 Iron Ingot per minute.",
     ],
   ];
   for (const [outcome, text] of outcomes) {
@@ -307,13 +308,63 @@ test("can be stopped, and what comes in late is not shown", async () => {
   expect(screen.queryByText("Fewest machines")).not.toBeInTheDocument();
 });
 
+test("leaves the canvas behind it alone", async () => {
+  render(<App />);
+  await act(async () => {});
+  act(() => usePlanStore.getState().update(() => outpost));
+  await userEvent.keyboard("{Control>}a{/Control}");
+  await userEvent.click(screen.getByRole("button", { name: "Menu" }));
+  // Selected, so there is something to delete.
+  expect(screen.getByRole("menuitem", { name: /^Copy/ })).toBeEnabled();
+  await userEvent.click(screen.getByRole("menuitem", { name: "Optimiser…" }));
+  // With the focus nowhere, where the canvas listens too.
+  act(() => (document.activeElement as HTMLElement).blur());
+
+  const paste = new Event("paste", { bubbles: true, cancelable: true });
+  Object.assign(paste, { clipboardData: { getData: () => planText(outpost) } });
+  act(() => void document.body.dispatchEvent(paste));
+  for (const keys of ["{Delete}", "{Backspace}", "{Control>}z{/Control}"]) {
+    await userEvent.keyboard(keys);
+    expect(usePlanStore.getState().plan).toBe(outpost);
+  }
+});
+
+test("drops designs that were made with other multipliers", async () => {
+  await open();
+  await addProduct();
+  await userEvent.click(button("Design the factory"));
+  const set = (multipliers: Plan["multipliers"]) =>
+    act(() => usePlanStore.getState().update((p) => ({ ...p, multipliers })));
+  // The same still.
+  set(undefined);
+  expect(screen.getByText("Fewest machines")).toBeInTheDocument();
+  set({ input: "2" });
+  expect(screen.queryByText("Fewest machines")).not.toBeInTheDocument();
+  await userEvent.click(button("Design the factory"));
+  expect(requests()[1].multipliers).toEqual({ input: "2" });
+});
+
+test("shows that it reads a save", async () => {
+  await open();
+  let finish: (names: string[] | null) => void = () => {};
+  unlocked = () => new Promise((resolve) => (finish = resolve));
+  await userEvent.click(button("Import from your save…"));
+  expect(button("Reading your save…")).toBeDisabled();
+  await act(async () => finish(null));
+  expect(button("Import from your save…")).toBeEnabled();
+});
+
 test("knows what can be sent", () => {
   expect(["1", "0.5", "1 1/5", " 2 "].map(isPositive)).not.toContain(false);
   expect(["", "0", "0/5", "-1", "1/0", "x"].map(isPositive)).not.toContain(
     true,
   );
-  expect(["100", "250", "0.1", "200/3"].map(isValidClock)).not.toContain(false);
-  expect(["", "0", "251"].map(isValidClock)).not.toContain(true);
+  expect(["100", "250", "1", "200/3", "500/2"].map(isValidClock)).not.toContain(
+    false,
+  );
+  expect(
+    ["", "0", "0.9", "1/2", "251", "300/1"].map(isValidClock),
+  ).not.toContain(true);
 
   const form = {
     ...EMPTY,

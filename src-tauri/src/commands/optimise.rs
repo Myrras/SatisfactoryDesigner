@@ -55,6 +55,10 @@ pub async fn unlocked_import(
     let path = path
         .into_path()
         .map_err(|e| IpcError::new("io", e.to_string()))?;
-    let save = BufReader::new(File::open(path).map_err(SaveError::Io)?);
-    Ok(Some(save::unlocked(save, game_data(&app)?)?))
+    spawn_blocking(move || {
+        let save = BufReader::new(File::open(path).map_err(SaveError::Io)?);
+        Ok(Some(save::unlocked(save, game_data(&app)?)?))
+    })
+    .await
+    .map_err(|e| IpcError::new("internal", e.to_string()))?
 }

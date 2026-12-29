@@ -216,6 +216,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
     "{part} kan met deze keuzes niet worden gemaakt. Dit is ervoor nodig:",
   "optimiser.impossible.always":
     "{part} kan met deze keuzes niet worden gemaakt.",
+  "optimiser.importing": "Je save lezen",
   "optimiser.leastPower": "Minste stroom",
   "optimiser.left": "Maakt ook",
   "optimiser.left.fluid":
@@ -237,7 +238,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "optimiser.notCounted":
     "Zeldzame grondstoffen tellen zwaarder, en water telt niet mee. De machines en stroom om grondstoffen te winnen zijn niet meegerekend.",
   "optimiser.nothing":
-    "Naar beneden afgerond blijft er niets over. Het minste wat je kunt maken is {least} per minuut.",
+    "Naar beneden afgerond blijft er niets over. Het minste dat in deze decimalen past is {least} per minuut.",
   "optimiser.onlyUnlocked": "Alleen vrijgespeelde",
   "optimiser.over": "Meer dan er is",
   "optimiser.place": "Op het canvas zetten",

@@ -319,7 +319,8 @@ function Refusal({
 /** Designs the best factory for what is asked. */
 export default function Optimiser({ iconDir, recipes }: RecipeList) {
   const t = useT();
-  const { catalogue, form, running, outcome, error } = useOptimiserStore();
+  const { catalogue, form, running, importing, outcome, error } =
+    useOptimiserStore();
   const { change, run, stop, importSave } = useOptimiserStore();
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const close = useRef(() => useOptimiserStore.getState().show(false)).current;
@@ -453,7 +454,8 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void run();
+            if (running) stop();
+            else void run();
           }}
         >
           <div className={styles.columns}>
@@ -550,8 +552,13 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
               {!form.all && (
                 <>
                   <p>{t("optimiser.import.help")}</p>
-                  <button type="button" onClick={() => void importSave()}>
-                    {t("optimiser.import")}…
+                  <button
+                    type="button"
+                    aria-busy={importing}
+                    disabled={importing}
+                    onClick={() => void importSave()}
+                  >
+                    {t(importing ? "optimiser.importing" : "optimiser.import")}…
                   </button>
                   <Unlocked recipes={recipes} />
                 </>
@@ -676,22 +683,15 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
           </div>
 
           <div className={styles.run}>
-            {running ? (
-              <>
-                <span role="status">{t("optimiser.running")}</span>
-                <button type="button" onClick={stop}>
-                  {t("stop")}
-                </button>
-              </>
-            ) : (
-              <button
-                type="submit"
-                className={styles.primary}
-                disabled={!catalogue || !isReady(form)}
-              >
-                {t("optimiser.run")}
-              </button>
-            )}
+            {running && <span role="status">{t("optimiser.running")}</span>}
+            {/* One button for both, so that it keeps the focus. */}
+            <button
+              type="submit"
+              className={running ? undefined : styles.primary}
+              disabled={!catalogue || !isReady(form)}
+            >
+              {t(running ? "stop" : "optimiser.run")}
+            </button>
           </div>
         </form>
 

@@ -70,6 +70,8 @@ fn recipes(mut save: impl BufRead) -> Result<BTreeSet<String>, SaveError> {
                 Ok(found) => return Ok(found),
                 // It goes on in the next chunk.
                 Err(Stop::Short) if more && world.len() - from < MAX_LIST => break,
+                // Going on would read all of it again at each next name in it.
+                Err(Stop::Damaged) => return Err(SaveError::Damaged),
                 // The name was only part of something else.
                 Err(_) => from += LIST.len(),
             }
@@ -145,6 +147,8 @@ enum Stop {
     Short,
     /// It is something else.
     Other,
+    /// It is a list of objects, but what is in it is wrong.
+    Damaged,
 }
 
 struct Bytes<'a>(&'a [u8]);
@@ -159,6 +163,14 @@ impl<'a> Bytes<'a> {
     fn number(&mut self) -> Result<u32, Stop> {
         let bytes = self.take(4)?.try_into().expect("4 bytes");
         Ok(u32::from_le_bytes(bytes))
+    }
+
+    /// Goes past exactly this text, as `text` reads it.
+    fn expect(&mut self, text: &str) -> Result<(), Stop> {
+        let same = self.number()? as usize == text.len() + 1
+            && self.take(text.len())? == text.as_bytes()
+            && self.take(1)? == [0];
+        same.then_some(()).ok_or(Stop::Other)
     }
 
     /// Its length, negative for UTF-16, and the text with a zero at the end.
@@ -187,19 +199,21 @@ impl<'a> Bytes<'a> {
 fn read_list(bytes: &[u8]) -> Result<BTreeSet<String>, Stop> {
     let is = |yes: bool| yes.then_some(()).ok_or(Stop::Other);
     let mut bytes = Bytes(bytes);
-    is(bytes.text()? == "ArrayProperty")?;
+    bytes.expect("ArrayProperty")?;
     let first = bytes.number()?;
     let size;
     if first == 1 {
         // Since game version 1.1 the type comes in full: it has one type inside,
         // which has none. A 1 cannot be the size, that would be too small.
-        is(bytes.text()? == "ObjectProperty" && bytes.number()? == 0)?;
+        bytes.expect("ObjectProperty")?;
+        is(bytes.number()? == 0)?;
         size = bytes.number()?;
         // Nothing extra, such as an index.
         is(bytes.take(1)? == [0])?;
     } else {
         size = first;
-        is(bytes.number()? == 0 && bytes.text()? == "ObjectProperty")?;
+        is(bytes.number()? == 0)?;
+        bytes.expect("ObjectProperty")?;
         is(bytes.take(1)? == [0])?;
     }
     is(size as usize <= MAX_LIST)?;
@@ -216,7 +230,7 @@ fn read_list(bytes: &[u8]) -> Result<BTreeSet<String>, Stop> {
         }
         Ok(classes)
     };
-    read().map_err(|_: Stop| Stop::Other)
+    read().map_err(|_: Stop| Stop::Damaged)
 }
 
 #[cfg(test)]
@@ -348,6 +362,27 @@ mod tests {
             broken[at] ^= 0xFF;
             let _ = recipes(&pack(&broken, 100)[..]);
         }
+    }
+
+    #[test]
+    fn reads_a_crafted_list_once() {
+        // Each name starts a list that goes on to the end, and only breaks there.
+        let header = &property(&[], true)[..LIST.len() + 18 + 4 + 19 + 4];
+        let mut world = vec![];
+        for left in (1..=20_000_usize).rev() {
+            world.extend(header);
+            let size = left * (header.len() + 9) - 9;
+            world.extend((size as u32).to_le_bytes());
+            world.push(0);
+            world.extend([0xFF; 4]);
+        }
+        world.extend([0; 100]);
+        let error = recipes(&pack(&world, 1 << 17)[..]).unwrap_err();
+        assert!(matches!(error, SaveError::Damaged), "{error}");
+        // A name with something else after it is no list.
+        let names = LIST.repeat(50_000);
+        let error = recipes(&pack(&names, 1 << 17)[..]).unwrap_err();
+        assert!(matches!(error, SaveError::NoRecipes), "{error}");
     }
 
     #[test]

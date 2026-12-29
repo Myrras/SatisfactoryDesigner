@@ -19,6 +19,7 @@ import type {
 } from "../ipc/types";
 import { logErr } from "../lib/log";
 import { planText } from "../plan/clipboard";
+import { parseClock } from "../plan/machines";
 import { isValidLimit } from "../plan/operations";
 import { usePlanStore } from "./planStore";
 import { useSettingsStore } from "./settingsStore";
@@ -61,8 +62,11 @@ export const EMPTY: Form = {
 export const isPositive = (text: string) =>
   isValidLimit(text) && /[1-9]/.test(text.split("/")[0]);
 
-export const isValidClock = (text: string) =>
-  isPositive(text) && (!Number(text) || Number(text) <= 250);
+/** The game goes no lower than 1%. */
+export const isValidClock = (text: string) => {
+  const clock = parseClock(text);
+  return !!clock && clock.n >= clock.d;
+};
 
 export const isReady = (form: Form) =>
   form.products.length > 0 &&
@@ -101,6 +105,8 @@ interface OptimiserState {
   catalogue: Catalogue | null;
   form: Form;
   running: boolean;
+  /** A save is being chosen or read. */
+  importing: boolean;
   outcome: Outcome | null;
   /** Why the last import or calculation failed. */
   error: IpcError | null;
@@ -132,6 +138,7 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
     catalogue: null,
     form: EMPTY,
     running: false,
+    importing: false,
     outcome: null,
     error: null,
     placing: null,
@@ -157,13 +164,15 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
     },
 
     importSave: async () => {
-      set({ error: null });
+      if (get().importing) return;
+      set({ importing: true, error: null });
       try {
         const alternates = await unlockedImport();
         if (alternates) get().unlock(alternates);
       } catch (e) {
         fail("unlocked_import", e);
       }
+      set({ importing: false });
     },
 
     run: async () => {
@@ -196,4 +205,13 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
       set({ placing: planText(plan) });
     },
   };
+});
+
+// They are part of what a design was calculated with. A friend can change them too.
+const multipliers = ({ plan }: ReturnType<typeof usePlanStore.getState>) =>
+  JSON.stringify(plan.multipliers);
+usePlanStore.subscribe((now, before) => {
+  if (now.plan.multipliers === before.plan.multipliers) return;
+  if (multipliers(now) !== multipliers(before))
+    useOptimiserStore.getState().change({});
 });
