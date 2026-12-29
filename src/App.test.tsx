@@ -303,20 +303,21 @@ test("makes one undo step of typing in a limit field", async () => {
   expect(field).toHaveValue("123");
 });
 
+// d3 needs a `view`, which jsdom refuses in the event's options.
+function mouse(
+  type: "mouseDown" | "mouseMove" | "mouseUp",
+  target: Element | Window,
+  clientX: number,
+) {
+  const event = createEvent[type](target, { clientX });
+  Object.defineProperty(event, "view", { value: window });
+  fireEvent(target, event);
+}
+
 test("makes one undo step of a drag of the selection", async () => {
   stored = oreAndPlate;
   await canvas();
   await userEvent.keyboard("{Control>}a{/Control}");
-  // d3 needs a `view`, which jsdom refuses in the event's options.
-  const mouse = (
-    type: "mouseDown" | "mouseMove" | "mouseUp",
-    target: Element | Window,
-    clientX: number,
-  ) => {
-    const event = createEvent[type](target, { clientX });
-    Object.defineProperty(event, "view", { value: window });
-    fireEvent(target, event);
-  };
   mouse("mouseDown", screen.getByAltText("Ore"), 0);
   for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
   mouse("mouseUp", window, 60);
@@ -327,6 +328,75 @@ test("makes one undo step of a drag of the selection", async () => {
   expect(planNow()).toEqual(oreAndPlate);
   // Sent to the backend when the drag ended, not during it.
   expect(calls("plan_sync")).toHaveLength(2);
+});
+
+test("drops a machine where it was dragged, whatever comes in meanwhile", async () => {
+  /** Of the machine that is dragged, and how far the canvas is spread. */
+  const drag = async (meanwhile: () => void) => {
+    stored = { ...oreAndPlate, nodes: [{ ...oreAndPlate.nodes[0], x: 100 }] };
+    usePlanStore.setState(usePlanStore.getInitialState());
+    useFileStore.setState(useFileStore.getInitialState());
+    const { unmount } = render(<App />);
+    await act(async () => {});
+    mouse("mouseDown", screen.getByAltText("Ore"), 0);
+    for (const x of [20, 40, 60]) mouse("mouseMove", window, x);
+    act(meanwhile);
+    mouse("mouseMove", window, 80);
+    mouse("mouseUp", window, 80);
+    const [{ x, y }] = planNow().nodes;
+    const at =
+      document.querySelector<HTMLElement>('[data-id="ore"]')!.style.transform;
+    unmount();
+    return { place: { x, y }, at };
+  };
+  const alone = await drag(() => {});
+  // Two of a friend, against each other: these need the canvas to spread.
+  const joined = await drag(() =>
+    usePlanStore.getState().update((plan) => ({
+      ...plan,
+      nodes: [
+        ...plan.nodes,
+        { ...oreAndPlate.nodes[1], id: "a", x: 500, y: 500 },
+        { ...oreAndPlate.nodes[1], id: "b", x: 596, y: 500 },
+      ],
+    })),
+  );
+  expect(alone.place.x).toBeGreaterThan(100);
+  expect(joined.place).toEqual(alone.place);
+  // After the drop it does.
+  expect(joined.at).not.toBe(alone.at);
+});
+
+test("moves a machine off the grid along one axis only with the arrow keys", async () => {
+  const [ore] = oreAndPlate.nodes;
+  const spots = [0.1, 7.3, 33.337, 512.9, -101.7].flatMap((x) =>
+    [0.2, 11.13, 77.7].map((y) => ({ x, y })),
+  );
+  // Two against each other spread the canvas, so that places are rounded.
+  const plate = { ...oreAndPlate.nodes[1], x: 2000, y: 2000 };
+  stored = {
+    ...oreAndPlate,
+    nodes: [
+      ...spots.map((at, i) => ({ ...ore, ...at, id: `n${i}` })),
+      plate,
+      { ...plate, id: "beside", x: 2101 },
+    ],
+  };
+  await canvas();
+  act(() =>
+    useSettingsStore
+      .getState()
+      .change({ machineGrid: { on: true, x: 10, y: 10 } }),
+  );
+  for (const [i, { x, y }] of spots.entries()) {
+    const element = document.querySelector<HTMLElement>(`[data-id="n${i}"]`)!;
+    fireEvent.keyDown(element, { key: "Enter" });
+    fireEvent.keyDown(element, { key: "ArrowRight" });
+    const now = planNow().nodes[i];
+    expect(now.x).toBeGreaterThan(x);
+    expect(now.y).toBe(y);
+    fireEvent.keyDown(element, { key: "Escape" });
+  }
 });
 
 test("leaves keys and the clipboard alone in a text field", async () => {

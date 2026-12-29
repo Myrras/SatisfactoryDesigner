@@ -172,7 +172,15 @@ const DOUBLE_CLICK_MS = 500;
 /** Less than this is not a move, but what a place loses on the way to the canvas. */
 const ROUNDING = 1e-6;
 
-const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const near = (to: number, old: number) =>
+  Math.abs(to - old) < ROUNDING ? old : to;
+
+/** The view after everything moved `by` apart, seen from what stands still. */
+const around = ({ x, y, zoom }: Viewport, by: number, still: Point) => ({
+  x: still.x - (still.x - x) * by,
+  y: still.y - (still.y - y) * by,
+  zoom,
+});
 
 /** How wide a machine is, and how far the port panels stay from the contents. */
 const MACHINE = 96;
@@ -192,10 +200,12 @@ const handleId = (ref: PortRef, end: Side) =>
   `${portSide(ref, end)}:${ref.port}`;
 
 /**
- * Below this zoom the names on machines are too small to read, and they show
- * large icons and their number instead. For machines of size 1.
+ * Below this zoom most text on machines is too small to read, and they show
+ * large icons, their name and their number instead. For machines of size 1.
  */
 const FAR = 0.7;
+/** And below this one their names, in one or two lines, too. */
+const NAMELESS = 0.47;
 
 /** From how many connections on a canvas their dashes move only close by. */
 const CROWDED = 100;
@@ -471,40 +481,64 @@ function Graph({
       here.map((n) => ({ at: n, box: boxIn(plan, recipes, n) })),
       size,
     );
-  const [view] = useState(() => {
-    const last = views.get(level);
-    // With another size it no longer shows the same.
-    return last?.size === size ? last : undefined;
-  });
+  const isPanel = (id: string) =>
+    level !== null &&
+    (id === panelId(level, "in") || id === panelId(level, "out"));
   const ids = here.map((n) => n.id);
-  const [layout, setLayout] = useState<Layout>(
-    () => view ?? { size, spread: spreadNow(), known: new Set(ids) },
-  );
-  const added = ids.filter((id) => !layout.known.has(id)).length;
-  if (layout.size !== size || added) {
-    let { spread } = layout;
-    if (layout.size !== size) spread = spreadNow();
+  /** The layout with what was added since. */
+  const grown = (last: Layout): Layout => {
+    const added = ids.filter((id) => !last.known.has(id)).length;
+    if (last.size === size && !added) return last;
+    let { spread } = last;
+    if (last.size !== size) spread = spreadNow();
     // What is pasted can be closer together than the rest. Not for one that is
     // placed by hand, or for a move: the canvas must not shift under the mouse.
     else if (added > 1) {
       spread = Math.max(added < ids.length ? spread : 1, spreadNow());
     }
-    setLayout({ size, spread, known: new Set([...layout.known, ...ids]) });
-  }
+    return { size, spread, known: new Set([...last.known, ...ids]) };
+  };
+  const [{ view, initial }] = useState(() => {
+    const last = views.get(level);
+    // With another size it no longer shows the same.
+    if (last?.size !== size) {
+      return { initial: { size, spread: spreadNow(), known: new Set(ids) } };
+    }
+    // Machines can have come in while another level was open.
+    const initial = grown(last);
+    const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    return {
+      view: around(last, initial.spread / last.spread, middle),
+      initial,
+    };
+  });
+  const [layout, setLayout] = useState<Layout>(initial);
+  /** What is dragged: a machine or panel, or `""` for a point on a line. */
+  const [held, setHeld] = useState<string | null>(null);
+  // A machine that is deleted meanwhile, by a friend, does not say it is let go.
+  const dragging =
+    held === "" || (held && (ids.includes(held) || isPanel(held)));
+  // What is dragged has its place on the screen by the spread of its start.
+  const next = dragging ? layout : grown(layout);
+  if (next !== layout) setLayout(next);
   const { spread } = layout;
   const screenToPlan = (p: Point) => toPlan(screenToFlowPosition(p), spread);
   const spreadShown = useRef(spread);
-  // What is in the middle of the screen stays there.
+  /** On the screen, where something was just pasted. */
+  const pastedAt = useRef<Point | null>(null);
+  // What is pasted stays under the mouse, or else the middle of the screen.
   useLayoutEffect(() => {
-    const by = spread / spreadShown.current;
+    const at = pastedAt.current;
+    pastedAt.current = null;
+    const by = layout.spread / spreadShown.current;
     if (by === 1) return;
-    spreadShown.current = spread;
-    const { x, y, zoom } = getViewport();
-    const { width, height } = root.current!.getBoundingClientRect();
-    const stay = (at: number, middle: number) => middle - (middle - at) * by;
-    const to = { x: stay(x, width / 2), y: stay(y, height / 2), zoom };
-    void setViewport(to);
-  }, [spread, getViewport, setViewport]);
+    spreadShown.current = layout.spread;
+    const { left, top, width, height } = root.current!.getBoundingClientRect();
+    const still = at
+      ? { x: at.x - left, y: at.y - top }
+      : { x: width / 2, y: height / 2 };
+    void setViewport(around(getViewport(), by, still));
+  }, [layout, getViewport, setViewport]);
   useLayoutEffect(
     () => () => void views.set(level, { ...layout, ...getViewport() }),
     [views, level, getViewport, layout],
@@ -516,11 +550,12 @@ function Graph({
   );
   useEffect(() => {
     if (!goal) return;
-    const { x, y } = toView(goal.at, spread);
+    // As it is now: later changes of it keep the middle where it is.
+    const { x, y } = toView(goal.at, spreadShown.current);
     const { min, max } = GOAL_ZOOM;
     const zoom = Math.min(max, Math.max(min, getViewport().zoom));
     void setCenter(x, y, { zoom });
-  }, [goal, setCenter, getViewport, spread]);
+  }, [goal, setCenter, getViewport]);
 
   /** A label or waypoint held with the left button. */
   const grab = useRef<{ grip: Grip; start: Point; moved: boolean } | null>(
@@ -563,10 +598,6 @@ function Graph({
   const isOutpost = (id: string) =>
     here.some((n) => n.id === id && n.kind.type === "outpost");
 
-  const isPanel = (id: string) =>
-    level !== null &&
-    (id === panelId(level, "in") || id === panelId(level, "out"));
-
   const portRef = (node: string, handle: string): PortRef => {
     const port = Number(handle.split(":")[1]);
     return isPanel(node)
@@ -584,8 +615,14 @@ function Graph({
   const setBusy = (busy: boolean) =>
     root.current?.toggleAttribute("data-busy", busy);
 
-  const setFar = (zoom: number) =>
-    void root.current?.toggleAttribute("data-far", zoom * size < FAR);
+  const setFar = (zoom: number) => {
+    const shown = zoom * size;
+    root.current?.toggleAttribute("data-far", shown < FAR);
+    root.current?.toggleAttribute(
+      "data-named",
+      shown < FAR && shown >= NAMELESS,
+    );
+  };
   useLayoutEffect(() => setFar(getViewport().zoom));
 
   const editing: EditActions = {
@@ -599,12 +636,11 @@ function Graph({
     paste: (text) => {
       if (building) return;
       const bounds = root.current!.getBoundingClientRect();
-      const at = screenToPlan(
-        pointer.current ?? {
-          x: bounds.left + bounds.width / 2,
-          y: bounds.top + bounds.height / 2,
-        },
-      );
+      const mouse = pointer.current ?? {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2,
+      };
+      const at = screenToPlan(mouse);
       // The mouse ends up in the middle of the first machine, as when placing.
       const corner = { x: at.x - 48, y: at.y - 22 };
       // The plan of now: reading the clipboard from the menu can take a while.
@@ -612,6 +648,7 @@ function Graph({
       const newId = () => crypto.randomUUID();
       const pasted = pasteText(now, text, corner, newId, level);
       if (!pasted) return;
+      pastedAt.current = mouse;
       update(() => settle(pasted.plan, pasted.ids, machineGrid));
       setSelected(new Set(pasted.ids));
     },
@@ -827,6 +864,7 @@ function Graph({
     if (!held.moved) {
       if (Math.hypot(end.x - start.x, end.y - start.y) <= drag) return;
       held.moved = true;
+      setHeld("");
       // Only now, or a click would end up on the canvas instead.
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
@@ -840,7 +878,10 @@ function Graph({
   };
 
   const release = () => {
-    if (grab.current?.moved) endGroup();
+    if (grab.current?.moved) {
+      endGroup();
+      setHeld(null);
+    }
     grab.current = null;
   };
 
@@ -1226,8 +1267,14 @@ function Graph({
         if (position && isPanel(id)) {
           const { x, y } = panelPlace(id.startsWith("in:") ? "in" : "out");
           onOffset(id, { x: position.x - x, y: position.y - y });
-        } else if (position && node && apart(position, node) > ROUNDING)
-          moved.push({ id, position: stepped(id, position) });
+        } else if (position && node) {
+          // With the grid on, the smallest step sideways would snap that way.
+          const to = {
+            x: near(position.x, node.x),
+            y: near(position.y, node.y),
+          };
+          moved.push({ id, position: stepped(id, to) });
+        }
         dropped ||= !dragging;
       } else if (change.type === "select") {
         if (building) continue;
@@ -1489,10 +1536,12 @@ function Graph({
           onNodesChange={onNodesChange}
           onNodeDragStart={(_, node) => {
             lead.current = node.id;
+            setHeld(node.id);
             setBusy(true);
           }}
           onNodeDragStop={() => {
             lead.current = null;
+            setHeld(null);
             setBusy(false);
           }}
           onConnect={(c) =>

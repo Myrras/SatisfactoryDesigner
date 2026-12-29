@@ -21,8 +21,8 @@ request adds its entry under `## [Unreleased]`.
   stand close together, the canvas moves them apart so that they do not overlap;
   your factory itself does not change.
 - Zoomed out, a factory shows large icons of what goes in and what it makes, with
-  the number of machines clearly below its own icon. This starts sooner, when the
-  names get too small to read.
+  the number of machines clearly below its own icon. This starts sooner, and the
+  name stays above them for as long as you can read it.
 
 ## [0.1.1] - 2026-12-29
 

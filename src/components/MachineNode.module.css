@@ -196,7 +196,7 @@
     min(41 * var(--u), 38 * var(--u) * var(--icon-size)) + var(--rim)
   );
   --single: calc(
-    min(60 * var(--u), 52 * var(--u) * var(--icon-size)) + var(--rim)
+    min(54 * var(--u), 52 * var(--u) * var(--icon-size)) + var(--rim)
   );
 }
 
@@ -214,26 +214,33 @@
 }
 
 :global([data-far]) .body {
+  /* Clear of the ports. */
+  --before: calc(5 * var(--u));
+  --after: calc(5 * var(--u));
+
   align-items: center;
   justify-content: center;
   gap: calc(8 * var(--u));
-  padding: calc(5 * var(--u));
+  padding: calc(5 * var(--u)) var(--after) calc(5 * var(--u)) var(--before);
 }
 
-/* Clear of the ports. */
 :global([data-far]) .node[data-in] .body {
-  padding-left: calc(var(--port) - 12 * var(--u));
+  --before: calc(var(--port) - 12 * var(--u));
 }
 
 :global([data-far]) .node[data-out] .body {
-  padding-right: calc(var(--port) - 12 * var(--u));
+  --after: calc(var(--port) - 12 * var(--u));
 }
 
 :global([data-far]) .node[data-out="1"] .body {
-  padding-right: calc(var(--single) - 12 * var(--u));
+  --after: calc(var(--single) - 12 * var(--u));
 }
 
-:global([data-far]) :is(.title, .building, .clock, .body::after) {
+:global([data-far]) :is(.title, .building, .clock) {
+  display: none;
+}
+
+:global([data-far]) .body::after {
   display: none;
 }
 
@@ -270,9 +277,64 @@
   line-height: 1;
 }
 
-/* Too small to read as well, and mostly the same number. */
-:global([data-far]) .value ~ input.limit:not(:focus) {
+:global([data-far]) input.limit {
+  height: calc(20 * var(--u));
+  font-size: calc(16 * var(--u));
+  text-align: center;
+}
+
+/* A limit only shows if it says something else than the number. */
+:global([data-far])
+  .value
+  ~ input.limit:is(:placeholder-shown, [data-reached]):not(:focus) {
   display: none;
+}
+
+/*
+ * The name goes above everything, over the ports: next to one on its own there
+ * is room for one line above it, and two lines fit beside those of more.
+ */
+:global([data-named]) .body:has(.value) {
+  gap: calc(5 * var(--u));
+  padding-top: calc(3 * var(--u));
+}
+
+:global([data-named]) .body:has(.value) .title {
+  --first: calc(5 * var(--u));
+  --last: calc(5 * var(--u));
+
+  display: -webkit-box;
+  align-self: stretch;
+  margin: 0 calc(var(--last) - var(--after)) auto
+    calc(var(--first) - var(--before));
+  font-size: calc(14.5 * var(--u));
+  line-height: calc(14 * var(--u));
+  text-align: center;
+  overflow-wrap: normal;
+}
+
+:global([data-named]) .node[data-in]:not([data-in="1"]) .title {
+  --first: var(--before);
+}
+
+:global([data-named]) .node[data-out]:not([data-out="1"]) .title {
+  --last: var(--after);
+}
+
+:global([data-named])
+  .node:not([data-in]:not([data-in="1"]), [data-out]:not([data-out="1"]))
+  .title {
+  font-size: calc(17 * var(--u));
+  line-height: calc(17 * var(--u));
+  -webkit-line-clamp: 1;
+}
+
+:global([data-named]) .body:has(.value) .numbers {
+  margin-bottom: auto;
+}
+
+:global([data-named]) .value {
+  font-size: min(33 * var(--u), calc(76 * var(--u) / var(--chars) * 1.85));
 }
 
 /* The colors of an open port: too much, or too little. */

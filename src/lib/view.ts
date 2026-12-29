@@ -1,10 +1,12 @@
 /**
  * The canvas draws a plan larger than its numbers say, so that machines have
- * room for their names and big ports. Every place on it grows as much, which
- * keeps straight lines straight.
+ * room for their names and big ports.
  *
  * Machines grow with the size in the settings, about their middle. Places only
  * move apart, by the `spread` of a canvas, as far as its closest machines need.
+ * A port that is alone on its side is at that middle, so that a straight line to
+ * it stays straight. Ports above each other move apart with the machine: where
+ * it grows more than the places, a level line to one gets a small slope or step.
  */
 
 import type { NodeKind, Point } from "../plan/types";
