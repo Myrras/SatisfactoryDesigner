@@ -2,12 +2,14 @@ import { useEffect } from "react";
 
 import Calculating from "./components/Calculating";
 import Canvas from "./components/Canvas";
+import Optimiser from "./components/Optimiser";
 import Settings from "./components/Settings";
 import SummaryPanel from "./components/SummaryPanel";
 import { languageUse, toIpcError } from "./ipc/commands";
 import { logErr } from "./lib/log";
 import { keepCalculated } from "./state/calculation";
 import { keepSaved, useFileStore } from "./state/fileStore";
+import { useOptimiserStore } from "./state/optimiserStore";
 import { useRecipeStore } from "./state/recipeStore";
 import { useSettingsStore, useSolver } from "./state/settingsStore";
 import { keepSummarised } from "./state/summaryStore";
@@ -18,6 +20,7 @@ export default function App() {
   const { ready, loadError, open, checkUpdate } = useFileStore();
 
   const settingsOpen = useSettingsStore((s) => s.open);
+  const optimising = useOptimiserStore((s) => s.open);
   const loadSettings = useSettingsStore((s) => s.load);
   const theme = useSettingsStore((s) => s.settings.theme);
   const iconSize = useSettingsStore((s) => s.settings.iconSize);
@@ -84,7 +87,10 @@ export default function App() {
         list &&
         ready && (
           <>
-            <div className={styles.workspace} inert={settingsOpen}>
+            <div
+              className={styles.workspace}
+              inert={settingsOpen || optimising}
+            >
               <div className={styles.canvas}>
                 <Canvas {...list} />
               </div>
@@ -92,6 +98,7 @@ export default function App() {
               <Calculating />
             </div>
             {settingsOpen && <Settings />}
+            {optimising && <Optimiser {...list} />}
           </>
         )
       )}

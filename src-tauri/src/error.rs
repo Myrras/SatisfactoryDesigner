@@ -3,7 +3,10 @@
 use designer_share::ShareError;
 use serde::Serialize;
 
-use designer_core::{calc::CalcError, plan::PlanError, storage::StorageError, DataError};
+use designer_core::{
+    calc::CalcError, optimise::OptimiseError, plan::PlanError, save::SaveError,
+    storage::StorageError, DataError,
+};
 
 /// A flat, serializable error: `kind` is a stable camelCase category, `message`
 /// is app-owned, secret-free text.
@@ -49,6 +52,28 @@ impl From<CalcError> for IpcError {
             CalcError::Plan(e) => e.kind(),
             CalcError::Cancelled => "cancelled",
             CalcError::Solve(_) => "internal",
+        };
+        Self::new(kind, err.to_string())
+    }
+}
+
+impl From<OptimiseError> for IpcError {
+    fn from(err: OptimiseError) -> Self {
+        match err {
+            OptimiseError::Cancelled => Self::new("cancelled", err.to_string()),
+            OptimiseError::Invalid(_) => Self::new("invalidRequest", err.to_string()),
+            OptimiseError::Calc(err) => err.into(),
+        }
+    }
+}
+
+impl From<SaveError> for IpcError {
+    fn from(err: SaveError) -> Self {
+        let kind = match err {
+            SaveError::Io(_) => "io",
+            SaveError::NotASave => "notASave",
+            SaveError::Damaged => "damagedSave",
+            SaveError::NoRecipes => "noRecipes",
         };
         Self::new(kind, err.to_string())
     }

@@ -10,6 +10,17 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Optimiser: choose what you want to make and get the best factory for it, as an outpost
+  or blueprint on the canvas. Compare the designs with the fewest resources, the fewest
+  machines and the least power. Enter amounts per minute, or the resources you have to
+  make as much as possible.
+- The optimiser reads the alternate recipes you unlocked from your save of the game. You
+  can also tick them yourself, or allow them all.
+- The optimiser can avoid parts, use parts from another factory, keep to a tier and a
+  clock speed, and round the products off to amounts with few decimals.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added

@@ -5,7 +5,13 @@
 
 import { mockIPC } from "@tauri-apps/api/mocks";
 
-import type { MachineInfo, Recipe, Settings, Summary } from "../ipc/types";
+import type {
+  Design,
+  MachineInfo,
+  Recipe,
+  Settings,
+  Summary,
+} from "../ipc/types";
 import type { CalcResult, Plan } from "../plan/types";
 import { DEFAULTS } from "../state/settingsStore";
 
@@ -195,6 +201,57 @@ const nothing: Summary = {
   unknown: 0,
 };
 
+/** The same small factory for every request and goal. */
+const design: Omit<Design, "goal"> = {
+  products: [{ part: "Iron Plate", perMinute: "40" }],
+  supplied: [{ part: "Iron Ore", perMinute: "60", over: "0", raw: true }],
+  left: [],
+  recipes: [
+    ["Iron Ingot", "Smelter"],
+    ["Iron Plate", "Constructor"],
+  ].map(([recipe, machine]) => ({
+    recipe,
+    machine,
+    alternate: false,
+    count: "2",
+    clock: "100",
+  })),
+  machines: "4",
+  power: "16",
+  cost: [
+    { part: "Iron Rod", amount: "10" },
+    { part: "Wire", amount: "16" },
+  ],
+  plan: {
+    version: 1,
+    nodes: [
+      {
+        ...node("outpost", "", 0, 0),
+        kind: {
+          type: "outpost",
+          title: "Iron Plate",
+          blueprint: false,
+          inputs: 1,
+          outputs: 1,
+        },
+      },
+      { ...node("m0", "Iron Ingot", 0, 0, "2"), parent: "outpost" },
+      { ...node("m1", "Iron Plate", 520, 0, "2"), parent: "outpost" },
+    ],
+    connections: [
+      {
+        ...link("outpost", "m0", "Iron Ore"),
+        from: { node: "outpost", port: 0, inside: true },
+      },
+      link("m0", "m1", "Iron Ingot"),
+      {
+        ...link("m1", "outpost", "Iron Plate"),
+        to: { node: "outpost", port: 0, inside: true },
+      },
+    ],
+  },
+};
+
 export function mockTauri(): void {
   const answer = (command: string, args: unknown) => {
     const sent = (args as { plan?: Plan } | undefined)?.plan;
@@ -210,6 +267,22 @@ export function mockTauri(): void {
         return result;
       case "plan_summary":
         return nothing;
+      case "optimise_catalogue":
+        return {
+          products: ["Iron Ingot", "Iron Plate", "Iron Rod", "Screw", "Rotor"],
+          raw: ["Iron Ore", "Water"],
+          tier: 9,
+        };
+      case "optimise":
+        return {
+          type: "designs",
+          designs: ["resources", "machines", "power"].map((goal) => ({
+            ...design,
+            goal,
+          })),
+        };
+      case "unlocked_import":
+        return ["Cast Screw"];
       case "plan_load":
         return { plan: current, damaged: null };
       case "plan_save":

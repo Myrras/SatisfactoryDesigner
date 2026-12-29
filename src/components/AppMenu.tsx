@@ -4,6 +4,7 @@ import type { KeyboardEvent } from "react";
 import { useT } from "../lib/i18n";
 import type { Level } from "../plan/problems";
 import { useFileStore } from "../state/fileStore";
+import { useOptimiserStore } from "../state/optimiserStore";
 import { usePlanStore } from "../state/planStore";
 import { useSettingsStore } from "../state/settingsStore";
 import { useShareStore } from "../state/shareStore";
@@ -54,6 +55,7 @@ export default function AppMenu({
   const file = useFileStore();
   const t = useT();
   const showSettings = useSettingsStore((s) => s.show);
+  const showOptimiser = useOptimiserStore((s) => s.show);
   const panel = useSettingsStore((s) => s.settings.summary);
   const change = useSettingsStore((s) => s.change);
   const language = useSettingsStore((s) => s.language);
@@ -163,6 +165,11 @@ export default function AppMenu({
       run: () => file.showMenu("backups"),
     },
     null,
+    {
+      label: `${t("optimiser")}…`,
+      disabled: building,
+      run: () => showOptimiser(true),
+    },
     {
       label: t("buildMode"),
       checked: building,

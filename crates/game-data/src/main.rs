@@ -184,6 +184,7 @@ impl<'a> Converter<'a> {
             average_power: None,
             min_power: None,
             alternate: false,
+            class: None,
             ficsmas: false,
             ignore_input_multiplier: false,
             space_elevator_multiplier: false,
@@ -250,6 +251,7 @@ impl<'a> Converter<'a> {
             self.recipe(tier, self.name(class)?, machine, time, parts);
             let recipe = self.last();
             recipe.alternate = class.name()?.starts_with("Alternate: ");
+            recipe.class = recipe.alternate.then(|| class.id().to_owned());
             recipe.ficsmas = !all_year.contains(class.id());
             // Only packaging is no "part" recipe, and the game does not make it dearer.
             recipe.ignore_input_multiplier =
