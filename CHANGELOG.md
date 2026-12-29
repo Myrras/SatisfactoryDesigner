@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-29
+
 ### Added
 
 - Tidy up the layout of a factory or outpost with one click: the machines go in
