@@ -10,6 +10,8 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 
 - Optimiser: with **All other resources are unlimited** you enter only what you have,
