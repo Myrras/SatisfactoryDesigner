@@ -265,6 +265,30 @@ const sizes = (settings) => ({
   run: () => ({ x: 150, y: 115, width: 1000, height: 270 }),
 });
 
+const ROCKET_FUEL = {
+  by: "available",
+  products: [{ part: "Rocket Fuel", perMinute: "10", share: "100" }],
+  available: { "Crude Oil": "480" },
+};
+const SOURCES = { ...ROCKET_FUEL, all: true, others: true };
+const MK3 = { extraction: { Miner: { machine: "Miner Mk.3" } } };
+/** The optimiser with this filled in, and what comes out. */
+const optimiser = (height, form, settings) => ({
+  width: 1300,
+  height,
+  settings,
+  run: async (page) => {
+    await page.click(await page.query('button[aria-label="Optimiser"]'));
+    await page.js(`import("/src/state/optimiserStore.ts").then(async (m) => {
+      const { change, run } = m.useOptimiserStore.getState();
+      change(${JSON.stringify(form)});
+      await run();
+    })`);
+    await page.hold(500);
+    return page.box(`document.querySelector("[role=dialog]")`);
+  },
+});
+
 export const PICTURES = {
   overview: { width: 1500, height: 540, plan: FRAMES },
   light: { width: 1000, height: 460, dark: false, plan: COMPACT },
@@ -310,25 +334,24 @@ export const PICTURES = {
   "size-factories": sizes({ factorySize: 150 }),
   "size-waypoints": sizes({ waypointSize: 150 }),
   "size-icons": sizes({ iconSize: 150 }),
-  optimiser: {
-    width: 1060,
-    height: 1250,
-    run: async (page) => {
-      await page.click(await page.button("Menu"));
-      await page.click(await page.button("Optimiser…"));
-      await page.js(`import("/src/state/optimiserStore.ts").then(async (m) => {
-        const { change, run } = m.useOptimiserStore.getState();
-        change({ all: true, products: [
-          { part: "Steel Beam", perMinute: "60" },
-          { part: "Steel Pipe", perMinute: "30" },
-          { part: "Encased Industrial Beam", perMinute: "6" },
-        ] });
-        await run();
-      })`);
-      await page.hold(500);
-      return page.box(`document.querySelector("[role=dialog]")`);
+  optimiser: optimiser(860, {
+    all: true,
+    products: [
+      { part: "Steel Beam", perMinute: "60" },
+      { part: "Steel Pipe", perMinute: "30" },
+      { part: "Encased Industrial Beam", perMinute: "6" },
+    ],
+  }),
+  "optimiser-resources": optimiser(860, SOURCES, MK3),
+  "optimiser-power": optimiser(
+    940,
+    {
+      ...SOURCES,
+      products: [{ part: "power:Rocket Fuel", perMinute: "1", share: "100" }],
     },
-  },
+    MK3,
+  ),
+  "optimiser-advice": optimiser(700, ROCKET_FUEL),
   summary: {
     width: 1660,
     height: 760,

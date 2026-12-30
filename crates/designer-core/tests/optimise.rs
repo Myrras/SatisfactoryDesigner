@@ -1,7 +1,9 @@
 use std::sync::atomic::AtomicBool;
 
 use designer_core::calc::{calculate, IssueKind};
-use designer_core::optimise::{catalogue, optimise, Design, Need, OptimiseError, Outcome, Request};
+use designer_core::optimise::{
+    catalogue, optimise, Design, Fix, Need, OptimiseError, Outcome, Request,
+};
 use designer_core::plan::NodeKind;
 use designer_core::settings::Solver;
 use designer_core::{Amount, GameData};
@@ -12,7 +14,7 @@ const GAME: &str = include_str!("../../../game/game_data.json");
 
 fn request(change: Value) -> Request {
     let mut request = json!({
-        "products": [], "available": null, "elsewhere": [], "avoid": [], "alternates": [],
+        "products": [], "available": null, "others": false, "elsewhere": [], "avoid": [], "alternates": [],
         "maxTier": null, "clock": "100", "round": null, "blueprint": false, "multipliers": null,
     });
     let fields = change.as_object().unwrap().clone();
@@ -36,6 +38,68 @@ fn designs(change: Value) -> Vec<Design> {
         Outcome::Designs { designs } => designs,
         other => panic!("{other:?}"),
     }
+}
+
+fn endless_of(change: Value) -> Vec<String> {
+    match ask(change) {
+        Outcome::Unlimited { parts } => parts,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// What has to change, with the amounts per minute. Doing so works, with that result.
+fn fixed(change: Value) -> Vec<(Need, Option<String>)> {
+    let (Outcome::Impossible { fix, .. } | Outcome::Short { fix, .. }) = ask(change.clone()) else {
+        panic!("this should not be possible")
+    };
+    let Fix { changes, makes } = fix.expect("something helps");
+    let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+    let mut next = change;
+    for change in &changes {
+        let entry = |part: &str| {
+            let limit = change.per_minute.as_ref().unwrap().to_string();
+            json!({"part": part, "perMinute": limit})
+        };
+        let (field, part) = match &change.need {
+            Need::Supply(part) => ("elsewhere", part),
+            Need::Resource(part) => ("available", part),
+            Need::Avoided(part) => {
+                let mut avoid = list(&next["avoid"]);
+                avoid.retain(|p| p != part);
+                next["avoid"] = json!(avoid);
+                continue;
+            }
+            Need::Alternate(name) => {
+                let mut all = list(&next["alternates"]);
+                all.push(json!(name));
+                next["alternates"] = json!(all);
+                continue;
+            }
+            Need::Tier(tier) => {
+                next["maxTier"] = json!(tier);
+                continue;
+            }
+        };
+        let mut all = list(&next[field]);
+        all.retain(|e| e["part"] != json!(part));
+        all.push(entry(part));
+        next[field] = json!(all);
+    }
+    for design in designs(next) {
+        check(&design);
+        let made = |all: &[designer_core::PartRate]| -> Vec<String> {
+            let rates = all.iter().map(|p| format!("{} {}", p.part, p.per_minute));
+            rates.collect()
+        };
+        assert_eq!(made(&design.products), made(&makes));
+    }
+    let rate = |rate: Option<Amount>| rate.map(|r| r.to_string());
+    let changes = changes.into_iter();
+    changes.map(|c| (c.need, rate(c.per_minute))).collect()
+}
+
+fn resource(part: &str, rate: &str) -> (Need, Option<String>) {
+    (Need::Resource(part.into()), Some(rate.into()))
 }
 
 fn amount(text: &str) -> Amount {
@@ -65,12 +129,17 @@ fn check(design: &Design) {
     let cancel = AtomicBool::new(false);
     let result = calculate(&design.plan, &data, Solver::Full, &cancel).unwrap();
     assert!(result.issues.is_empty(), "{:?}", result.issues);
-    for (i, product) in design.products.iter().enumerate() {
+    // Power goes over no belt.
+    let sent = design
+        .products
+        .iter()
+        .filter(|p| !p.part.starts_with("power"));
+    for (i, product) in sent.clone().enumerate() {
         let port = &result.ports[&format!("outpost:out:{i}")];
         assert_eq!(port.as_ref(), Some(&product.per_minute), "{}", product.part);
     }
     for (i, left) in design.left.iter().enumerate() {
-        let port = &result.ports[&format!("outpost:out:{}", design.products.len() + i)];
+        let port = &result.ports[&format!("outpost:out:{}", sent.clone().count() + i)];
         assert_eq!(port.as_ref(), Some(&left.per_minute), "{}", left.part);
     }
     let whole: BigRational = design.recipes.iter().map(|r| &r.count.0).sum();
@@ -184,7 +253,7 @@ fn makes_as_much_as_there_is() {
         "products": entries(&[("Iron Plate", "1")]),
         "available": entries(&[("Iron Ore", "")]),
     });
-    assert!(matches!(ask(endless), Outcome::Unlimited));
+    assert_eq!(endless_of(endless), ["Iron Ore"]);
 }
 
 #[test]
@@ -326,13 +395,10 @@ fn rounds_all_products_together() {
 #[test]
 fn does_without_what_is_avoided() {
     let products = entries(&[("Rubber", "20")]);
-    let Outcome::Impossible { part, needs } =
-        ask(json!({"products": products, "avoid": ["Crude Oil"], "alternates": null}))
-    else {
-        panic!("rubber is made of oil")
-    };
-    assert_eq!(part, "Rubber");
-    assert_eq!(needs, [Need::Avoided("Crude Oil".to_owned())]);
+    let rubber = json!({"products": products, "avoid": ["Crude Oil"]});
+    // 3 oil make 2 rubber.
+    let oil = Need::Avoided("Crude Oil".to_owned());
+    assert_eq!(fixed(rubber), [(oil, Some("30".to_owned()))]);
 
     let products = entries(&[("Copper Sheet", "10")]);
     let all = designs(json!({"products": products, "avoid": ["Water"], "alternates": null}));
@@ -368,10 +434,8 @@ fn takes_parts_from_elsewhere_up_to_their_limit() {
 #[test]
 fn keeps_to_the_tier_and_the_clock_speed() {
     let motor = |tier: Value| json!({"products": entries(&[("Motor", "5")]), "maxTier": tier});
-    let Outcome::Impossible { needs, .. } = ask(motor(json!(2))) else {
-        panic!("a motor is of a later tier")
-    };
-    assert!(!needs.is_empty() && needs.iter().all(|n| matches!(n, Need::Tier(_))));
+    // Of the milestone Advanced Steel Production.
+    assert_eq!(fixed(motor(json!(2))), [(Need::Tier(4), None)]);
     check(&designs(motor(json!(5)))[0]);
 
     let plates = |clock: &str| {
@@ -391,46 +455,283 @@ fn keeps_to_the_tier_and_the_clock_speed() {
 }
 
 #[test]
-fn says_what_is_missing() {
+fn makes_rocket_fuel_of_all_the_oil() {
+    let rocket = |alternates: Value| {
+        json!({
+            "products": entries(&[("Rocket Fuel", "100")]),
+            "available": entries(&[("Crude Oil", "480")]),
+            "others": true,
+            "alternates": alternates,
+        })
+    };
+    // 480 oil > 320 fuel > 800/3 turbofuel > 4000/9 rocket fuel. That gives back 400/9 of
+    // the 640/3 compacted coal, so 1520/9 is made. The 400/9 nitric acid takes 4 nitrogen
+    // and 1 water each, and 400/27 iron plates.
+    for design in designs(rocket(json!(["Compacted Coal"]))) {
+        check(&design);
+        assert_eq!(made(&design), "4000/9");
+        for (part, rate) in [
+            ("Crude Oil", "480"),
+            ("Coal", "1520/9"),
+            ("Sulfur", "1520/9"),
+            ("Nitrogen Gas", "1600/9"),
+            ("Iron Ore", "200/9"),
+            ("Water", "400/9"),
+        ] {
+            assert_eq!(used(&design, part), rate, "{part}");
+        }
+        assert_eq!(design.supplied.len(), 6);
+    }
+    // 480 oil > 640 heavy oil residue > 1280 diluted fuel > 1920 nitro rocket fuel, of
+    // which 6 take 3 nitrogen, 4 sulfur and 2 coal.
+    let all = designs(rocket(Value::Null));
+    for design in &all {
+        check(design);
+        assert_eq!(made(design), "1920");
+        assert_eq!(used(design, "Crude Oil"), "480");
+    }
+    for (part, rate) in [("Coal", "640"), ("Sulfur", "1280"), ("Nitrogen Gas", "960")] {
+        assert_eq!(used(&all[0], part), rate, "{part}");
+    }
+}
+
+/// Machine, count, clock speed and what they take, of each kind of generator.
+fn generators(design: &Design) -> Vec<(&str, String, String, Vec<String>)> {
+    let all = design.recipes.iter().filter(|r| !r.burns.is_empty());
+    all.map(|r| {
+        let burns = r.burns.iter();
+        let burns = burns.map(|b| format!("{} {}", b.per_minute, b.part));
+        let (count, clock) = (r.count.to_string(), r.clock.to_string());
+        (r.machine.as_str(), count, clock, burns.collect())
+    })
+    .collect()
+}
+
+#[test]
+fn makes_as_much_power_as_the_oil_gives() {
+    // The 1920 rocket fuel of above. A generator burns one in 14.4 seconds, so 25/6 per
+    // minute, for 250 MW: 460.8 of them, which is 461 that run a little slower.
+    for design in designs(json!({
+        "products": entries(&[("power:Rocket Fuel", "100")]),
+        "available": entries(&[("Crude Oil", "480")]),
+        "others": true,
+        "alternates": null,
+    })) {
+        check(&design);
+        assert_eq!(made(&design), "115200");
+        assert_eq!(design.made, "115200");
+        assert_eq!(used(&design, "Crude Oil"), "480");
+        let net: f64 = design.net.parse().unwrap();
+        assert!((net + watt(&design) - 115_200.0).abs() < 1e-6);
+        let clock = "46080/461".to_owned();
+        let burns = vec!["1920 Rocket Fuel".to_owned()];
+        assert_eq!(
+            generators(&design),
+            [("Fuel-Powered Generator", "461".into(), clock, burns)]
+        );
+        // On the canvas too, with no port for the power.
+        let nodes = design.plan.nodes.iter();
+        let mut kinds = nodes.map(|node| &node.kind);
+        assert!(kinds.any(
+            |kind| matches!(kind, NodeKind::Recipe { recipe } if recipe == "Rocket Fuel Generator")
+        ));
+        let NodeKind::Outpost { title, outputs, .. } = &design.plan.nodes[0].kind else {
+            panic!("the outpost goes first")
+        };
+        assert_eq!(title, "Power from Rocket Fuel");
+        assert_eq!(*outputs as usize, design.left.len());
+    }
+}
+
+#[test]
+fn makes_the_power_that_is_asked() {
+    // Of 75 MW each, with 15 coal and 45 water: 40/3 of them.
+    for design in designs(json!({
+        "products": entries(&[("power:Coal", "1000"), ("Iron Plate", "20")]),
+    })) {
+        check(&design);
+        assert_eq!(design.made, "1000");
+        assert_eq!(used(&design, "Coal"), "200");
+        assert_eq!(used(&design, "Water"), "600");
+        assert_eq!(used(&design, "Iron Ore"), "30");
+        let burns = vec!["200 Coal".to_owned(), "600 Water".to_owned()];
+        let clock = "2000/21".to_owned();
+        assert_eq!(
+            generators(&design),
+            [("Coal-Powered Generator", "14".into(), clock, burns)]
+        );
+    }
+    // One plant burns a rod in 5 minutes, with 240 water per minute. The 10 waste per
+    // minute stay.
+    for design in designs(json!({"products": entries(&[("power:Uranium Fuel Rod", "2500")])})) {
+        check(&design);
+        let burns = vec!["1/5 Uranium Fuel Rod".to_owned(), "240 Water".to_owned()];
+        assert_eq!(
+            generators(&design),
+            [("Nuclear Power Plant", "1".into(), "100".into(), burns)]
+        );
+        let waste = design.left.iter().find(|l| l.part == "Uranium Waste");
+        assert_eq!(waste.unwrap().per_minute, amount("10"));
+    }
+    // From any fuel, also more than one.
+    for design in designs(json!({
+        "products": entries(&[("power", "1")]),
+        "available": entries(&[("Coal", "15"), ("Crude Oil", "60"), ("Water", "")]),
+    })) {
+        check(&design);
+        // 75 MW of the coal, and 40 fuel that 2 generators burn at 20 per minute.
+        assert_eq!(design.made, "575");
+        assert_eq!(generators(&design).len(), 2);
+    }
+    // The resource without a limit is enough by itself.
+    let coal = json!({
+        "products": entries(&[("power:Coal", "1")]),
+        "available": entries(&[("Crude Oil", "480")]),
+        "others": true,
+    });
+    assert_eq!(endless_of(coal), ["Coal", "Water"]);
+    let advice = fixed(json!({
+        "products": entries(&[("power:Coal", "1")]),
+        "available": entries(&[("Crude Oil", "480"), ("Water", "")]),
+    }));
+    assert_eq!(advice, [resource("Coal", "1/5")]);
+}
+
+#[test]
+fn divides_what_there_is_over_the_shares() {
+    let shares = |list: &[(&str, &str)], round: Value| {
+        let request = json!({
+            "products": entries(list),
+            "available": entries(&[("Iron Ore", "100")]),
+            "others": true,
+            "round": round,
+        });
+        let design = designs(request).remove(0);
+        check(&design);
+        let rates = design.products.iter().map(|p| p.per_minute.to_string());
+        rates.collect::<Vec<_>>()
+    };
+    let third = "33 1/3";
+    let all = [("Iron Plate", third), ("Iron Rod", third), ("Screw", third)];
+    // One of each takes 3/2 + 1 + 1/4 = 11/4 ore.
+    assert_eq!(shares(&all, Value::Null), ["400/11"; 3]);
+    let down = json!({"decimals": 0, "up": false});
+    assert_eq!(shares(&all, down), ["36"; 3]);
+    // Only the proportions count: 75 and 25 is the same as 30 and 10.
+    for [a, b] in [["75", "25"], ["30", "10"]] {
+        let list = [("Iron Plate", a), ("Iron Rod", b)];
+        assert_eq!(shares(&list, Value::Null), ["600/11", "200/11"]);
+    }
+}
+
+#[test]
+fn what_is_entered_is_not_made_of_what_has_no_limit() {
+    // A Converter makes ore out of SAM and other ores, so without end.
+    let request = |ore: &str| {
+        json!({
+            "products": entries(&[("Iron Plate", "1")]),
+            "available": entries(&[("Iron Ore", ore)]),
+            "others": true,
+        })
+    };
+    for design in designs(request("60")) {
+        check(&design);
+        assert_eq!(made(&design), "40");
+        assert_eq!(design.supplied.len(), 1);
+    }
+    assert_eq!(endless_of(request("")), ["Iron Ore"]);
+
+    let wire = |alternates: Value, avoid: Value| {
+        json!({
+            "products": entries(&[("Wire", "1")]),
+            "available": entries(&[("Copper Ore", "60")]),
+            "others": true,
+            "alternates": alternates,
+            "avoid": avoid,
+        })
+    };
+    assert_eq!(made(&designs(wire(json!([]), json!([])))[0]), "120");
+    // The copper is no limit if it can also be made of iron.
+    let iron = json!(["Iron Wire"]);
+    assert_eq!(endless_of(wire(iron.clone(), json!([]))), ["Iron Ore"]);
+    let without = designs(wire(iron, json!(["Iron Ore"]))).remove(0);
+    assert_eq!(made(&without), "120");
+}
+
+#[test]
+fn says_what_is_missing_and_how_much() {
     let short = json!({
         "products": entries(&[("Iron Plate", "20")]),
         "elsewhere": entries(&[("Iron Ingot", "15")]),
         "avoid": ["Iron Ore"],
     });
-    let Outcome::Short { percent, parts } = ask(short) else {
+    let Outcome::Short { percent, parts, .. } = ask(short.clone()) else {
         panic!("half of the ingots are there")
     };
     assert_eq!(
         (percent, &parts[..]),
         (amount("50"), &["Iron Ingot".to_owned()][..])
     );
+    let supply = |part: &str, rate: &str| (Need::Supply(part.into()), Some(rate.to_owned()));
+    assert_eq!(fixed(short), [supply("Iron Ingot", "30")]);
 
-    let need = |change| match ask(change) {
-        Outcome::Impossible { needs, .. } => needs,
-        other => panic!("{other:?}"),
-    };
+    // As much as goes with all of the 60 ore: 80 ingots of steel make 20 beams.
     let no_coal = json!({
         "products": entries(&[("Steel Beam", "1")]),
         "available": entries(&[("Iron Ore", "60")]),
     });
-    assert_eq!(need(no_coal), [Need::Resource("Coal".into())]);
-    // None of it is the same as not on the list.
-    let none = json!({
-        "products": entries(&[("Iron Plate", "1")]),
-        "available": entries(&[("Iron Ore", "0"), ("Coal", "5")]),
+    assert_eq!(fixed(no_coal), [resource("Coal", "60")]);
+    // None of it is the same as not on the list, also if there are others. The coal
+    // limits nothing, so it is for what is asked.
+    for others in [false, true] {
+        let none = json!({
+            "products": entries(&[("Iron Plate", "2")]),
+            "available": entries(&[("Iron Ore", "0"), ("Coal", "5"), ("SAM", "0")]),
+            "others": others,
+        });
+        assert_eq!(fixed(none), [resource("Iron Ore", "3")]);
+    }
+    // 480 oil > 320 fuel > 480 nitro rocket fuel, of which 6 take 3 nitrogen, 4 sulfur
+    // and 2 coal.
+    let rocket = json!({
+        "products": entries(&[("Rocket Fuel", "1")]),
+        "available": entries(&[("Crude Oil", "480"), ("Water", "")]),
     });
-    assert_eq!(need(none), [Need::Resource("Iron Ore".into())]);
+    let nitro = (Need::Alternate("Nitro Rocket Fuel".into()), None);
+    let [coal, sulfur] = [resource("Coal", "160"), resource("Sulfur", "320")];
+    let nitrogen = resource("Nitrogen Gas", "240");
+    assert_eq!(fixed(rocket), [nitro, coal, nitrogen, sulfur]);
+
     // Not what the least round amount is, if there can be none at all.
     let round = json!({
         "products": entries(&[("Rubber", "1/2")]),
         "avoid": ["Crude Oil"],
         "round": {"decimals": 0, "up": false},
     });
-    assert_eq!(need(round), [Need::Avoided("Crude Oil".into())]);
-    let waste = json!({"products": entries(&[("Non-Fissile Uranium", "1")])});
-    assert_eq!(need(waste), [Need::Supply("Uranium Waste".into())]);
+    let Outcome::Impossible { part, fix } = ask(round) else {
+        panic!("rubber is made of oil")
+    };
+    let fix = fix.unwrap();
+    assert_eq!(part, "Rubber");
+    assert_eq!(fix.changes[0].need, Need::Avoided("Crude Oil".into()));
+    assert!(fix.makes.is_empty());
+    // Nor is there an amount if nothing will limit it.
+    let endless = json!({
+        "products": entries(&[("Compacted Coal", "1")]),
+        "available": entries(&[("Crude Oil", "480")]),
+        "others": true,
+    });
+    let Outcome::Impossible { fix, .. } = ask(endless) else {
+        panic!("its recipe is locked")
+    };
+    assert!(fix.unwrap().makes.is_empty());
+
+    // 20 of it take 15 waste.
+    let waste = json!({"products": entries(&[("Non-Fissile Uranium", "20")])});
+    assert_eq!(fixed(waste), [supply("Uranium Waste", "15")]);
     let locked = json!({"products": entries(&[("Compacted Coal", "1")])});
-    assert_eq!(need(locked), [Need::Alternate("Compacted Coal".into())]);
+    let coal = Need::Alternate("Compacted Coal".into());
+    assert_eq!(fixed(locked), [(coal, None)]);
 }
 
 #[test]
@@ -463,6 +764,9 @@ fn refuses_what_makes_no_sense_and_can_be_cancelled() {
         json!({"products": entries(&[("Nonsense", "1")])}),
         json!({"products": entries(&[("Iron Plate", "1"), ("Iron Plate", "2")])}),
         json!({"products": entries(&[("Iron Ore", "1")])}),
+        json!({"products": entries(&[("power:Iron Ore", "1")])}),
+        json!({"products": entries(&[("power:", "1")])}),
+        json!({"products": plate, "elsewhere": entries(&[("power", "1")])}),
         json!({"products": plate, "elsewhere": plate}),
         json!({"products": plate, "clock": "0"}),
         json!({"products": plate, "clock": "0.9"}),
@@ -482,6 +786,11 @@ fn the_catalogue_has_what_can_be_asked() {
     assert!(has(&catalogue.products, "Steel Beam") && !has(&catalogue.products, "Iron Ore"));
     assert!(has(&catalogue.raw, "Water") && !has(&catalogue.raw, "Steel Beam"));
     assert_eq!(catalogue.tier, 9);
+    let power = |fuel: &str| catalogue.power.get(&format!("power:{fuel}"));
+    assert_eq!(power("Turbofuel").unwrap(), "Fuel-Powered Generator");
+    assert_eq!(power("Coal").unwrap(), "Coal-Powered Generator");
+    // Nothing makes it.
+    assert!(power("Wood").is_none());
 }
 
 /// Every part with and without alternates. Takes minutes, so run it by hand:
@@ -490,14 +799,50 @@ fn the_catalogue_has_what_can_be_asked() {
 #[ignore = "takes minutes"]
 fn every_part_gets_a_factory_that_works() {
     let data = GameData::from_json(GAME).unwrap();
-    for part in catalogue(&data).products {
+    let all = catalogue(&data);
+    for part in all.products.into_iter().chain(all.power.into_keys()) {
         for alternates in [json!([]), json!(null)] {
             let request = json!({"products": entries(&[(&part, "7")]), "alternates": alternates});
             match ask(request) {
                 Outcome::Designs { designs } => designs.iter().for_each(check),
-                Outcome::Impossible { needs, .. } => assert!(!needs.is_empty(), "{part}"),
+                Outcome::Impossible { fix, .. } => assert!(fix.is_some(), "{part}"),
                 other => panic!("{part}: {other:?}"),
             }
         }
     }
+}
+
+#[test]
+fn tells_apart_what_is_mined_and_what_is_made_elsewhere() {
+    let coal = |elsewhere: &str| -> Vec<Vec<(String, bool)>> {
+        let designs = designs(json!({
+            "products": entries(&[("Steel Ingot", "450")]),
+            "elsewhere": entries(&[("Coal", elsewhere)]),
+        }));
+        let coal = designs.iter().map(|design| {
+            check(design);
+            let coal = design.supplied.iter().filter(|s| s.part == "Coal");
+            coal.map(|s| (s.per_minute.to_string(), s.raw)).collect()
+        });
+        coal.collect()
+    };
+    let (mined, made) = (("350".to_owned(), true), ("100".to_owned(), false));
+    assert_eq!(coal("100"), vec![vec![mined, made]; 3]);
+    // Also a resource needs no miners if all of it comes from elsewhere.
+    assert_eq!(coal(""), vec![vec![("450".to_owned(), false)]; 3]);
+}
+
+#[test]
+fn a_resource_that_is_not_there_is_not_converted_either() {
+    let outcome = ask(json!({
+        "products": entries(&[("Sulfuric Acid", "60")]),
+        "available": entries(&[("Sulfur", "0"), ("Iron Ore", "100")]),
+        "others": true,
+    }));
+    let Outcome::Impossible { fix, .. } = outcome else {
+        panic!("{outcome:?}")
+    };
+    let changes = fix.expect("something helps").changes;
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].need, Need::Resource("Sulfur".into()));
 }

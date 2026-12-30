@@ -29,6 +29,8 @@ pub struct Source<'a> {
     pub limit: Option<Q>,
     /// What one of it counts for among the resources.
     pub weight: Q,
+    /// Out of the ground, and not from another factory. A part can come from both.
+    pub raw: bool,
 }
 
 impl Source<'_> {

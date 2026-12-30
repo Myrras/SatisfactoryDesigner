@@ -897,7 +897,10 @@ test("puts a design in the middle of the screen on a canvas that is spread", asy
   const post = node("post", specialKind("outpost"));
   await act(async () =>
     useOptimiserStore.setState({
-      placing: planText({ ...emptyPlan, nodes: [post] }),
+      placing: {
+        text: planText({ ...emptyPlan, nodes: [post] }),
+        flows: {},
+      },
     }),
   );
   const { nodes } = planNow();
@@ -916,6 +919,41 @@ test("puts a design in the middle of the screen on a canvas that is spread", asy
   // Where the middle of an outpost is, on a screen of 500 by 500.
   expect(55 * by + x).toBeCloseTo(250);
   expect((300 + 75) * by + y).toBeCloseTo(250);
+});
+
+test("tidies up a design as it is put down, and nothing else", async () => {
+  stored = oreAndPlate;
+  await canvas();
+  await userEvent.click(screen.getByRole("button", { name: "World map" }));
+  const before = planNow();
+  const outpost = { ...node("post", specialKind("outpost")), x: 5, y: 5 };
+  const inside = oreAndPlate.nodes.map((n) => ({ ...n, parent: "post" }));
+  const design = connect(
+    { ...emptyPlan, nodes: [outpost, ...inside] },
+    new Map(recipes.map((r) => [r.name, r])),
+    "line",
+    { node: "ore", port: 0 },
+    { node: "plate", port: 0 },
+  );
+  await act(async () =>
+    useOptimiserStore.setState({
+      placing: { text: planText(design), flows: { line: "10", other: null } },
+    }),
+  );
+  const placed = planNow();
+  const [first, second, post, ore, plate] = placed.nodes;
+  expect([first, second]).toEqual(before.nodes);
+  expect(post).toMatchObject({ parent: null, x: 0, y: 300 });
+  expect(plate.x).toBeGreaterThan(ore.x + 96);
+  expect(plate.y).toBe(ore.y);
+  expect(usePlanStore.getState().past).toEqual([before]);
+
+  // There is nothing left to tidy up inside.
+  fireEvent.doubleClick(
+    document.querySelector(`.react-flow__node[data-id="${post.id}"]`)!,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Tidy up layout" }));
+  expect(planNow()).toBe(placed);
 });
 
 test("works by keyboard and disables what cannot act", async () => {
@@ -2107,7 +2145,8 @@ test("edits nothing while drawing", async () => {
   expect(planNow()).toBe(plan);
   expect(screen.getByRole("button", { name: "Tidy up layout" })).toBeDisabled();
   await userEvent.click(screen.getByRole("button", { name: "Menu" }));
-  for (const name of [/^Cut/, /^Paste/, /^Select all/, /^Optimiser/]) {
+  expect(screen.getByRole("button", { name: "Optimiser" })).toBeDisabled();
+  for (const name of [/^Cut/, /^Paste/, /^Select all/]) {
     expect(screen.getByRole("menuitem", { name })).toBeDisabled();
   }
 

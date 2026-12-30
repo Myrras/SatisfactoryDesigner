@@ -86,6 +86,78 @@ pub struct MachineDefaults {
     pub mode: Option<StorageMode>,
 }
 
+/// What the optimiser is given: how much to make, or how much there is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum By {
+    #[default]
+    Rates,
+    Available,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RoundOff {
+    #[default]
+    Off,
+    Down,
+    Up,
+}
+
+/// An amount as typed, and for a product its share in percent too.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Typed {
+    pub part: String,
+    pub per_minute: String,
+    #[serde(default)]
+    pub share: String,
+}
+
+/// The form of the optimiser. What it needs is up to the app: this only keeps it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Form {
+    pub by: By,
+    pub products: Vec<Typed>,
+    pub available: BTreeMap<String, String>,
+    pub others: bool,
+    pub elsewhere: Vec<Typed>,
+    pub avoid: Vec<String>,
+    pub all: bool,
+    pub max_tier: Option<u32>,
+    pub clock: String,
+    pub round: RoundOff,
+    pub decimals: u32,
+    pub blueprint: bool,
+}
+
+impl Default for Form {
+    fn default() -> Self {
+        Self {
+            by: By::default(),
+            products: vec![],
+            available: BTreeMap::new(),
+            others: false,
+            elsewhere: vec![],
+            avoid: vec![],
+            all: false,
+            max_tier: None,
+            clock: "100".to_owned(),
+            round: RoundOff::default(),
+            decimals: 2,
+            blueprint: false,
+        }
+    }
+}
+
+/// A form of the optimiser that is kept under a name.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Setup {
+    pub name: String,
+    pub form: Form,
+}
+
 /// What new and moved things snap to while it is `on`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Grid {
@@ -159,6 +231,13 @@ pub struct Settings {
     pub machines: BTreeMap<String, MachineDefaults>,
     /// The alternate recipes that are unlocked in the user's game.
     pub alternates: Vec<String>,
+    /// The optimiser starts by itself after a change.
+    pub auto_design: bool,
+    /// The miners and nodes that the optimiser counts with, by multi-machine name. The
+    /// ones in `machines` if there is nothing here.
+    pub extraction: BTreeMap<String, MachineDefaults>,
+    /// The forms of the optimiser that are kept.
+    pub setups: Vec<Setup>,
 }
 
 impl Default for Settings {
@@ -197,6 +276,9 @@ impl Default for Settings {
             realistic_map: false,
             machines: BTreeMap::new(),
             alternates: Vec::new(),
+            auto_design: true,
+            extraction: BTreeMap::new(),
+            setups: Vec::new(),
             numbers: Numbers {
                 machine: shown,
                 connection: shown,
@@ -275,13 +357,20 @@ impl Settings {
             }
         }
         // Which entries there are is up to the game data: each on its own.
-        if let Some(Value::Object(machines)) = stored.get("machines") {
-            for (name, entry) in machines {
+        for (key, into) in [
+            ("machines", &mut settings.machines),
+            ("extraction", &mut settings.extraction),
+        ] {
+            let entries = stored.get(key).and_then(Value::as_object);
+            for (name, entry) in entries.into_iter().flatten() {
                 if let Ok(entry) = MachineDefaults::deserialize(entry) {
-                    settings.machines.insert(name.clone(), entry);
+                    into.insert(name.clone(), entry);
                 }
             }
         }
+        let setups = stored.get("setups").and_then(Value::as_array);
+        let setups = setups.into_iter().flatten();
+        settings.setups = setups.filter_map(|s| Setup::deserialize(s).ok()).collect();
         settings
     }
 }
@@ -370,6 +459,29 @@ mod tests {
     }
 
     #[test]
+    fn keeps_each_setup_that_it_can_read() {
+        let settings = Settings::parse(
+            br#"{"setups":[{"name":"Fuel","form":{"by":"available","others":true,"clock":"250",
+                 "products":[{"part":"power:Fuel","perMinute":"1000","share":"33 1/3"}],
+                 "available":{"Crude Oil":"480"},"later":1}},
+                 {"name":"Broken","form":{"products":"none"}},{"form":{}},7,
+                 {"name":"Empty","form":{}}],
+                 "extraction":{"Miner":{"machine":"Miner Mk.3"},"Oil Extractor":3}}"#,
+        );
+        let names: Vec<&str> = settings.setups.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Fuel", "Empty"]);
+        let form = &settings.setups[0].form;
+        assert_eq!(form.by, By::Available);
+        assert_eq!(form.products[0].share, "33 1/3");
+        assert_eq!(form.available["Crude Oil"], "480");
+        assert_eq!((form.clock.as_str(), form.decimals), ("250", 2));
+        assert_eq!(settings.setups[1].form, Form::default());
+        assert_eq!(settings.extraction.len(), 1);
+        let written = serde_json::to_vec(&settings).unwrap();
+        assert_eq!(Settings::parse(&written), settings);
+    }
+
+    #[test]
     fn reads_the_layout_field_by_field() {
         let settings = Settings::parse(
             br#"{"connectionStyle":"2d","machineGrid":{"on":true,"x":0,"y":25},
@@ -405,6 +517,7 @@ mod tests {
             world_map: true,
             realistic_map: true,
             alternates: vec!["Cast Screw".into()],
+            auto_design: false,
             ..Settings::default()
         };
         save(&dir, &settings).unwrap();

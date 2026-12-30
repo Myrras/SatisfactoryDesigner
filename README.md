@@ -160,21 +160,26 @@ Put your outposts where they are in the game. Click the button with the map, or 
 ## Optimiser
 
 Choose what you want to make, and the app designs the best factory for it. Open it with
-**Optimiser** in the menu.
+the magic wand at the top right.
 
-![The optimiser with three designs for steel parts next to each other](docs/media/optimiser.png)
+![Steel parts to make on the left, and three designs for them compared on the right](docs/media/optimiser.png)
 
-1. Add your products. Enter how many of each you want per minute, or choose **From
-   available resources** and enter what you have: then you get as much as possible.
+1. Add your products: type a part of the name. Enter how many of each you want per
+   minute, or [start from what you have](#start-from-what-you-have).
 2. Click **Import from your save** and choose the `.sav` file of your game, so that only
    the alternate recipes you unlocked are used. Or tick them in the list, or choose
    **All**. On Windows the saves are in `%LOCALAPPDATA%\FactoryGame\Saved\SaveGames`.
-3. Click **Design the factory**. You get three designs side by side: with the fewest
-   resources, the fewest machines and the least power.
-4. Click **Place on the canvas** under the one you like. It becomes an outpost or a
-   blueprint that you can change like any other.
+3. Wait a second, and you get three designs side by side: with the fewest resources, the
+   fewest machines and the least power. The lowest number of each line stands out. Turn
+   **Design by itself after a change** off to start it yourself with **Design the
+   factory**.
+4. Click **Place on the canvas** above the one you like. It becomes an outpost or a
+   blueprint that you can change like any other, tidied up inside.
 
-You can also:
+Give what you filled in a name at the top to **save** it, and open it again later, also
+in another factory.
+
+Under **More options** you can also:
 
 - **Avoid** parts. Without Crude Oil, for example, nothing that needs oil is used.
 - List parts that are **made elsewhere**, with how many there are.
@@ -183,13 +188,63 @@ You can also:
 - **Round off** the products to amounts that end within the decimals you choose, up or
   down. 2.25 can stay, but 0.333… goes to 0.33 or 0.34, exactly.
 
-If it cannot be made, the app says what is in the way.
+### Start from what you have
 
-Good to know:
+Choose **From available resources** and enter how much there is per minute. You get as
+much as possible.
+
+![480 Crude Oil with all other resources unlimited, and what the rocket fuel takes](docs/media/optimiser-resources.png)
+
+- Turn on **All other resources are unlimited** to enter only what counts. With 480
+  Crude Oil you see how much rocket fuel that makes, and how much sulfur, coal and
+  nitrogen it takes. What you enter is then all there is: a Converter does not make
+  more of it. Enter 0 for what you do not have.
+- With more products, each gets a **share** in percent of the number of items: 50 and 50,
+  or 33 1/3 for each of three. Change them as you like. If they do not add up to 100,
+  only the proportions count. **Round off the products** makes nice amounts of them.
+- If it can be made without what you entered, there is no limit. The app then says from
+  which resources, so that you can enter an amount for one of those.
+
+### Miners, extractors and belts
+
+Under each resource you see how many miners or extractors it takes, the clock speed of
+the last one if it does not have to run at full speed, and the belt or pipe that carries
+all of it. For example 480 sulfur per minute: 2 × Miner Mk.3 on normal nodes, and a Mk.4
+belt. Choose the miner and the purity of the nodes at **Needs per minute**. The app
+remembers them.
+
+This is only a count: they are not placed, and their power is not in the numbers.
+
+### Make power
+
+Add **Power from any fuel**, or from one fuel such as **Power from Rocket Fuel**. Enter
+how many MW you want, or how much you have of a resource to see how much power that gives.
+
+![480 Crude Oil as rocket fuel, with the power and the generators it gives](docs/media/optimiser-power.png)
+
+You see how many generators it takes, and what they burn. **Power left over** is what
+remains after the machines in the design, which make the fuel. A design can make more
+power than you asked for, by burning what would otherwise be left over. It then says so.
+The generators are placed too. Nuclear waste is listed with what is left over.
+
+### If it cannot be made
+
+The app tells what to change, and how much per minute that takes. All of it is needed.
+There may be other ways, but this one is tried out first. Click **Change this and
+design** to do it.
+
+![What to add to make rocket fuel from 480 Crude Oil](docs/media/optimiser-advice.png)
+
+A recipe that it asks you to unlock is then ticked in your list.
+
+### Good to know
 
 - Rare resources count for more: each counts by how much of it there is on the map.
   Water counts for nothing.
-- Miners, extractors and their power are not included, and Somersloops are not used.
+- The number of machines, the power and the build costs are without miners and
+  extractors. Somersloops are not used.
+- A saved setup is kept with the settings of the app, not in your factory. The alternate
+  recipes you unlocked are not part of it.
 - What is made besides your products is used again where possible. What is left over is
   listed, and gets an output of its own.
 - For large factories it is a very good design, but there may be one with a machine less.

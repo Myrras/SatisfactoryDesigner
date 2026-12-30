@@ -10,11 +10,10 @@
 }
 
 .panel {
-  width: min(1040px, 100%);
-  height: max-content;
-  max-height: 100%;
-  overflow: auto;
-  padding: var(--sp-4) var(--sp-5);
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(420px, 2fr) minmax(0, 4fr);
+  width: min(1480px, 100%);
+  height: 100%;
   background: var(--surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
@@ -23,10 +22,37 @@
 }
 
 .panel header {
+  grid-column: 1 / -1;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: baseline;
   gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.panel header > button {
+  align-self: center;
+  margin-inline-start: auto;
+}
+
+.panel form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-inline-end: 1px solid var(--border);
+}
+
+.inputs,
+.results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--sp-3) var(--sp-5) var(--sp-4);
+}
+
+.results:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 
 .panel :is(h1, h2, h3, h4) {
@@ -39,9 +65,21 @@
 }
 
 .panel h2 {
-  margin: var(--sp-3) 0 var(--sp-2);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0 var(--sp-2);
   font-size: var(--fs-lg);
-  border-bottom: 1px solid var(--border);
+}
+
+.results h2 {
+  margin-top: 0;
+}
+
+.results h2 span {
+  font: 400 var(--fs-sm) var(--font-sans);
+  color: var(--text-muted);
 }
 
 .panel h3 {
@@ -67,17 +105,28 @@
   cursor: pointer;
 }
 
-.columns,
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 0 var(--sp-5);
+.setups {
+  display: flex;
+  gap: var(--sp-1);
 }
 
-.cards {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
-  gap: var(--sp-3);
-  align-items: start;
+.setups :is(select, input) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.more {
+  margin-top: var(--sp-4);
+  border-top: 1px solid var(--border);
+}
+
+.more > summary {
+  font: 600 var(--fs-lg) var(--font-condensed);
+  padding: var(--sp-3) 0 0;
+}
+
+.fields {
+  margin-top: var(--sp-4);
 }
 
 .field {
@@ -131,11 +180,11 @@
 .raw {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 var(--sp-4);
+  gap: 0 var(--sp-3);
 }
 
 .entries.raw li {
-  grid-template-columns: 1fr 76px;
+  grid-template-columns: 1fr 64px;
 }
 
 .panel .chips {
@@ -161,6 +210,7 @@
   overflow: auto;
 }
 
+.check,
 .ticks label {
   display: flex;
   align-items: center;
@@ -172,9 +222,18 @@
 .run {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: var(--sp-3);
-  margin: var(--sp-4) 0 var(--sp-3);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--border);
+}
+
+.results > div {
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.results > div[inert] {
+  opacity: 0.45;
 }
 
 .primary {
@@ -187,74 +246,131 @@
   color: var(--text);
 }
 
-.card {
-  padding: var(--sp-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-}
-
-.card h3 {
-  margin: 0 0 var(--sp-2);
-  font-size: var(--fs-lg);
-}
-
-.card h4 {
-  margin: var(--sp-3) 0 var(--sp-1);
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-.card dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  margin: 0 0 var(--sp-3);
-}
-
-.card dt {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-.card dd {
-  margin: 0;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-}
-
-.card > button {
+.table {
   width: 100%;
-}
-
-.card li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 var(--sp-2);
-  padding: 2px 0;
-  font-size: var(--fs-sm);
+  min-width: 540px;
+  border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
 
-.card li > .part {
-  flex: 1 1 120px;
+.table :is(th, td) {
+  padding: var(--sp-1) var(--sp-2);
+  vertical-align: top;
+  text-align: end;
 }
 
-.card small {
-  display: block;
+.table :is(td, thead th) {
+  width: 21%;
+}
+
+.table :is(th[scope="row"], th[scope="rowgroup"]) {
+  padding-inline-start: 0;
+  text-align: start;
+  font-weight: 400;
+}
+
+.table tbody tr:not(.group) {
+  border-top: 1px solid var(--border);
+}
+
+/* Stays while the rest scrolls. */
+.table thead :is(th, td) {
+  position: sticky;
+  z-index: 1;
+  /* Over the padding of what scrolls. */
+  top: calc(-1 * var(--sp-3));
+  background: var(--surface);
+}
+
+.table thead th {
+  padding-bottom: var(--sp-2);
+  font: 600 var(--fs-lg) var(--font-condensed);
+}
+
+.table thead button {
+  width: 100%;
+  margin-top: var(--sp-1);
+}
+
+.table .group th {
+  padding-top: var(--sp-4);
+  font: 600 var(--fs-md) var(--font-condensed);
   color: var(--text-muted);
 }
 
-.card li > small {
-  flex: 1 0 100%;
+.table .group td {
+  padding-top: var(--sp-3);
+  vertical-align: bottom;
 }
 
-.card details {
-  margin-top: var(--sp-2);
+.table .part {
+  align-items: flex-start;
 }
 
-.card small.warning {
+.table .part img {
+  margin-top: -2px;
+}
+
+.group button {
+  margin-inline-start: calc(-1 * var(--sp-2));
+  color: inherit;
+}
+
+.group button::before {
+  content: "▸ ";
+}
+
+.group button[aria-expanded="true"]::before {
+  content: "▾ ";
+}
+
+.table td[data-best] {
+  font-weight: 700;
+  background: var(--surface-hover);
+}
+
+.table small {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.table small.warning {
   color: var(--warning);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.extractors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.extractor {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.extractor select {
+  width: auto;
+}
+
+.extractor img {
+  width: 26px;
+  height: 26px;
+  background: var(--chip);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
 }
 
 .alternate {
@@ -284,4 +400,31 @@
 
 .panel .error {
   color: var(--danger);
+}
+
+/* One under the other, and all of it scrolls. */
+@media (max-width: 900px) {
+  .panel {
+    display: block;
+    height: max-content;
+    max-height: 100%;
+    overflow: auto;
+  }
+
+  .panel header p {
+    display: none;
+  }
+
+  .panel form {
+    display: block;
+    border: 0;
+  }
+
+  .inputs {
+    overflow: visible;
+  }
+
+  .results {
+    border-top: 1px solid var(--border);
+  }
 }

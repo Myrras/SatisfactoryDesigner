@@ -189,6 +189,7 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   noBackups: "Nog geen back-ups",
   noNumbers: "Er zijn geen getallen om op te tellen.",
   noProblems: "Er zijn geen problemen.",
+  noParts: "Geen onderdelen gevonden.",
   noRecipes: "Geen recepten gevonden.",
   Normal: "Normaal",
   noSteadyState: "Er is geen stabiele toestand gevonden",
@@ -219,14 +220,43 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   optimiser: "Optimaliseren",
   "optimiser.about":
     "Kies wat je wilt maken. Je krijgt de beste fabriek daarvoor, klaar om op het canvas te zetten.",
+  "optimiser.designs": "Ontwerpen",
+  "optimiser.empty":
+    "Voeg een product toe, dan verschijnen hier drie ontwerpen.",
+  "optimiser.extraction.help":
+    "Alle miners zijn hetzelfde, op bronnen van dezelfde zuiverheid. Een Resource Well Extractor heeft op zijn put ook een Resource Well Pressurizer nodig.",
+  "optimiser.generators": "Generatoren",
+  "optimiser.at": " op {clock}%",
+  "optimiser.last": ", laatste op {clock}%",
+  "optimiser.lowest": "laagste",
+  "optimiser.more": "Meer opties",
+  "optimiser.nodes": "bronnen: {purity}",
+  "optimiser.power.any": "Stroom uit elke brandstof",
+  "optimiser.power.from": "Stroom uit {fuel}",
+  "optimiser.power.help":
+    "Voeg voor elektriciteit “{power}” toe. Dat is in MW.",
+  "optimiser.power.made": "Gemaakte stroom",
+  "optimiser.power.more": "meer dan de {asked} MW die nodig is",
+  "optimiser.power.net": "Stroom die overblijft",
+  "optimiser.power.used": "Gebruikte stroom",
+  "optimiser.power.without": "zonder winning",
+  "optimiser.setup.delete": "Deze opzet verwijderen",
+  "optimiser.setup.load": "Opzet openen",
+  "optimiser.setup.name": "Naam van opzet",
+  "optimiser.setup.overwrite": "Overschrijven",
+  "optimiser.setup.save": "Bewaren",
+  "optimiser.setup.sure": "Echt verwijderen?",
   "optimiser.addPart": "Onderdeel toevoegen",
   "optimiser.addProduct": "Product toevoegen",
   "optimiser.all": "Alle",
   "optimiser.alternates": "Alternatieve recepten",
   "optimiser.as": "Plaatsen als",
   "optimiser.available": "Grondstoffen per minuut",
+  "optimiser.auto": "Vanzelf ontwerpen na een wijziging",
   "optimiser.available.help":
     "Wat je leeg laat, wordt niet gebruikt. Water is er zonder limiet, tenzij je er een invult.",
+  "optimiser.available.others":
+    "Wat je leeg laat, is er zonder limiet. Vul 0 in voor wat je niet hebt.",
   "optimiser.avoid": "Vermijden",
   "optimiser.avoid.help":
     "Deze worden helemaal niet gebruikt of gemaakt. Vermijd bijvoorbeeld Crude Oil om alles over te slaan waar die voor nodig is.",
@@ -247,34 +277,31 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "optimiser.import": "Importeren uit je save",
   "optimiser.import.help":
     "Je save is een .sav-bestand. Alleen de vrijgespeelde recepten worden eruit gelezen, en er wordt niets aan gewijzigd.",
-  "optimiser.impossible":
-    "{part} kan met deze keuzes niet worden gemaakt. Dit is ervoor nodig:",
-  "optimiser.impossible.always":
-    "{part} kan met deze keuzes niet worden gemaakt.",
+  "optimiser.fix": "Dit is allemaal nodig om het te maken:",
+  "optimiser.fix.alternate": "Speel het alternatieve recept vrij:",
+  "optimiser.fix.apply": "Dit wijzigen en ontwerpen",
+  "optimiser.fix.avoided": "Niet meer vermijden:",
+  "optimiser.fix.makes": "Hiermee maak je {products}.",
+  "optimiser.fix.resource": "Toevoegen aan de grondstoffen:",
+  "optimiser.fix.supply": "Van elders aanvoeren, in totaal:",
+  "optimiser.fix.tier": "De hoogste tier verhogen naar:",
+  "optimiser.impossible": "{part} kan met deze keuzes niet worden gemaakt.",
   "optimiser.importing": "Je save lezen",
   "optimiser.leastPower": "Minste stroom",
-  "optimiser.left": "Maakt ook",
+  "optimiser.left": "Maakt ook, per minuut",
   "optimiser.left.fluid":
     "Geen AWESOME Sink neemt dit op. Gebruik het ergens, anders stopt de fabriek als alles vol is.",
   "optimiser.left.solid":
     "Gebruik het ergens, of stop het in een AWESOME Sink.",
-  "optimiser.limits": "Grenzen",
   "optimiser.makes": "Maakt",
-  "optimiser.need.alternate":
-    "Het alternatieve recept “{name}”, dat niet is vrijgespeeld",
-  "optimiser.need.avoided": "{name}, wat je vermijdt",
-  "optimiser.need.resource":
-    "{name}, wat niet bij de beschikbare grondstoffen staat",
-  "optimiser.need.supply":
-    "{name}, wat geen machine maakt. Voeg het toe onder “Elders gemaakt” als je het hebt.",
-  "optimiser.need.tier": "Het recept “{name}”, dat van een hogere tier is",
-  "optimiser.needs": "Heeft nodig",
+  "optimiser.needs": "Heeft nodig per minuut",
   "optimiser.noLimit": "Geen limiet",
   "optimiser.notCounted":
-    "Zeldzame grondstoffen tellen zwaarder, en water telt niet mee. De machines en stroom om grondstoffen te winnen zijn niet meegerekend.",
+    "Zeldzame grondstoffen tellen zwaarder, en water telt niet mee. De machines, stroom en bouwkosten voor de winning zitten niet in de getallen hierboven.",
   "optimiser.nothing":
-    "Naar beneden afgerond blijft er niets over. Het minste dat in deze decimalen past is {least} per minuut.",
+    "Naar beneden afgerond blijft er niets over. Het minste dat in deze decimalen past is {least}.",
   "optimiser.onlyUnlocked": "Alleen vrijgespeelde",
+  "optimiser.others": "Alle andere grondstoffen zijn onbeperkt",
   "optimiser.over": "Meer dan er is",
   "optimiser.place": "Op het canvas zetten",
   "optimiser.rates": "Hoeveel van elk per minuut, zoals 60 of 7.5.",
@@ -287,16 +314,18 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "optimiser.round.up": "Omhoog (meer)",
   "optimiser.run": "Fabriek ontwerpen",
   "optimiser.running": "De beste fabriek zoeken…",
-  "optimiser.share": "delen",
+  "optimiser.share": "Aandeel in %",
   "optimiser.shares":
-    "De verhouding ertussen: met 2 en 1 maak je twee keer zoveel van de eerste.",
+    "Het aandeel van elk product in het totale aantal, of in MW voor stroom. Je krijgt zoveel als de grondstoffen toelaten.",
+  "optimiser.shares.total": "Samen is dit {total}%. Alleen de verhouding telt.",
   "optimiser.short":
     "Er is genoeg voor {percent}% hiervan. Deze hebben een limiet: {parts}.",
   "optimiser.tickAll": "Alle",
   "optimiser.tickNone": "Geen",
   "optimiser.tier": "Hoogste tier",
+  "optimiser.total": "In totaal",
   "optimiser.unlimited":
-    "Niets beperkt hoeveel er kan worden gemaakt. Vul bij een van de grondstoffen een aantal in.",
+    "Niets wat je hebt ingevuld beperkt hoeveel er kan worden gemaakt, want het kan van alleen deze worden gemaakt: {parts}. Vul bij een daarvan een aantal in, of vermijd het.",
   "optimiser.unlocked": "Vrijgespeeld",
   "optimiser.what": "Wat je wilt maken",
   "optimiser.with": "Wat je wilt gebruiken",

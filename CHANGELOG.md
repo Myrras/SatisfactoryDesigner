@@ -10,6 +10,37 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Optimiser: with **All other resources are unlimited** you enter only what you have,
+  such as 480 Crude Oil. You get the most that makes, and how much of everything else
+  it takes.
+- Optimiser: if something cannot be made, the app tells which changes make it possible,
+  and how much of each part that takes per minute. One click does it.
+- Optimiser: it designs by itself, a second after your last change. You can turn that
+  off.
+- Optimiser: make power. Enter how many MW you want, or see how much your resources give,
+  from any fuel or the one you choose. The generators are counted and placed too.
+- Optimiser: for each resource you see how many miners or extractors it takes, and which
+  belt or pipe. You choose the miner and the purity of the nodes.
+- Optimiser: save what you filled in under a name, and open it again later.
+
+### Changed
+
+- The optimiser has a button of its own at the top right. It is no longer in the menu.
+- Optimiser: from available resources you now choose the share of each product in
+  percent. It starts with the same share for each.
+- Optimiser: what you enter is on the left, and the designs are beside it on the right.
+  They are compared in one table, where the lowest number of each line stands out. The
+  options you need less are under **More options**.
+- Optimiser: look up products and parts by typing.
+- Optimiser: the machines inside a design are tidied up when you place it.
+- Optimiser: what nothing limits now says which resources to enter.
+
+### Fixed
+
+- Optimiser: what you avoid is no longer in the list of resources per minute.
+
 ## [0.2.5] - 2026-12-29
 
 ### Added
