@@ -68,8 +68,10 @@ export default function PartPicker({
       e.preventDefault();
       if (open && shown[at]) choose(shown[at]);
     } else if (e.key === "Escape" && open) {
-      // Only the list, and not the dialog that it is in.
+      // Only the list, and not the dialog that it is in. A search field would clear
+      // itself too, and that opens the list again.
       e.stopPropagation();
+      e.preventDefault();
       setOpen(false);
     }
   };
@@ -94,15 +96,20 @@ export default function PartPicker({
         onKeyDown={onKeyDown}
       />
       {open && (
-        <ul ref={list} id={id} role="listbox" aria-label={label}>
+        <ul
+          ref={list}
+          id={id}
+          role="listbox"
+          aria-label={label}
+          // The field keeps the focus, also while scrolling with the bar.
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {shown.map((part, i) => (
             <li
               key={part}
               id={`${id}-${i}`}
               role="option"
               aria-selected={i === at}
-              // The field keeps the focus.
-              onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(part)}
             >
               <img src={iconSrc(iconDir, icon(part))} alt="" loading="lazy" />

@@ -223,8 +223,9 @@ how many MW you want, or how much you have of a resource to see how much power t
 ![480 Crude Oil as rocket fuel, with the power and the generators it gives](docs/media/optimiser-power.png)
 
 You see how many generators it takes, and what they burn. **Power left over** is what
-remains after the machines in the design, which make the fuel. The generators are placed
-too. Nuclear waste is listed with what is left over.
+remains after the machines in the design, which make the fuel. A design can make more
+power than you asked for, by burning what would otherwise be left over. It then says so.
+The generators are placed too. Nuclear waste is listed with what is left over.
 
 ### If it cannot be made
 

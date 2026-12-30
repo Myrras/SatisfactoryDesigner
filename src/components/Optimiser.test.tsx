@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -582,7 +582,7 @@ test("does what it advises", async () => {
   act(() =>
     useOptimiserStore.getState().change({
       by: "available",
-      available: { "Copper Ore": "30" },
+      available: { "Copper Ore": "30", Coal: "x" },
       elsewhere: [{ part: "Screw", perMinute: "1" }],
       avoid: ["Coal", "Wire"],
       maxTier: 3,
@@ -628,6 +628,10 @@ test("does what it advises", async () => {
     alternates: ["Pure Iron Ingot"],
     maxTier: 5,
   });
+  // Nobody could see that, and it is on the list again.
+  expect(useOptimiserStore.getState().form.available).not.toHaveProperty(
+    "Coal",
+  );
   expect(outdated()).toBe(false);
   expect(screen.getByRole("dialog", { name: "Optimiser" })).toHaveFocus();
 });
@@ -662,8 +666,10 @@ test("finds a part by typing, with the keyboard or the mouse", async () => {
   await userEvent.type(field, "xyz");
   expect(screen.getByText("No parts match.")).toBeInTheDocument();
   await userEvent.keyboard("{Enter}");
-  // The first Escape is for the list only.
-  await userEvent.keyboard("{Escape}");
+  // The list can be scrolled with its bar, without losing the focus.
+  expect(fireEvent.mouseDown(screen.getByRole("listbox"))).toBe(false);
+  // The first Escape is for the list only: the field does not clear itself.
+  expect(fireEvent.keyDown(field, { key: "Escape" })).toBe(false);
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   expect(dialog).toBeInTheDocument();
   await userEvent.clear(field);
@@ -766,6 +772,41 @@ test("compares the designs, and counts the miners", async () => {
   expect(outdated()).toBe(false);
 });
 
+test("counts miners only for what is mined", async () => {
+  await open();
+  auto(false);
+  await addProduct();
+  const recipes = [
+    {
+      ...recipe("Iron Ore", "", "Iron Ore"),
+      machine: "Miner",
+      inputs: [],
+      outputs: [{ part: "Iron Ore", perMinute: "1" }],
+    },
+  ];
+  const machines = [extractor("Miner", ["Normal", "Pure"])];
+  act(() => useRecipeStore.setState({ list: { ...list, machines, recipes } }));
+  act(() =>
+    useOptimiserStore.setState({
+      outcome: {
+        type: "designs",
+        designs: [
+          {
+            ...design,
+            goal: "resources",
+            supplied: [
+              { part: "Iron Ore", perMinute: "350", over: "0", raw: true },
+              { part: "Iron Ore", perMinute: "100", over: "0", raw: false },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  expect(row(/^Iron Ore ?Miner/)).toEqual(["3506×, last at 83.33% · Mk.4"]);
+  expect(row(/^Iron Ore ?Made elsewhere$/)).toEqual(["100"]);
+});
+
 test("makes power, with the generators for it", async () => {
   await open();
   auto(false);
@@ -799,11 +840,96 @@ test("makes power, with the generators for it", async () => {
   ]);
   expect(row("Power from Iron Ore")).toEqual(["1,000 MW"]);
   expect(row("Power left over")).toEqual(["998.67 MW"]);
+  expect(row("Power made")).toEqual(["1,000 MW"]);
   expect(row(/^Coal-Powered Generator/)).toEqual([
     "14 × 33.33%200 /min Iron Ore",
   ]);
   // Generators are not among the recipes too.
   expect(screen.queryByRole("button", { name: /^Recipes/ })).toBeNull();
+});
+
+test("says so when it makes more power than needed", async () => {
+  await open();
+  auto(false);
+  // It is on the list by the name that the help gives.
+  await userEvent.type(picker("Add a product"), "Power from any fuel{Enter}");
+  expect(
+    screen.getByText(/For electricity, add “Power from any fuel”/),
+  ).toBeInTheDocument();
+  answer = async () => ({
+    type: "designs",
+    designs: (["resources", "machines"] as const).map((goal, i) => ({
+      ...design,
+      goal,
+      products: [
+        { part: "Iron Ingot", perMinute: "320" },
+        { part: "power", perMinute: "200" },
+        { part: "power:Iron Ore", perMinute: "120" },
+      ],
+      made: ["320", "4000/3"][i],
+    })),
+  });
+  await userEvent.click(button("Design the factory"));
+  expect(row("Power made")).toEqual([
+    "320 MW",
+    "1,333.33 MWmore than the 320 MW needed",
+  ]);
+});
+
+test("asks again before it deletes another setup", async () => {
+  await open();
+  auto(false);
+  for (const name of ["A", "B  b"]) {
+    act(() => useOptimiserStore.getState().keep(name));
+  }
+  const field = screen.getByLabelText("Name of this setup");
+  const choose = screen.getByLabelText("Open a saved setup");
+  // Without blur, as WebKit does not focus a button that is clicked.
+  const press = (name: string) => fireEvent.click(button(name));
+  const type = (value: string) =>
+    fireEvent.change(field, { target: { value } });
+
+  type("A");
+  press("Delete this setup");
+  expect(button("Really delete?")).toBeInTheDocument();
+  type("B  b");
+  press("Delete this setup");
+  expect(button("Really delete?")).toBeInTheDocument();
+  fireEvent.change(choose, { target: { value: "A" } });
+  press("Delete this setup");
+  press("Overwrite");
+  expect(button("Delete this setup")).toBeInTheDocument();
+  expect(useSettingsStore.getState().settings.setups).toHaveLength(2);
+
+  // By its exact name, also with two spaces.
+  await userEvent.selectOptions(
+    choose,
+    screen.getByRole("option", { name: "B b" }),
+  );
+  expect(field).toHaveValue("B  b");
+  expect(button("Delete this setup")).toBeInTheDocument();
+});
+
+test("only the button stops it, not Enter in a field", async () => {
+  await open();
+  auto(false);
+  await addProduct();
+  let finish: (outcome: Outcome) => void = () => {};
+  answer = () => new Promise((resolve) => (finish = resolve));
+  act(() => void useOptimiserStore.getState().run(true));
+  const amount = screen.getByLabelText("Iron Ingot: Parts per minute");
+  await userEvent.type(amount, "{Enter}");
+  expect(invoke).not.toHaveBeenCalledWith("optimise_stop");
+  await act(async () => finish(designs));
+  expect(screen.getByText("Fewest machines")).toBeInTheDocument();
+  await userEvent.type(amount, "{Enter}");
+  expect(requests()).toHaveLength(2);
+
+  await userEvent.click(button("Stop"));
+  expect(invoke).toHaveBeenCalledWith("optimise_stop");
+  // Nor does stopping start it again.
+  expect(requests()).toHaveLength(2);
+  expect(button("Design the factory")).toHaveFocus();
 });
 
 test("keeps setups", async () => {

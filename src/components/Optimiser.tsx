@@ -20,7 +20,7 @@ import Glyph from "./Glyph";
 import OptimiserResults, { Part } from "./OptimiserResults";
 import PartPicker from "./PartPicker";
 import { useDismiss } from "./useDismiss";
-import { usePart } from "./usePart";
+import { fill, usePart } from "./usePart";
 import styles from "./Optimiser.module.css";
 
 const ALL = fraction(100n);
@@ -124,7 +124,12 @@ function Setups() {
   const [sure, setSure] = useState(false);
   const name = typed.trim();
   const known = names.includes(name);
+  const type = (text: string) => {
+    setTyped(text);
+    setSure(false);
+  };
   const save = () => {
+    setSure(false);
     if (name) keep(name);
   };
   return (
@@ -136,12 +141,15 @@ function Setups() {
         value=""
         onChange={(e) => {
           load(e.target.value);
-          setTyped(e.target.value);
+          type(e.target.value);
         }}
       >
         <option value="">{t("optimiser.setup.load")}…</option>
         {names.map((name) => (
-          <option key={name}>{name}</option>
+          // The text alone loses double spaces.
+          <option key={name} value={name}>
+            {name}
+          </option>
         ))}
       </select>
       <input
@@ -150,7 +158,7 @@ function Setups() {
         autoComplete="off"
         spellCheck={false}
         value={typed}
-        onChange={(e) => setTyped(e.target.value)}
+        onChange={(e) => type(e.target.value)}
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
           // It is in the form, which would start.
@@ -343,8 +351,8 @@ export default function Optimiser(list: RecipeList) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (running) stop();
-            else void run();
+            // One that runs is for this form already.
+            if (!running) void run();
           }}
         >
           <div className={styles.inputs}>
@@ -362,7 +370,9 @@ export default function Optimiser(list: RecipeList) {
               />
               <p>
                 {t(rates ? "optimiser.rates" : "optimiser.shares")}{" "}
-                {t("optimiser.power.help")}
+                {fill(t, "optimiser.power.help", {
+                  power: t("optimiser.power.any"),
+                })}
               </p>
               {entries(
                 form.products.map((p) => ({
@@ -628,9 +638,16 @@ export default function Optimiser(list: RecipeList) {
             </label>
             {/* One button for both, so that it keeps the focus. */}
             <button
-              type="submit"
+              // Enter in a field presses the submit button, and must not stop it.
+              type={running ? "button" : "submit"}
               className={running ? undefined : styles.primary}
               disabled={!catalogue || !isReady(form)}
+              onClick={(e) => {
+                if (!running) return;
+                // It is a submit button again before the click is done.
+                e.preventDefault();
+                stop();
+              }}
             >
               {t(running ? "stop" : "optimiser.run")}
             </button>

@@ -443,8 +443,12 @@ impl<'a> Job<'a> {
     /// What is only dug up, and not made out of other resources in a Converter. With the
     /// others unlimited there is no reason to, and what is entered would have no limit.
     fn mined(&self) -> Vec<&'a str> {
-        let listed = self.available.iter().flatten().map(|(part, _)| *part);
-        listed.filter(|_| self.request.others).collect()
+        // All of them: also what is entered as 0, and so not available.
+        if self.request.others && self.available.is_some() {
+            self.game.raw.clone()
+        } else {
+            vec![]
+        }
     }
 
     fn model(&self, mined: &[&str]) -> Model<'a> {
@@ -455,24 +459,30 @@ impl<'a> Job<'a> {
                 || parts.any(|(part, _)| self.avoids(part))
                 || matches!(&step.outputs[..], [(only, _)] if mined.contains(only)))
         });
-        let source = |part, limit: Option<Q>, weight| Source {
+        let mined = |part, limit| Source {
             part,
             limit,
-            weight,
+            weight: weight(part),
+            raw: true,
         };
         let mut sources: Vec<Source> = match &self.available {
             Some(listed) => listed
                 .iter()
-                .map(|(part, limit)| source(part, limit.clone(), weight(part)))
+                .map(|(part, limit)| mined(part, limit.clone()))
                 .collect(),
             None => {
                 let raw = self.game.raw.iter();
-                raw.map(|part| source(part, None, weight(part))).collect()
+                raw.map(|part| mined(part, None)).collect()
             }
         };
         sources.retain(|s| !self.avoids(s.part));
         let elsewhere = self.elsewhere.iter();
-        sources.extend(elsewhere.map(|(part, limit)| source(part, limit.clone(), Q::zero())));
+        sources.extend(elsewhere.map(|(part, limit)| Source {
+            part,
+            limit: limit.clone(),
+            weight: Q::zero(),
+            raw: false,
+        }));
         Model {
             steps: steps.cloned().collect(),
             sources,

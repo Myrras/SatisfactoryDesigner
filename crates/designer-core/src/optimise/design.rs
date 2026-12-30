@@ -225,7 +225,7 @@ impl Job<'_> {
                     part: source.part.to_owned(),
                     per_minute: Amount(taken.clone()),
                     over: Amount(over.clone()),
-                    raw: self.game.raw.contains(&source.part),
+                    raw: source.raw,
                 });
             }
         }

@@ -233,8 +233,10 @@ export const DUTCH: Record<keyof typeof ENGLISH, string> = {
   "optimiser.nodes": "bronnen: {purity}",
   "optimiser.power.any": "Stroom uit elke brandstof",
   "optimiser.power.from": "Stroom uit {fuel}",
-  "optimiser.power.help": "Voeg voor elektriciteit “Stroom” toe. Dat is in MW.",
+  "optimiser.power.help":
+    "Voeg voor elektriciteit “{power}” toe. Dat is in MW.",
   "optimiser.power.made": "Gemaakte stroom",
+  "optimiser.power.more": "meer dan de {asked} MW die nodig is",
   "optimiser.power.net": "Stroom die overblijft",
   "optimiser.power.used": "Gebruikte stroom",
   "optimiser.power.without": "zonder winning",

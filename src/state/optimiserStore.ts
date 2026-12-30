@@ -285,8 +285,12 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
       const tier = changes.find((c) => c.type === "tier");
       const recipes = names("alternate");
       if (recipes.length) unlock([...alternates, ...recipes]);
+      // What is no longer avoided is on the list again, with what was typed there.
+      const typed = Object.entries(form.available).filter(([, perMinute]) =>
+        isValidLimit(perMinute),
+      );
       change({
-        available: { ...form.available, ...Object.fromEntries(resources) },
+        available: Object.fromEntries([...typed, ...resources]),
         elsewhere: [
           ...form.elsewhere.filter(
             (e) => !supplies.some((s) => s.part === e.part),

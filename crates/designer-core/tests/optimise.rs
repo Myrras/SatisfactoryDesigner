@@ -811,3 +811,38 @@ fn every_part_gets_a_factory_that_works() {
         }
     }
 }
+
+#[test]
+fn tells_apart_what_is_mined_and_what_is_made_elsewhere() {
+    let coal = |elsewhere: &str| -> Vec<Vec<(String, bool)>> {
+        let designs = designs(json!({
+            "products": entries(&[("Steel Ingot", "450")]),
+            "elsewhere": entries(&[("Coal", elsewhere)]),
+        }));
+        let coal = designs.iter().map(|design| {
+            check(design);
+            let coal = design.supplied.iter().filter(|s| s.part == "Coal");
+            coal.map(|s| (s.per_minute.to_string(), s.raw)).collect()
+        });
+        coal.collect()
+    };
+    let (mined, made) = (("350".to_owned(), true), ("100".to_owned(), false));
+    assert_eq!(coal("100"), vec![vec![mined, made]; 3]);
+    // Also a resource needs no miners if all of it comes from elsewhere.
+    assert_eq!(coal(""), vec![vec![("450".to_owned(), false)]; 3]);
+}
+
+#[test]
+fn a_resource_that_is_not_there_is_not_converted_either() {
+    let outcome = ask(json!({
+        "products": entries(&[("Sulfuric Acid", "60")]),
+        "available": entries(&[("Sulfur", "0"), ("Iron Ore", "100")]),
+        "others": true,
+    }));
+    let Outcome::Impossible { fix, .. } = outcome else {
+        panic!("{outcome:?}")
+    };
+    let changes = fix.expect("something helps").changes;
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].need, Need::Resource("Sulfur".into()));
+}

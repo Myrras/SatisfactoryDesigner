@@ -10,6 +10,7 @@ import type {
   RecipeList,
 } from "../ipc/types";
 import { approximate, formatAmount } from "../lib/amount";
+import * as q from "../lib/fraction";
 import { useT, type Key } from "../lib/i18n";
 import { iconSrc } from "../lib/icons";
 import { isPower } from "../lib/power";
@@ -214,6 +215,24 @@ function Comparison({
     </>
   );
 
+  /** What is burnt so that it is not left over can make more than there has to be. */
+  const more = (design: Design) => {
+    const asked = design.products
+      .filter((p) => isPower(p.part))
+      .reduce<q.Fraction | null>((sum, { perMinute }) => {
+        const rate = q.parse(perMinute);
+        return sum && rate && q.add(sum, rate);
+      }, q.fraction(0n));
+    const made = q.parse(design.made);
+    if (!asked || !made || made.n * asked.d <= asked.n * made.d) return null;
+    return (
+      <small>
+        {fill(t, "optimiser.power.more", {
+          asked: formatAmount(q.text(asked)),
+        })}
+      </small>
+    );
+  };
   const power = (
     id: "power" | "made" | "net",
     title: Key,
@@ -226,7 +245,12 @@ function Comparison({
       </>
     ),
     values: id === "power" ? designs.map((d) => d.power) : undefined,
-    cells: designs.map((d) => watts(d[id])),
+    cells: designs.map((d) => (
+      <>
+        {watts(d[id])}
+        {id === "made" && more(d)}
+      </>
+    )),
   });
 
   /** A line for each part that is in one of the designs. */
@@ -279,6 +303,25 @@ function Comparison({
       fill(t, "optimiser.nodes", { purity: t(capacity).toLowerCase() });
     return <small>{[t(machine), nodes].filter(Boolean).join(", ")}</small>;
   };
+  /** What is mined, or what is made elsewhere. A part can be both. */
+  const supplies = (raw: boolean) =>
+    parts(
+      (d) => d.supplied.filter((s) => s.raw === raw),
+      (s) => s.perMinute,
+      (s) => (
+        <>
+          {amount(s.perMinute)}
+          {s.over !== "0" && (
+            <small className={styles.warning}>
+              {t("optimiser.over")}: {amount(s.over)}
+            </small>
+          )}
+          {raw && line(s)}
+        </>
+      ),
+      (part) =>
+        raw ? digger(part) : <small>{t("optimiser.elsewhere")}</small>,
+    ).map((row) => ({ ...row, id: `${row.id}:${raw}` }));
   const raw = designs.flatMap((d) => d.supplied.filter((s) => s.raw));
   const diggers = raw.flatMap((supplied) => dig(supplied) ?? []);
 
@@ -377,22 +420,7 @@ function Comparison({
         />
         <Group
           title={t("optimiser.needs")}
-          rows={parts(
-            (d) => d.supplied,
-            (s) => s.perMinute,
-            (s) => (
-              <>
-                {amount(s.perMinute)}
-                {s.over !== "0" && (
-                  <small className={styles.warning}>
-                    {t("optimiser.over")}: {amount(s.over)}
-                  </small>
-                )}
-                {s.raw && line(s)}
-              </>
-            ),
-            (part, items) => items.some((s) => s?.raw) && digger(part),
-          )}
+          rows={[true, false].flatMap(supplies)}
         >
           <div className={styles.extractors}>
             <Extractors iconDir={iconDir} used={diggers} context={context} />
