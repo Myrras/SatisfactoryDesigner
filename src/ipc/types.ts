@@ -201,6 +201,8 @@ export interface Settings {
   machines: Record<string, MachineDefaults>;
   /** The names of the alternate recipes that are unlocked in the user's game. */
   alternates: string[];
+  /** The optimiser starts by itself after a change. */
+  autoDesign: boolean;
 }
 
 export type SummaryScope =
@@ -296,6 +298,8 @@ export interface OptimiseRequest {
   products: Entry[];
   /** Make as much as possible from these, and from no other resources. */
   available: Entry[] | null;
+  /** The resources that are not in `available` are there too, without limit. */
+  others: boolean;
   /** Parts from another factory. */
   elsewhere: Entry[];
   avoid: string[];
@@ -334,22 +338,31 @@ export interface Design {
   cost: PartAmount[];
   /** The outpost or blueprint, on an empty canvas. */
   plan: Plan;
+  /** What goes over each connection of `plan`, by its id. */
+  flows: Record<string, Amount | null>;
+}
+
+/** What to change to get a factory: all of it is needed. */
+export interface Fix {
+  changes: {
+    /** `supply` is a part from another factory, `tier` the highest one to allow. */
+    type: "supply" | "avoided" | "tier" | "alternate" | "resource";
+    name: string | number;
+    /** How much of the part it takes in total, if it is about a part. */
+    perMinute: Amount | null;
+  }[];
+  /** What can be made then, empty if that takes another choice. */
+  makes: PartRate[];
 }
 
 export type Outcome =
   /** One for each goal. */
   | { type: "designs"; designs: Design[] }
-  /** It takes all of `needs`, which the request does not allow. */
-  | {
-      type: "impossible";
-      part: string;
-      needs: {
-        type: "alternate" | "avoided" | "tier" | "resource" | "supply";
-        name: string;
-      }[];
-    }
+  /** Not with these choices. Without a `fix` nothing helps. */
+  | { type: "impossible"; part: string; fix: Fix | null }
   /** The limits of `parts` are enough for this part of it. */
-  | { type: "short"; percent: Amount; parts: string[] }
-  | { type: "unlimited" }
+  | { type: "short"; percent: Amount; parts: string[]; fix: Fix | null }
+  /** It can be made of these parts alone, and none of them has a limit. */
+  | { type: "unlimited"; parts: string[] }
   /** Rounded down nothing is left. These are the least amounts. */
   | { type: "nothing"; least: Amount[] };

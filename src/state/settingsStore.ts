@@ -47,6 +47,7 @@ export const DEFAULTS: Settings = {
   summary: { open: false, scope: "everything" },
   machines: {},
   alternates: [],
+  autoDesign: true,
 };
 
 const inUse = ({ language }: Settings) =>

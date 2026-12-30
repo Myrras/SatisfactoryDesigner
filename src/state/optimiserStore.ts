@@ -13,10 +13,12 @@ import type {
   Catalogue,
   Design,
   Entry,
+  Fix,
   IpcError,
   OptimiseRequest,
   Outcome,
 } from "../ipc/types";
+import { fraction, floor } from "../lib/fraction";
 import { logErr } from "../lib/log";
 import { planText } from "../plan/clipboard";
 import { parseClock } from "../plan/machines";
@@ -28,12 +30,20 @@ import { useSettingsStore } from "./settingsStore";
 /** There is no end to it, so it is there unless it gets a limit. */
 export const ENDLESS = "Water";
 
+/** How long to wait for more input before designing. */
+export const PAUSE = 1000;
+
+/** What to make: so much per minute, or this share in percent of all that is made. */
+export type Product = Entry & { share: string };
+
 export interface Form {
   /** What is entered: how much to make, or how much there is to make it from. */
   by: "rates" | "available";
-  products: Entry[];
-  /** Per resource as typed, `""` for none. */
+  products: Product[];
+  /** Per resource as typed. What `""` means is up to `others`. */
   available: Record<string, string>;
+  /** The resources without an amount are there without limit, and not absent. */
+  others: boolean;
   elsewhere: Entry[];
   avoid: string[];
   /** Use every alternate recipe, unlocked or not. */
@@ -49,6 +59,7 @@ export const EMPTY: Form = {
   by: "rates",
   products: [],
   available: {},
+  others: false,
   elsewhere: [],
   avoid: [],
   all: false,
@@ -69,11 +80,27 @@ export const isValidClock = (text: string) => {
   return !!clock && clock.n >= clock.d;
 };
 
+/** The same share for each, exactly: `33 1/3` for one of three. */
+export function evenly(parts: Omit<Product, "share">[]): Product[] {
+  const each = fraction(100n, BigInt(parts.length || 1));
+  const rest = each.n % each.d;
+  const share = `${floor(each)}${rest ? ` ${rest}/${each.d}` : ""}`;
+  return parts.map((product) => ({ ...product, share }));
+}
+
+/** What is avoided is not on the list, so it does not count. */
+const entered = ({ available, avoid }: Form) =>
+  Object.entries(available)
+    .filter(([part]) => !avoid.includes(part))
+    .map(([, perMinute]) => perMinute);
+
 export const isReady = (form: Form) =>
   form.products.length > 0 &&
-  form.products.every((p) => isPositive(p.perMinute)) &&
+  form.products.every((p) =>
+    isPositive(form.by === "rates" ? p.perMinute : p.share),
+  ) &&
   form.elsewhere.every((p) => isValidLimit(p.perMinute)) &&
-  (form.by === "rates" || Object.values(form.available).every(isValidLimit)) &&
+  (form.by === "rates" || entered(form).every(isValidLimit)) &&
   isValidClock(form.clock);
 
 export function toRequest(
@@ -81,12 +108,21 @@ export function toRequest(
   raw: string[],
   unlocked: string[],
 ): OptimiseRequest {
+  const rates = form.by === "rates";
   const available = raw
-    .map((part) => ({ part, perMinute: form.available[part]?.trim() ?? "" }))
+    .map((part) => {
+      const typed = form.available[part]?.trim() ?? "";
+      // Nobody sees what is wrong with one that is avoided.
+      return { part, perMinute: isValidLimit(typed) ? typed : "" };
+    })
     .filter(({ part, perMinute }) => perMinute || part === ENDLESS);
   return {
-    products: form.products,
-    available: form.by === "available" ? available : null,
+    products: form.products.map(({ part, perMinute, share }) => ({
+      part,
+      perMinute: rates ? perMinute : share,
+    })),
+    available: rates ? null : available,
+    others: !rates && form.others,
     elsewhere: form.elsewhere,
     avoid: form.avoid,
     alternates: form.all ? null : unlocked,
@@ -106,20 +142,28 @@ interface OptimiserState {
   catalogue: Catalogue | null;
   form: Form;
   running: boolean;
+  /** It started by itself. */
+  auto: boolean;
   /** A save is being chosen or read. */
   importing: boolean;
   outcome: Outcome | null;
+  /** The form changed after `outcome`. */
+  stale: boolean;
   /** Why the last import or calculation failed. */
   error: IpcError | null;
   /** A design that the canvas still has to put down, as copied machines. */
-  placing: string | null;
+  placing: { text: string; flows: Design["flows"] } | null;
   show: (open: boolean) => void;
-  /** What came out before no longer fits, so it goes. */
+  /** What came out before no longer fits. */
   change: (patch: Partial<Form>) => void;
   /** Set which alternate recipes are unlocked. */
   unlock: (alternates: string[]) => void;
   importSave: () => Promise<void>;
-  run: () => Promise<void>;
+  run: (auto?: boolean) => Promise<void>;
+  /** Whether to start by itself after a change. */
+  setAuto: (on: boolean) => void;
+  /** Do what helps, and design again. */
+  apply: (fix: Fix) => void;
   stop: () => void;
   place: (design: Design) => void;
 }
@@ -127,6 +171,19 @@ interface OptimiserState {
 export const useOptimiserStore = create<OptimiserState>((set, get) => {
   /** The calculation that is still wanted. */
   let turn = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Designs by itself, once the form is left alone for a while. */
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const { open, form, outcome, stale, run } = get();
+      const { autoDesign } = useSettingsStore.getState().settings;
+      // With no resource entered yet, there is more to come.
+      const complete = form.by === "rates" || entered(form).some(isPositive);
+      if (open && autoDesign && complete && (stale || !outcome)) void run(true);
+    }, PAUSE);
+  };
 
   const fail = (what: string, e: unknown) => {
     const error = toIpcError(e);
@@ -139,20 +196,25 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
     catalogue: null,
     form: EMPTY,
     running: false,
+    auto: false,
     importing: false,
     outcome: null,
+    stale: false,
     error: null,
     placing: null,
 
     show: (open) => {
       set({ open });
       if (!open) return get().stop();
+      later();
       if (get().catalogue) return;
       const { list } = useRecipeStore.getState();
       optimiseCatalogue().then(
         (catalogue) => {
           // Else it is of the data before, and asked for again below.
-          if (list === useRecipeStore.getState().list) set({ catalogue });
+          if (list !== useRecipeStore.getState().list) return;
+          set({ catalogue });
+          later();
         },
         (e: unknown) => fail("optimise_catalogue", e),
       );
@@ -160,7 +222,8 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
 
     change: (patch) => {
       get().stop();
-      set({ form: { ...get().form, ...patch }, outcome: null, error: null });
+      set({ form: { ...get().form, ...patch }, stale: true, error: null });
+      later();
     },
 
     unlock: (alternates) => {
@@ -180,23 +243,61 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
       set({ importing: false });
     },
 
-    run: async () => {
+    setAuto: (autoDesign) => {
+      useSettingsStore.getState().change({ autoDesign });
+      later();
+    },
+
+    apply: ({ changes }) => {
+      const { form, unlock, change, run } = get();
+      const { alternates } = useSettingsStore.getState().settings;
+      const names = (type: Fix["changes"][number]["type"]) =>
+        changes.filter((c) => c.type === type).map((c) => String(c.name));
+      const entries = (type: "supply" | "resource") =>
+        changes
+          .filter((c) => c.type === type)
+          .map((c) => ({ part: String(c.name), perMinute: c.perMinute ?? "" }));
+      const supplies = entries("supply");
+      const resources = entries("resource").map((e) => [e.part, e.perMinute]);
+      const tier = changes.find((c) => c.type === "tier");
+      const recipes = names("alternate");
+      if (recipes.length) unlock([...alternates, ...recipes]);
+      change({
+        available: { ...form.available, ...Object.fromEntries(resources) },
+        elsewhere: [
+          ...form.elsewhere.filter(
+            (e) => !supplies.some((s) => s.part === e.part),
+          ),
+          ...supplies,
+        ],
+        avoid: form.avoid.filter((part) => !names("avoided").includes(part)),
+        maxTier: tier ? Number(tier.name) : form.maxTier,
+      });
+      void run();
+    },
+
+    run: async (auto = false) => {
+      clearTimeout(timer);
       const { form, catalogue } = get();
       if (!catalogue || !isReady(form)) return;
       const mine = ++turn;
       const { alternates } = useSettingsStore.getState().settings;
-      set({ running: true, outcome: null, error: null });
+      set({ running: true, auto, stale: true, error: null });
       try {
         const request = toRequest(form, catalogue.raw, alternates);
         const outcome = await optimise(request);
-        if (mine === turn) set({ outcome });
+        if (mine === turn) set({ outcome, stale: false });
       } catch (e) {
-        if (mine === turn) fail("optimise", e);
+        if (mine === turn) {
+          set({ outcome: null });
+          fail("optimise", e);
+        }
       }
       if (mine === turn) set({ running: false });
     },
 
     stop: () => {
+      clearTimeout(timer);
       if (!get().running) return;
       turn++;
       set({ running: false });
@@ -205,9 +306,9 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
       );
     },
 
-    place: ({ plan }) => {
+    place: ({ plan, flows }) => {
       get().show(false);
-      set({ placing: planText(plan) });
+      set({ placing: { text: planText(plan), flows } });
     },
   };
 });
@@ -227,12 +328,15 @@ useRecipeStore.subscribe(({ list }, before) => {
   const sides = list.recipes.flatMap((r) => [...r.inputs, ...r.outputs]);
   const parts = new Set(sides.map((p) => p.part));
   const { open, form, change, show } = useOptimiserStore.getState();
-  const known = (entries: Entry[]) => entries.filter((e) => parts.has(e.part));
+  const known = <T extends Entry>(entries: T[]) =>
+    entries.filter((e) => parts.has(e.part));
+  const products = known(form.products);
   change({
-    products: known(form.products),
+    products:
+      products.length < form.products.length ? evenly(products) : products,
     elsewhere: known(form.elsewhere),
     avoid: form.avoid.filter((part) => parts.has(part)),
   });
-  useOptimiserStore.setState({ catalogue: null });
+  useOptimiserStore.setState({ catalogue: null, outcome: null });
   if (open) show(true);
 });

@@ -10,6 +10,29 @@ request adds its entry under `## [Unreleased]`.
 
 ## [Unreleased]
 
+### Added
+
+- Optimiser: with **All other resources are unlimited** you enter only what you have,
+  such as 480 Crude Oil. You get the most that makes, and how much of everything else
+  it takes.
+- Optimiser: if something cannot be made, the app tells which changes make it possible,
+  and how much of each part that takes per minute. One click does it.
+- Optimiser: it designs by itself, a second after your last change. You can turn that
+  off.
+
+### Changed
+
+- The optimiser has a button of its own at the top right. It is no longer in the menu.
+- Optimiser: from available resources you now choose the share of each product in
+  percent. It starts with the same share for each.
+- Optimiser: look up products and parts by typing.
+- Optimiser: the machines inside a design are tidied up when you place it.
+- Optimiser: what nothing limits now says which resources to enter.
+
+### Fixed
+
+- Optimiser: what you avoid is no longer in the list of resources per minute.
+
 ## [0.2.5] - 2026-12-29
 
 ### Added

@@ -159,6 +159,8 @@ pub struct Settings {
     pub machines: BTreeMap<String, MachineDefaults>,
     /// The alternate recipes that are unlocked in the user's game.
     pub alternates: Vec<String>,
+    /// The optimiser starts by itself after a change.
+    pub auto_design: bool,
 }
 
 impl Default for Settings {
@@ -197,6 +199,7 @@ impl Default for Settings {
             realistic_map: false,
             machines: BTreeMap::new(),
             alternates: Vec::new(),
+            auto_design: true,
             numbers: Numbers {
                 machine: shown,
                 connection: shown,
@@ -405,6 +408,7 @@ mod tests {
             world_map: true,
             realistic_map: true,
             alternates: vec!["Cast Screw".into()],
+            auto_design: false,
             ..Settings::default()
         };
         save(&dir, &settings).unwrap();

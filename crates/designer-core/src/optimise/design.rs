@@ -39,6 +39,8 @@ pub struct Design {
     pub power: String,
     pub cost: Vec<PartAmount>,
     pub plan: Plan,
+    /// What goes over each connection of the plan, by its id.
+    pub flows: BTreeMap<String, Option<Amount>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -396,6 +398,7 @@ impl Job<'_> {
             power: summary.power.used_average,
             cost: summary.costs,
             plan,
+            flows: numbers.flows,
         })
     }
 }

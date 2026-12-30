@@ -232,6 +232,7 @@ const design: Omit<Design, "goal"> = {
     { part: "Iron Rod", amount: "10" },
     { part: "Wire", amount: "16" },
   ],
+  flows: {},
   plan: {
     version: 1,
     nodes: [

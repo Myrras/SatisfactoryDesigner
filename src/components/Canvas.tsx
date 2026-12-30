@@ -89,7 +89,7 @@ import {
   problemsInside,
   type Problem,
 } from "../plan/problems";
-import { tidy, type Box } from "../plan/tidy";
+import { tidy, type Box, type Sizes } from "../plan/tidy";
 import type { NodeKind, Plan, PlanNode, Point, PortRef } from "../plan/types";
 import { useDrawStore } from "../state/drawStore";
 import { useFileStore } from "../state/fileStore";
@@ -104,6 +104,7 @@ import BuildPanel, { type Spot } from "./BuildPanel";
 import Chooser from "./Chooser";
 import { describe as describeNode } from "./describe";
 import { explain, TITLES } from "./explain";
+import { labelSize } from "./labelSize";
 import Drawings from "./Drawings";
 import Floor from "./Floor";
 import FriendPointer from "./FriendPointer";
@@ -704,14 +705,50 @@ function Graph({
     root.current && showFar(root.current, zoom * size);
   useLayoutEffect(() => void setFar(getViewport().zoom));
 
-  /** Adds copied machines, the top left one at `corner`, and selects them. */
-  const put = (text: string, corner: Point) => {
+  /** The plan with one canvas tidied up, whose largest label takes this. */
+  const tidied = (
+    plan: Plan,
+    level: string | null,
+    label: Sizes["label"],
+  ): Plan => {
+    // Not as measured: that differs a little each time, and so would the result.
+    const box = (id: string): Box | null => {
+      const count = (node: PlanNode, side: Side) =>
+        portsOn(plan, recipes, node, side).order.length;
+      const node = plan.nodes.find((n) => n.id === id);
+      if (node) {
+        const ports = { in: count(node, "in"), out: count(node, "out") };
+        return extentOf(boxIn(plan, recipes, node), ports, size);
+      }
+      const opened = plan.nodes.find((n) => n.id === level);
+      if (!opened) return null;
+      // Its inputs give parts here, so lines go out of them.
+      const ports =
+        id === panelId(opened.id, "in")
+          ? { in: 0, out: count(opened, "in") }
+          : { in: count(opened, "out"), out: 0 };
+      return extentOf(PANEL_BOX, ports, size);
+    };
+    const grids = { machines: machineGrid, waypoints: waypointGrid };
+    return tidy(plan, recipes, level, grids, { box, label, loop: LOOP * size });
+  };
+
+  /**
+   * Adds copied machines, the top left one at `corner`, and selects them. With the
+   * largest label of its lines, what is in an outpost is tidied up too.
+   */
+  const put = (text: string, corner: Point, label?: Sizes["label"]) => {
     // The plan of now: reading the clipboard from the menu can take a while.
     const now = usePlanStore.getState().plan;
     const newId = () => crypto.randomUUID();
     const pasted = pasteText(now, text, corner, newId, level);
     if (!pasted) return false;
-    update(() => settle(pasted.plan, pasted.ids, machineGrid));
+    const settled = settle(pasted.plan, pasted.ids, machineGrid);
+    update(() =>
+      label
+        ? pasted.ids.reduce((p, id) => tidied(p, id, label), settled)
+        : settled,
+    );
     setSelected(new Set(pasted.ids));
     return true;
   };
@@ -755,31 +792,19 @@ function Graph({
           y: Math.max(...here.map((n) => n.y)) + 300,
         }
       : { x: 0, y: 0 };
-    put(placing, corner);
+    // As its labels will be: they do not show yet.
+    const { numbers } = useSettingsStore.getState().settings;
+    const texts = Object.values(placing.flows).map((amount) =>
+      amount === null ? "?" : formatAmount(amount, numbers.connection),
+    );
+    const largest = labelSize(root.current!, texts, t("perMinute.short"));
+    const { x: width, y: height } = toPlan(largest, 1);
+    put(placing.text, corner, { width, height });
     const { x, y } = toView({ x: corner.x + 55, y: corner.y + 75 }, spread);
     void setCenter(x, y, { zoom: getViewport().zoom });
   });
 
   const onTidy = () => {
-    const grids = { machines: machineGrid, waypoints: waypointGrid };
-    // Not as measured: that differs a little each time, and so would the result.
-    const box = (id: string): Box | null => {
-      const count = (node: PlanNode, side: Side) =>
-        portsOn(plan, recipes, node, side).order.length;
-      const node = here.find((n) => n.id === id);
-      if (node) {
-        const ports = { in: count(node, "in"), out: count(node, "out") };
-        return extentOf(boxIn(plan, recipes, node), ports, size);
-      }
-      const opened = plan.nodes.find((n) => n.id === level);
-      if (!opened) return null;
-      // Its inputs give parts here, so lines go out of them.
-      const ports =
-        id === panelId(opened.id, "in")
-          ? { in: 0, out: count(opened, "in") }
-          : { in: count(opened, "out"), out: 0 };
-      return extentOf(PANEL_BOX, ports, size);
-    };
     const labels = [
       ...root.current!.querySelectorAll<HTMLElement>("[data-connection]"),
     ].map((e) => toPlan({ x: e.offsetWidth, y: e.offsetHeight }, 1));
@@ -787,8 +812,7 @@ function Graph({
       width: Math.max(0, ...labels.map((l) => l.x)),
       height: Math.max(0, ...labels.map((l) => l.y)),
     };
-    const drawn = { box, label, loop: LOOP * size };
-    rearrange(() => update((p) => tidy(p, recipes, level, grids, drawn)));
+    rearrange(() => update((p) => tidied(p, level, label)));
     if (level !== null) {
       for (const side of ["in", "out"] as const) {
         onOffset(panelId(level, side), { x: 0, y: 0 });

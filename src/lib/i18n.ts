@@ -187,6 +187,7 @@ export const ENGLISH = {
   noBackups: "No backups yet",
   noNumbers: "There are no numbers to add up.",
   noProblems: "There are no problems.",
+  noParts: "No parts match.",
   noRecipes: "No recipes match.",
   Normal: "Normal",
   noSteadyState: "No stable state was found",
@@ -223,8 +224,11 @@ export const ENGLISH = {
   "optimiser.alternates": "Alternate recipes",
   "optimiser.as": "Place it as",
   "optimiser.available": "Resources per minute",
+  "optimiser.auto": "Design by itself after a change",
   "optimiser.available.help":
     "What you leave empty is not used. Water is there without limit, unless you enter one.",
+  "optimiser.available.others":
+    "What you leave empty is there without limit. Enter 0 for what you do not have.",
   "optimiser.avoid": "Avoid",
   "optimiser.avoid.help":
     "These are not used or made at all. Avoid Crude Oil, for example, to go without everything that needs it.",
@@ -246,9 +250,15 @@ export const ENGLISH = {
   "optimiser.import": "Import from your save",
   "optimiser.import.help":
     "Your save is a .sav file. Only the unlocked recipes are read from it, and it is not changed.",
-  "optimiser.impossible":
-    "{part} cannot be made with these choices. It takes this:",
-  "optimiser.impossible.always": "{part} cannot be made with these choices.",
+  "optimiser.fix": "All of this is needed to make it:",
+  "optimiser.fix.alternate": "Unlock the alternate recipe:",
+  "optimiser.fix.apply": "Change this and design",
+  "optimiser.fix.avoided": "No longer avoid:",
+  "optimiser.fix.makes": "With this you make {products} per minute.",
+  "optimiser.fix.resource": "Add to the resources:",
+  "optimiser.fix.supply": "Bring in from elsewhere, in total:",
+  "optimiser.fix.tier": "Raise the highest tier to:",
+  "optimiser.impossible": "{part} cannot be made with these choices.",
   "optimiser.importing": "Reading your save",
   "optimiser.leastPower": "Least power",
   "optimiser.left": "Also makes",
@@ -257,14 +267,6 @@ export const ENGLISH = {
   "optimiser.left.solid": "Use it somewhere, or put it in an AWESOME Sink.",
   "optimiser.limits": "Limits",
   "optimiser.makes": "Makes",
-  "optimiser.need.alternate":
-    "The alternate recipe “{name}”, which is not unlocked",
-  "optimiser.need.avoided": "{name}, which you avoid",
-  "optimiser.need.resource":
-    "{name}, which is not among the available resources",
-  "optimiser.need.supply":
-    "{name}, which no machine makes. Add it under “Made elsewhere” if you have it.",
-  "optimiser.need.tier": "The recipe “{name}”, which is of a higher tier",
   "optimiser.needs": "Needs",
   "optimiser.noLimit": "No limit",
   "optimiser.notCounted":
@@ -272,6 +274,7 @@ export const ENGLISH = {
   "optimiser.nothing":
     "Rounded down nothing is left. The least that fits these decimals is {least} per minute.",
   "optimiser.onlyUnlocked": "Only unlocked",
+  "optimiser.others": "All other resources are unlimited",
   "optimiser.over": "More than there is",
   "optimiser.place": "Place on the canvas",
   "optimiser.rates": "How many of each per minute, such as 60 or 7.5.",
@@ -284,16 +287,18 @@ export const ENGLISH = {
   "optimiser.round.up": "Up (more)",
   "optimiser.run": "Design the factory",
   "optimiser.running": "Looking for the best factory…",
-  "optimiser.share": "parts",
+  "optimiser.share": "Share in %",
   "optimiser.shares":
-    "The proportions between them: 2 and 1 makes twice as many of the first.",
+    "The share of each product in the number of items. You get as many as the resources allow.",
+  "optimiser.shares.total":
+    "This adds up to {total}%. Only the proportions count.",
   "optimiser.short":
     "There is enough for {percent}% of this. These have a limit: {parts}.",
   "optimiser.tickAll": "All",
   "optimiser.tickNone": "None",
   "optimiser.tier": "Highest tier",
   "optimiser.unlimited":
-    "Nothing limits how much can be made. Enter an amount for one of the resources.",
+    "Nothing you entered limits how much can be made, because it can be made from these alone: {parts}. Enter an amount for one of them, or avoid it.",
   "optimiser.unlocked": "Unlocked",
   "optimiser.what": "What to make",
   "optimiser.with": "What to use",

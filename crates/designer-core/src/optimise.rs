@@ -17,7 +17,7 @@ use self::model::{Ask, Exact, Flow, Model, Solved, Source, Step, EXACT};
 use crate::amount::parse_typed;
 use crate::calc::{machine, CalcError};
 use crate::plan::{Multipliers, NodeKind, PlanNode};
-use crate::{Amount, GameData, Recipe};
+use crate::{Amount, GameData, PartRate, Recipe};
 
 /// How much of it there is on the whole map per minute, from the wiki. What is
 /// rarer counts for more.
@@ -77,6 +77,8 @@ pub struct Request {
     pub products: Vec<Entry>,
     /// Make as much as possible from these resources, and from no others.
     pub available: Option<Vec<Entry>>,
+    /// The resources that are not in `available` are there too, without limit.
+    pub others: bool,
     /// Parts that are made in another factory.
     pub elsewhere: Vec<Entry>,
     /// Parts that may not occur in the factory.
@@ -104,30 +106,79 @@ pub struct Round {
 pub enum Outcome {
     /// One for each goal.
     Designs { designs: Vec<Design> },
-    /// It cannot be made, unless all of this is allowed. Nothing if that does not
-    /// help either.
-    Impossible { part: String, needs: Vec<Need> },
+    /// It cannot be made with these choices. No fix if nothing helps.
+    Impossible { part: String, fix: Option<Fix> },
     /// The limits of the supplies are enough for this part of it, in percent.
-    Short { percent: Amount, parts: Vec<String> },
-    /// None of the parts it is made from has a limit.
-    Unlimited,
+    Short {
+        percent: Amount,
+        parts: Vec<String>,
+        fix: Option<Fix>,
+    },
+    /// It can be made of these parts alone, and none of them has a limit.
+    Unlimited { parts: Vec<String> },
     /// Rounded down there is nothing left. This is the least that is round.
     Nothing { least: Vec<Amount> },
 }
 
+/// What to change to get a factory. Leaving out one of the changes is not enough.
+#[derive(Debug, Serialize)]
+pub struct Fix {
+    pub changes: Vec<Change>,
+    /// What can be made then, empty if that takes another choice.
+    pub makes: Vec<PartRate>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Change {
+    #[serde(flatten)]
+    pub need: Need,
+    /// How much of the part it takes in total, `None` if it is not about a part.
+    pub per_minute: Option<Amount>,
+}
+
+/// Something a request does not allow. The first ones are the last to ask for.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(tag = "type", content = "name", rename_all = "camelCase")]
 pub enum Need {
-    /// A locked alternate recipe.
-    Alternate(String),
+    /// A part from another factory: no machine makes it, or its limit is too low.
+    Supply(String),
     /// A part that is to be avoided.
     Avoided(String),
-    /// Something of a higher tier.
-    Tier(String),
+    /// A higher tier.
+    Tier(u32),
+    /// A locked alternate recipe.
+    Alternate(String),
     /// A resource that is not available.
     Resource(String),
-    /// A part that no machine makes.
-    Supply(String),
+}
+
+impl Need {
+    /// Changes the request so that it is allowed, up to a limit as typed.
+    fn allow(&self, request: &mut Request, limit: &str) {
+        let set = |list: &mut Vec<Entry>, part: &String| {
+            list.retain(|e| e.part != *part);
+            list.push(Entry {
+                part: part.clone(),
+                per_minute: limit.to_owned(),
+            });
+        };
+        match self {
+            Self::Supply(part) => set(&mut request.elsewhere, part),
+            Self::Avoided(part) => request.avoid.retain(|p| p != part),
+            Self::Tier(tier) => request.max_tier = request.max_tier.max(Some(*tier)),
+            Self::Alternate(name) => {
+                if let Some(all) = &mut request.alternates {
+                    all.push(name.clone());
+                }
+            }
+            Self::Resource(part) => {
+                if let Some(all) = &mut request.available {
+                    set(all, part);
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -183,17 +234,6 @@ struct Game<'a> {
     /// What comes out of the ground.
     raw: Vec<&'a str>,
     fluids: HashSet<&'a str>,
-}
-
-/// What a request can forbid.
-#[derive(Clone, Copy, PartialEq)]
-enum Rule {
-    Tier,
-    Alternates,
-    Available,
-    Avoid,
-    /// What no machine makes has to be on the list of parts from elsewhere.
-    Supply,
 }
 
 impl<'a> Game<'a> {
@@ -253,6 +293,21 @@ impl<'a> Game<'a> {
             fluids: fluids.map(|p| p.name.as_str()).collect(),
         }
     }
+}
+
+/// How much it is to allow all of this: the most important first.
+fn burden(needs: &[Need]) -> [usize; 5] {
+    let mut burden = [0; 5];
+    for need in needs {
+        match need {
+            Need::Supply(_) => burden[0] += 1,
+            Need::Avoided(_) => burden[1] += 1,
+            Need::Tier(tier) => burden[2] += *tier as usize,
+            Need::Alternate(_) => burden[3] += 1,
+            Need::Resource(_) => burden[4] += 1,
+        }
+    }
+    burden
 }
 
 struct Job<'a> {
@@ -318,6 +373,13 @@ impl<'a> Job<'a> {
         {
             return Err(invalid("a product comes from outside"));
         }
+        let mut available = request.available.as_deref().map(some).transpose()?;
+        if let Some(listed) = available.as_mut().filter(|_| request.others) {
+            // Also what is entered as 0 is on the list.
+            let typed = |part: &str| request.available.iter().flatten().any(|e| e.part == part);
+            let others = game.raw.iter().filter(|part| !typed(part));
+            listed.extend(others.map(|part| (*part, None)));
+        }
         let clock = parse_typed(&request.clock).map(|percent| percent / whole(100));
         let clock = clock.filter(|c| (slowest()..=Q::new(5.into(), 2.into())).contains(c));
         if request.round.is_some_and(|r| r.decimals > MAX_DECIMALS) {
@@ -327,7 +389,7 @@ impl<'a> Job<'a> {
             game,
             request,
             products,
-            available: request.available.as_deref().map(some).transpose()?,
+            available,
             elsewhere,
             clock: clock.ok_or(invalid("not a clock speed"))?,
         })
@@ -337,54 +399,41 @@ impl<'a> Job<'a> {
         self.request.avoid.iter().any(|p| p == part)
     }
 
-    fn model(&self, lifted: &[Rule]) -> Model<'a> {
-        let holds = |rule| !lifted.contains(&rule);
+    /// What is only dug up, and not made out of other resources in a Converter. With the
+    /// others unlimited there is no reason to, and what is entered would have no limit.
+    fn mined(&self) -> Vec<&'a str> {
+        let listed = self.available.iter().flatten().map(|(part, _)| *part);
+        listed.filter(|_| self.request.others).collect()
+    }
+
+    fn model(&self, mined: &[&str]) -> Model<'a> {
         let steps = self.game.steps.iter().filter(|step| {
             let mut parts = step.inputs.iter().chain(&step.outputs);
-            !(holds(Rule::Alternates) && locked(self.request, step.recipe)
-                || holds(Rule::Tier) && above(self.request, step.recipe)
-                || holds(Rule::Avoid) && parts.any(|(part, _)| self.avoids(part)))
+            !(locked(self.request, step.recipe)
+                || above(self.request, step.recipe)
+                || parts.any(|(part, _)| self.avoids(part))
+                || matches!(&step.outputs[..], [(only, _)] if mined.contains(only)))
         });
-        let steps: Vec<Step<'a>> = steps.cloned().collect();
-
-        let free = |part| Source {
+        let source = |part, limit: Option<Q>, weight| Source {
             part,
-            limit: None,
-            weight: Q::zero(),
+            limit,
+            weight,
         };
-        let mut sources = vec![];
-        match self.available.as_ref().filter(|_| holds(Rule::Available)) {
-            Some(listed) => sources.extend(listed.iter().map(|(part, limit)| Source {
-                limit: limit.clone(),
-                weight: weight(part),
-                part,
-            })),
-            None => sources.extend(self.game.raw.iter().map(|part| Source {
-                weight: weight(part),
-                ..free(*part)
-            })),
-        }
-        if holds(Rule::Avoid) {
-            sources.retain(|s| !self.avoids(s.part));
-        }
-        sources.extend(self.elsewhere.iter().map(|(part, limit)| Source {
-            limit: limit.clone(),
-            ..free(*part)
-        }));
-        if !holds(Rule::Supply) {
-            let made = steps.iter().flat_map(|s| &s.outputs).map(|(part, _)| *part);
-            let given = sources.iter().map(|s| s.part);
-            let known: HashSet<&str> = made.chain(given).chain(self.game.raw.clone()).collect();
-            let used = steps.iter().flat_map(|s| &s.inputs).map(|(part, _)| *part);
-            let missing: BTreeSet<&str> = used.filter(|part| !known.contains(part)).collect();
-            // Dear, so that no more kinds are asked for than needed.
-            sources.extend(missing.into_iter().map(|part| Source {
-                weight: whole(1_000_000),
-                ..free(part)
-            }));
-        }
+        let mut sources: Vec<Source> = match &self.available {
+            Some(listed) => listed
+                .iter()
+                .map(|(part, limit)| source(part, limit.clone(), weight(part)))
+                .collect(),
+            None => {
+                let raw = self.game.raw.iter();
+                raw.map(|part| source(part, None, weight(part))).collect()
+            }
+        };
+        sources.retain(|s| !self.avoids(s.part));
+        let elsewhere = self.elsewhere.iter();
+        sources.extend(elsewhere.map(|(part, limit)| source(part, limit.clone(), Q::zero())));
         Model {
-            steps,
+            steps: steps.cloned().collect(),
             sources,
             products: self.products.clone(),
             fluids: self.game.fluids.clone(),
@@ -464,150 +513,296 @@ impl<'a> Job<'a> {
         Ok(None)
     }
 
-    /// Why the products cannot be made at all.
-    fn diagnose(&self, cancel: &AtomicBool) -> Result<Outcome, OptimiseError> {
-        // One at a time, and then together.
-        use Rule::{Alternates, Available, Avoid, Supply, Tier};
-        let ways: [&[Rule]; 7] = [
-            &[Tier],
-            &[Alternates],
-            &[Available],
-            &[Avoid],
-            &[Supply],
-            &[Tier, Alternates, Available, Avoid],
-            &[Tier, Alternates, Available, Avoid, Supply],
-        ];
-        let one = Q::one();
-        let mut worst = None;
-        for product in &self.products {
-            let alone = |lifted: &[Rule]| {
-                let mut model = self.model(lifted);
-                model.products = vec![(product.0, Q::one())];
-                let ask = Ask {
-                    scale: &one,
-                    exact: Exact::Nothing,
-                    goal: Goal::Resources,
-                    over: true,
-                };
-                let flow = model.cheapest(ask, cancel);
-                flow.map(|flow| flow.map(|flow| self.needs(&model, &flow.flow())))
-            };
-            // Any amount will do, whatever the limits.
-            if alone(&[])?.is_some() {
-                continue;
-            }
-            for lifted in ways {
-                if let Some(needs) = alone(lifted)? {
-                    return Ok(Outcome::Impossible {
-                        part: product.0.to_owned(),
-                        needs,
-                    });
-                }
-            }
-            worst = Some(product.0);
+    /// The cheapest way to make some of the products, whatever the limits.
+    fn some(
+        model: &mut Model,
+        goal: Goal,
+        cancel: &AtomicBool,
+    ) -> Result<Option<Flow>, SolveError> {
+        for source in &mut model.sources {
+            source.limit = None;
         }
+        let ask = Ask {
+            scale: &Q::one(),
+            exact: Exact::Nothing,
+            goal,
+            over: false,
+        };
+        Ok(model.cheapest(ask, cancel)?.map(|solved| solved.flow()))
+    }
+
+    /// The request with some needs allowed, without limit.
+    fn allowing(&self, needs: &[Need]) -> Request {
+        let mut request = self.request.clone();
+        for need in needs {
+            need.allow(&mut request, "");
+        }
+        request
+    }
+
+    /// Why the products cannot be made at all.
+    fn diagnose(&self, advise: bool, cancel: &AtomicBool) -> Result<Outcome, OptimiseError> {
+        let mut part = self.products[0].0;
+        for product in &self.products {
+            let mut model = self.model(&self.mined());
+            model.products = vec![product.clone()];
+            if Self::some(&mut model, Goal::Resources, cancel)?.is_none() {
+                part = product.0;
+                break;
+            }
+        }
+        let needs = if advise { self.needs(cancel)? } else { None };
+        let fix = needs.map(|needs| self.fix(needs, cancel)).transpose()?;
         Ok(Outcome::Impossible {
-            part: worst.unwrap_or(self.products[0].0).to_owned(),
-            needs: vec![],
+            part: part.to_owned(),
+            fix: fix.flatten(),
         })
     }
 
-    /// What of a solution the request does not allow.
-    fn needs(&self, model: &Model, flow: &Flow) -> Vec<Need> {
-        let mut needs = BTreeSet::new();
-        for (step, _) in model
-            .steps
-            .iter()
-            .zip(&flow.runs)
-            .filter(|s| !s.1.is_zero())
-        {
-            let name = &step.recipe.name;
-            if locked(self.request, step.recipe) {
-                needs.insert(Need::Alternate(name.clone()));
-            }
-            if above(self.request, step.recipe) {
-                needs.insert(Need::Tier(name.clone()));
-            }
-            let parts = step.inputs.iter().chain(&step.outputs);
-            let avoided = parts.filter(|(part, _)| self.avoids(part));
-            needs.extend(avoided.map(|(part, _)| Need::Avoided((*part).to_owned())));
-        }
+    /// What has to be allowed to make the products: as little as possible, so all of it
+    /// is needed. `None` if nothing helps. Making everything out of SAM is no advice.
+    fn needs(&self, cancel: &AtomicBool) -> Result<Option<Vec<Need>>, OptimiseError> {
+        let steps = &self.game.steps;
         let given = |list: &[(&str, Option<Q>)], part| list.iter().any(|(p, _)| *p == part);
-        for (source, _) in model
-            .sources
-            .iter()
-            .zip(&flow.taken)
-            .filter(|s| !s.1.is_zero())
-        {
-            let part = source.part;
-            if self.avoids(part) {
-                needs.insert(Need::Avoided(part.to_owned()));
-            }
-            if given(&self.elsewhere, part) {
-                continue;
-            }
-            let listed = self.available.as_ref().is_none_or(|all| given(all, part));
-            if !self.game.raw.contains(&part) {
-                needs.insert(Need::Supply(part.to_owned()));
-            } else if !listed {
-                needs.insert(Need::Resource(part.to_owned()));
+        let made = steps.iter().flat_map(|s| &s.outputs).map(|(part, _)| *part);
+        let mut known: HashSet<&str> = made.chain(self.game.raw.iter().copied()).collect();
+        known.extend(self.products.iter().map(|(part, _)| *part));
+        known.extend(self.elsewhere.iter().map(|(part, _)| *part));
+        // What no machine makes, and does not come from elsewhere either.
+        let missing = |part: &str| !known.contains(part);
+        let used = steps.iter().flat_map(|s| &s.inputs).map(|(part, _)| *part);
+        let mut all = self.request.clone();
+        for part in used.filter(|part| missing(part)).collect::<BTreeSet<_>>() {
+            Need::Supply(part.to_owned()).allow(&mut all, "");
+        }
+        all.available = None;
+        all.avoid.clear();
+        all.alternates = None;
+        all.max_tier = all.max_tier.map(|_| u32::MAX);
+        let mut model = Job::new(self.game, &all)?.model(&self.game.raw);
+
+        // The power stands in for what is not allowed. The resources that are not there
+        // count for more.
+        for step in &mut model.steps {
+            let parts = || step.inputs.iter().chain(&step.outputs);
+            let costs = [
+                (parts().any(|(part, _)| missing(part)), 1_000_000_000),
+                (parts().any(|(part, _)| self.avoids(part)), 1_000_000),
+                (above(self.request, step.recipe), 1000),
+                (locked(self.request, step.recipe), 1),
+            ];
+            let costs = costs.into_iter().filter(|(counts, _)| *counts);
+            step.power = costs.map(|(_, cost)| whole(cost)).sum();
+        }
+        let listed = |part| self.available.as_ref().is_none_or(|all| given(all, part));
+        for source in &mut model.sources {
+            if !listed(source.part) {
+                source.weight = source.over_weight() * whole(1000);
             }
         }
-        needs.into_iter().collect()
+
+        // The one with the fewest resources, or with the least of what is not allowed. If
+        // it is as much to ask, the one with the fewest recipes.
+        // shortcut: compares these two; try every combination if better ones turn up.
+        let mut found = None;
+        for goal in [Goal::Resources, Goal::Power] {
+            let Some(flow) = Self::some(&mut model, goal, cancel)? else {
+                return Ok(None);
+            };
+            let mut needs = BTreeSet::new();
+            let mut highest = None;
+            let steps = model.steps.iter().zip(&flow.runs);
+            for (step, _) in steps.filter(|(_, run)| !run.is_zero()) {
+                if locked(self.request, step.recipe) {
+                    needs.insert(Need::Alternate(step.recipe.name.clone()));
+                }
+                if above(self.request, step.recipe) {
+                    highest = highest.max(tier(&step.recipe.tier));
+                }
+                let parts = step.inputs.iter().chain(&step.outputs);
+                let avoided = parts.filter(|(part, _)| self.avoids(part));
+                needs.extend(avoided.map(|(part, _)| Need::Avoided((*part).to_owned())));
+            }
+            let sources = model.sources.iter().zip(&flow.taken);
+            for (Source { part, .. }, _) in sources.filter(|(_, taken)| !taken.is_zero()) {
+                if missing(part) {
+                    needs.insert(Need::Supply((*part).to_owned()));
+                } else if !given(&self.elsewhere, part) && !listed(part) {
+                    needs.insert(Need::Resource((*part).to_owned()));
+                }
+            }
+            let mut needs: Vec<Need> = needs.into_iter().collect();
+            if let (Some(most), Some(highest)) = (self.request.max_tier, highest) {
+                let first = needs.partition_point(|n| *n < Need::Tier(0));
+                needs.splice(first..first, (most + 1..=highest).rev().map(Need::Tier));
+            }
+            let needs = self.fewer(needs, cancel)?;
+            let recipes = flow.runs.iter().filter(|run| !run.is_zero()).count();
+            let next = (burden(&needs), recipes, needs);
+            found = Some(found.map_or(next.clone(), |before| next.min(before)));
+        }
+        Ok(found.map(|(.., needs)| needs))
     }
 
-    fn run(&self, cancel: &AtomicBool) -> Result<Outcome, OptimiseError> {
-        let model = self.model(&[]);
-        // How often the products are made: once, or as often as there can be.
-        let mut scale = Q::one();
-        if self.available.is_some() {
-            for [_, free] in EXACT {
-                let Some(most) = model.most(free, cancel)? else {
-                    return Ok(Outcome::Unlimited);
-                };
-                scale = most;
-                if !scale.is_zero() {
-                    break;
-                }
-            }
-            if scale.is_zero() {
-                return self.diagnose(cancel);
+    /// Without each that is not needed after all, the worst first.
+    fn fewer(&self, mut needs: Vec<Need>, cancel: &AtomicBool) -> Result<Vec<Need>, OptimiseError> {
+        let mut at = 0;
+        while at < needs.len() {
+            let mut fewer = needs.clone();
+            fewer.remove(at);
+            let request = self.allowing(&fewer);
+            let mut model = Job::new(self.game, &request)?.model(&self.game.raw);
+            if Self::some(&mut model, Goal::Resources, cancel)?.is_some() {
+                needs = fewer;
+            } else {
+                at += 1;
             }
         }
-        let mut over = false;
-        if let Some(round) = self.request.round {
-            let rates: Vec<Q> = self.products.iter().map(|(_, rate)| rate.clone()).collect();
-            let step = step(&rates, round.decimals);
-            let steps = &scale / &step;
-            let steps = if round.up {
-                steps.ceil()
-            } else {
-                steps.floor()
+        Ok(needs)
+    }
+
+    /// How much of each need it takes to make what is asked, or as much as there can be
+    /// with what there is. `None` if it does not work out.
+    fn fix(&self, needs: Vec<Need>, cancel: &AtomicBool) -> Result<Option<Fix>, OptimiseError> {
+        let request = self.allowing(&needs);
+        let job = Job::new(self.game, &request)?;
+        let model = job.model(&self.game.raw);
+        // As asked if what there is does not limit it.
+        let most = job.most(&model, cancel)?.unwrap_or_else(Q::one);
+        // The limits of what comes from elsewhere may be too low as well.
+        let rates = self.available.is_none();
+        let (scale, over) = match job.round(&most) {
+            (scale, _) if scale.is_zero() => (most, rates),
+            (scale, over) => (scale, over || rates),
+        };
+        let Some([flow, ..]) = job.best(&model, &scale, over, cancel)? else {
+            return Ok(None);
+        };
+        let taken = |part: &str| -> Q {
+            let sources = model.sources.iter().zip(&flow.taken);
+            let taken = sources.filter(|(s, _)| s.part == part);
+            taken.map(|(_, taken)| taken).sum()
+        };
+        let made = |part: &str| -> Q {
+            let steps = model.steps.iter().zip(&flow.runs);
+            let made = steps.flat_map(|(step, run)| step.outputs.iter().map(move |o| (o, run)));
+            let made = made.filter(|((p, _), _)| *p == part);
+            made.map(|((_, rate), run)| rate * run).sum()
+        };
+        let mut changes: Vec<Change> = vec![];
+        for need in needs {
+            let per_minute = match &need {
+                Need::Tier(_) | Need::Alternate(_) => None,
+                Need::Avoided(part) => Some(taken(part) + made(part)),
+                Need::Supply(part) | Need::Resource(part) => Some(taken(part)),
             };
-            if steps.is_zero() {
-                let most = model.most(Exact::Nothing, cancel)?;
-                if most.is_some_and(|most| most.is_zero()) {
-                    return self.diagnose(cancel);
-                }
-                let least = rates.iter().map(|rate| Amount(rate * &step));
-                return Ok(Outcome::Nothing {
-                    least: least.collect(),
-                });
+            let per_minute = per_minute.map(Amount);
+            changes.push(Change { need, per_minute });
+        }
+        let over = model.sources.iter().zip(&flow.over);
+        for (source, _) in over.filter(|(_, over)| rates && over.is_positive()) {
+            changes.push(Change {
+                need: Need::Supply(source.part.to_owned()),
+                per_minute: Some(Amount(taken(source.part))),
+            });
+        }
+
+        // Only advise what works.
+        let mut request = self.request.clone();
+        for Change { need, per_minute } in &changes {
+            let limit = per_minute.as_ref().map(ToString::to_string);
+            need.allow(&mut request, &limit.unwrap_or_default());
+        }
+        let makes = match Job::new(self.game, &request)?.run(false, cancel)? {
+            Outcome::Designs { mut designs } => designs.swap_remove(0).products,
+            // It can be made, and this says itself what to choose next.
+            Outcome::Nothing { .. } | Outcome::Unlimited { .. } => vec![],
+            _ => return Ok(None),
+        };
+        Ok(Some(Fix { changes, makes }))
+    }
+
+    /// How often the products can be made: once if that is what is asked, `None` if
+    /// nothing limits it.
+    fn most(&self, model: &Model, cancel: &AtomicBool) -> Result<Option<Q>, SolveError> {
+        if self.available.is_none() {
+            return Ok(Some(Q::one()));
+        }
+        for [_, free] in EXACT {
+            let most = model.most(free, cancel)?;
+            if most.as_ref().is_none_or(|most| !most.is_zero()) {
+                return Ok(most);
             }
-            // It takes a little more than there is to get there.
-            over = round.up && self.available.is_some();
-            scale = steps * step;
+        }
+        Ok(Some(Q::zero()))
+    }
+
+    fn step(&self, round: Round) -> Q {
+        let rates: Vec<Q> = self.products.iter().map(|(_, rate)| rate.clone()).collect();
+        step(&rates, round.decimals)
+    }
+
+    /// The round scale for this one, and whether that may take a little more than there is.
+    fn round(&self, scale: &Q) -> (Q, bool) {
+        let Some(round) = self.request.round else {
+            return (scale.clone(), false);
+        };
+        let step = self.step(round);
+        let steps = scale / &step;
+        let steps = if round.up {
+            steps.ceil()
+        } else {
+            steps.floor()
+        };
+        (steps * step, round.up && self.available.is_some())
+    }
+
+    /// `advise` is whether to look for what to change if it is not possible.
+    fn run(&self, advise: bool, cancel: &AtomicBool) -> Result<Outcome, OptimiseError> {
+        let mut model = self.model(&self.mined());
+        let Some(most) = self.most(&model, cancel)? else {
+            // What it can be made of without end.
+            model.sources.retain(|s| s.limit.is_none());
+            let flow = Self::some(&mut model, Goal::Resources, cancel)?;
+            let taken = flow.map(|flow| flow.taken).unwrap_or_default();
+            let parts = model.sources.iter().zip(&taken);
+            let parts = parts.filter(|(_, taken)| !taken.is_zero());
+            return Ok(Outcome::Unlimited {
+                parts: parts.map(|(s, _)| s.part.to_owned()).collect(),
+            });
+        };
+        if most.is_zero() {
+            return self.diagnose(advise, cancel);
+        }
+        let (scale, over) = self.round(&most);
+        if let Some(round) = self.request.round.filter(|_| scale.is_zero()) {
+            let most = model.most(Exact::Nothing, cancel)?;
+            if most.is_some_and(|most| most.is_zero()) {
+                return self.diagnose(advise, cancel);
+            }
+            let step = self.step(round);
+            let least = self.products.iter().map(|(_, rate)| Amount(rate * &step));
+            return Ok(Outcome::Nothing {
+                least: least.collect(),
+            });
         }
         let Some(flows) = self.best(&model, &scale, over, cancel)? else {
             // Too much, or not possible at all.
             let most = model.most(Exact::Nothing, cancel)?.unwrap_or_default();
             if most.is_zero() {
-                return self.diagnose(cancel);
+                return self.diagnose(advise, cancel);
             }
             let limited = model.sources.iter().filter(|s| s.limit.is_some());
+            let parts = limited.map(|s| s.part.to_owned()).collect();
+            let fix = if advise {
+                self.fix(vec![], cancel)?
+            } else {
+                None
+            };
             return Ok(Outcome::Short {
                 percent: Amount(most / scale * whole(100)),
-                parts: limited.map(|s| s.part.to_owned()).collect(),
+                parts,
+                fix,
             });
         };
         let designs = Goal::ALL.into_iter().zip(&flows);
@@ -663,5 +858,5 @@ pub fn optimise(
     cancel: &AtomicBool,
 ) -> Result<Outcome, OptimiseError> {
     let game = Game::new(data, request.multipliers.as_ref());
-    Job::new(&game, request)?.run(cancel)
+    Job::new(&game, request)?.run(true, cancel)
 }

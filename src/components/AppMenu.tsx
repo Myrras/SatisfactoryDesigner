@@ -193,11 +193,6 @@ export default function AppMenu({
     },
     null,
     {
-      label: `${t("optimiser")}…`,
-      disabled: building || drawing,
-      run: () => showOptimiser(true),
-    },
-    {
       label: t("buildMode"),
       checked: building,
       run: toggleBuilding,
@@ -280,6 +275,17 @@ export default function AppMenu({
           onClick={toggleBuilding}
         >
           <Glyph name="hammer" />
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={t("optimiser")}
+          title={t("optimiser")}
+          aria-haspopup="dialog"
+          disabled={building || drawing}
+          onClick={() => showOptimiser(true)}
+        >
+          <Glyph name="wand" />
         </button>
         <button
           type="button"
