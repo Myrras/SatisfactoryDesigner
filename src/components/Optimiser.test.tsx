@@ -96,10 +96,13 @@ const design: Omit<Design, "goal"> = {
       alternate: false,
       count: "1",
       clock: "100/3",
+      burns: [],
     },
   ],
   machines: "1",
   power: "1.33",
+  made: "0",
+  net: "-1.33",
   cost: [{ part: "Iron Rod", amount: "5" }],
   plan: outpost,
   flows: { c0: "10" },
@@ -126,6 +129,7 @@ const list: RecipeList = {
 };
 const all: Catalogue = {
   products: ["Iron Ingot", "Copper Ingot"],
+  power: { "power:Iron Ore": "Coal-Powered Generator" },
   raw: ["Iron Ore", "Copper Ore", "Water"],
   tier: 9,
 };
@@ -190,6 +194,12 @@ async function open() {
   return screen.getByRole("dialog", { name: "Optimiser" });
 }
 
+/** The cells of a line of the comparison, for each design. */
+const row = (name: string | RegExp) =>
+  within(screen.getByRole("rowheader", { name }).closest("tr")!)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent);
+
 const button = (name: string) => screen.getByRole("button", { name });
 
 /** Without starting by itself, for what is not about that. */
@@ -238,12 +248,13 @@ test("designs a factory and puts it on the canvas as one step", async () => {
       multipliers: undefined,
     },
   ]);
-  const card = within(screen.getByRole("region", { name: "Least power" }));
-  expect(card.getByText("0.33 /min")).toBeInTheDocument();
-  expect(card.getByText(/^More than there is/)).toHaveTextContent("0.5");
-  expect(card.getByText(/^No AWESOME Sink/)).toBeInTheDocument();
+  expect(row("Iron Ingot")).toEqual(Array(3).fill("0.33 /min"));
+  expect(row(/^Iron Ore/)[2]).toBe("10More than there is: 0.5");
+  expect(screen.getByText(/^No AWESOME Sink/)).toBeInTheDocument();
+  await userEvent.click(button("Recipes (1)"));
+  expect(row(/^Iron Ingot ?Smelter$/)).toEqual(Array(3).fill("1 × 33.33%"));
 
-  await userEvent.click(card.getByRole("button"));
+  await userEvent.click(button("Place on the canvas: Least power"));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   const { plan, past } = usePlanStore.getState();
   expect(past).toEqual([emptyPlan]);
@@ -304,7 +315,7 @@ test("explains why there is no factory", async () => {
     ],
     [
       { type: "nothing", least: ["1/100"] },
-      "Rounded down nothing is left. The least that fits these decimals is 0.01 Iron Ingot per minute.",
+      "Rounded down nothing is left. The least that fits these decimals is 0.01 Iron Ingot /min.",
     ],
   ];
   for (const [outcome, text] of outcomes) {
@@ -404,7 +415,11 @@ test("starts over with other game data", async () => {
   expect(form.products.map((p) => p.part)).toEqual(["Iron Ingot"]);
   expect(form.products[0].share).toBe("100");
   await userEvent.click(picker("Add a product"));
-  expect(options()).toEqual(["Iron Plate"]);
+  expect(options()).toEqual([
+    "Iron Plate",
+    "Power from any fuel",
+    "Power from Iron Ore",
+  ]);
   await userEvent.click(button("Design the factory"));
   expect(requests()).toHaveLength(2);
 });
@@ -533,7 +548,7 @@ test("shares what there is, without what is avoided", async () => {
   await userEvent.click(screen.getByLabelText(/^All other resources/));
   expect(share("Water")).toHaveAttribute("placeholder", "∞");
   expect(button("Design the factory")).toBeDisabled();
-  const [, avoid] = screen.getAllByRole("combobox", { name: "Add a part" });
+  const [avoid] = screen.getAllByRole("combobox", { name: "Add a part" });
   await userEvent.type(avoid, "copper ore{Enter}");
   expect(
     screen.queryByLabelText("Copper Ore: Parts per minute"),
@@ -595,7 +610,7 @@ test("does what it advises", async () => {
     "Raise the highest tier to: 5",
     "Unlock the alternate recipe: Pure Iron Ingot",
     "Add to the resources: Iron Ore, 13.33 /min",
-    "With this you make 20 Iron Ingot per minute.",
+    "With this you make 20 Iron Ingot /min.",
   ]) {
     expect(advice).toHaveTextContent(text);
   }
@@ -623,7 +638,11 @@ test("finds a part by typing, with the keyboard or the mouse", async () => {
   const field = picker("Add a product");
   // What starts with it goes first.
   await userEvent.type(field, "i");
-  expect(options()).toEqual(["Iron Ingot", "Copper Ingot"]);
+  expect(options()).toEqual([
+    "Iron Ingot",
+    "Copper Ingot",
+    "Power from Iron Ore",
+  ]);
   await userEvent.clear(field);
   await userEvent.type(field, "INGOT");
   expect(options()).toEqual(["Copper Ingot", "Iron Ingot"]);
@@ -652,4 +671,177 @@ test("finds a part by typing, with the keyboard or the mouse", async () => {
   expect(chosen()).toEqual(["Iron Ingot", "Copper Ingot"]);
   await userEvent.keyboard("{Escape}");
   expect(dialog).not.toBeInTheDocument();
+});
+
+const extractor = (name: string, capacities: string[]) => ({
+  name,
+  multi: true,
+  showPpm: false,
+  autoRound: false,
+  defaultMax: null,
+  variants: [1, 3].map((mark) => ({
+    name: `${name} Mk.${mark}`,
+    default: mark === 1,
+    ratio: mark === 1 ? "60" : "240",
+    overclock: true,
+    shards: 0,
+    boost: "1/2",
+  })),
+  capacities: capacities.map((capacity) => ({
+    name: capacity,
+    default: capacity === "Normal",
+    ratio: capacity === "Pure" ? "2" : "1",
+    color: null,
+  })),
+});
+
+test("compares the designs, and counts the miners", async () => {
+  await open();
+  auto(false);
+  act(() =>
+    useRecipeStore.setState({
+      list: {
+        ...list,
+        machines: [extractor("Miner", ["Normal", "Pure"])],
+        recipes: [
+          ...list.recipes,
+          {
+            ...recipe("Iron Ore", "", "Iron Ore"),
+            machine: "Miner",
+            inputs: [],
+            outputs: [{ part: "Iron Ore", perMinute: "1" }],
+          },
+        ],
+      },
+    }),
+  );
+  await addProduct();
+  answer = async () => ({
+    type: "designs",
+    designs: (["resources", "machines", "power"] as const).map((goal, i) => ({
+      ...design,
+      goal,
+      machines: ["9", "4", "4"][i],
+      supplied:
+        i === 2
+          ? []
+          : [
+              {
+                part: "Iron Ore",
+                perMinute: ["480", "90"][i],
+                over: "0",
+                raw: true,
+              },
+            ],
+    })),
+  });
+  await userEvent.click(button("Design the factory"));
+  expect(row("Machines")).toEqual(["9", "4 (lowest)", "4 (lowest)"]);
+  // All the same, so none stands out.
+  expect(row(/^Power used/)).toEqual(Array(3).fill("1.33 MW"));
+  expect(row(/^Iron Ore ?Miner Mk\.1, normal nodes$/)).toEqual([
+    "4808× · Mk.4",
+    "902×, last at 50% · Mk.2",
+    "0 (lowest)",
+  ]);
+
+  await userEvent.selectOptions(
+    screen.getByLabelText("Miner: Variant"),
+    "Miner Mk.3",
+  );
+  expect(row(/^Iron Ore ?Miner Mk\.3, normal nodes$/)[0]).toBe("4802× · Mk.4");
+  await userEvent.selectOptions(
+    screen.getByLabelText("Miner: Capacity"),
+    "Pure",
+  );
+  expect(row(/^Iron Ore ?Miner Mk\.3, pure nodes$/)).toEqual([
+    "4801× · Mk.4",
+    "901× at 18.75% · Mk.2",
+    "0 (lowest)",
+  ]);
+  // Remembered, and it is not another design.
+  expect(useSettingsStore.getState().settings.extraction).toEqual({
+    Miner: { machine: "Miner Mk.3", capacity: "Pure" },
+  });
+  expect(outdated()).toBe(false);
+});
+
+test("makes power, with the generators for it", async () => {
+  await open();
+  auto(false);
+  await userEvent.type(picker("Add a product"), "power from iron{Enter}");
+  const amount = screen.getByLabelText("Power from Iron Ore: MW");
+  expect(amount).toHaveValue("1000");
+  answer = async () => ({
+    type: "designs",
+    designs: [
+      {
+        ...design,
+        goal: "resources",
+        products: [{ part: "power:Iron Ore", perMinute: "1000" }],
+        made: "1000",
+        net: "998.67",
+        recipes: [
+          {
+            ...design.recipes[0],
+            recipe: "Coal Generator",
+            machine: "Coal-Powered Generator",
+            count: "14",
+            burns: [{ part: "Iron Ore", perMinute: "200" }],
+          },
+        ],
+      },
+    ],
+  });
+  await userEvent.click(button("Design the factory"));
+  expect(requests()[0].products).toEqual([
+    { part: "power:Iron Ore", perMinute: "1000" },
+  ]);
+  expect(row("Power from Iron Ore")).toEqual(["1,000 MW"]);
+  expect(row("Power left over")).toEqual(["998.67 MW"]);
+  expect(row(/^Coal-Powered Generator/)).toEqual([
+    "14 × 33.33%200 /min Iron Ore",
+  ]);
+  // Generators are not among the recipes too.
+  expect(screen.queryByRole("button", { name: /^Recipes/ })).toBeNull();
+});
+
+test("keeps setups", async () => {
+  await open();
+  auto(false);
+  await addProduct();
+  const name = screen.getByLabelText("Name of this setup");
+  const saved = () =>
+    useSettingsStore
+      .getState()
+      .settings.setups.map((s) => [s.name, s.form.products.length]);
+  expect(button("Save")).toBeDisabled();
+  await userEvent.type(name, " Iron {Enter}");
+  expect(saved()).toEqual([["Iron", 1]]);
+  // The form around it did not start.
+  expect(requests()).toHaveLength(0);
+
+  await addProduct("Copper Ingot");
+  await userEvent.click(button("Overwrite"));
+  expect(saved()).toEqual([["Iron", 2]]);
+  await userEvent.type(name, "2");
+  await userEvent.click(button("Delete: Copper Ingot"));
+  await userEvent.click(button("Save"));
+  expect(saved()).toEqual([
+    ["Iron", 2],
+    ["Iron 2", 1],
+  ]);
+
+  await userEvent.selectOptions(
+    screen.getByLabelText("Open a saved setup"),
+    "Iron",
+  );
+  expect(useOptimiserStore.getState().form.products).toHaveLength(2);
+  expect(name).toHaveValue("Iron");
+  await userEvent.click(button("Delete this setup"));
+  expect(saved()).toHaveLength(2);
+  await userEvent.click(button("Really delete?"));
+  expect(saved()).toEqual([["Iron 2", 1]]);
+  // What is filled in stays.
+  expect(useOptimiserStore.getState().form.products).toHaveLength(2);
 });

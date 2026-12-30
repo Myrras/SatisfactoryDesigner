@@ -225,9 +225,12 @@ const design: Omit<Design, "goal"> = {
     alternate: false,
     count: "2",
     clock: "100",
+    burns: [],
   })),
   machines: "4",
   power: "16",
+  made: "0",
+  net: "-16",
   cost: [
     { part: "Iron Rod", amount: "10" },
     { part: "Wire", amount: "16" },
@@ -284,6 +287,7 @@ export function mockTauri(): void {
       case "optimise_catalogue":
         return {
           products: ["Iron Ingot", "Iron Plate", "Iron Rod", "Screw", "Rotor"],
+          power: { "power:Coal": "Coal-Powered Generator" },
           raw: ["Iron Ore", "Water"],
           tier: 9,
         };

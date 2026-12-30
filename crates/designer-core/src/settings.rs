@@ -110,8 +110,8 @@ pub enum RoundOff {
 pub struct Typed {
     pub part: String,
     pub per_minute: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub share: Option<String>,
+    #[serde(default)]
+    pub share: String,
 }
 
 /// The form of the optimiser. What it needs is up to the app: this only keeps it.
@@ -472,7 +472,7 @@ mod tests {
         assert_eq!(names, ["Fuel", "Empty"]);
         let form = &settings.setups[0].form;
         assert_eq!(form.by, By::Available);
-        assert_eq!(form.products[0].share.as_deref(), Some("33 1/3"));
+        assert_eq!(form.products[0].share, "33 1/3");
         assert_eq!(form.available["Crude Oil"], "480");
         assert_eq!((form.clock.as_str(), form.decimals), ("250", 2));
         assert_eq!(settings.setups[1].form, Form::default());

@@ -48,6 +48,8 @@ export const DEFAULTS: Settings = {
   machines: {},
   alternates: [],
   autoDesign: true,
+  extraction: {},
+  setups: [],
 };
 
 const inUse = ({ language }: Settings) =>

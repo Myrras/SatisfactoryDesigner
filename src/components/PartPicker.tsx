@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 
 import { useT } from "../lib/i18n";
 import { iconSrc } from "../lib/icons";
+import { usePart } from "./usePart";
 import styles from "./PartPicker.module.css";
 
 /** A field to look up a part, with a list of what matches under it. */
@@ -18,6 +19,7 @@ export default function PartPicker({
   onChoose: (part: string) => void;
 }) {
   const t = useT();
+  const { name, icon } = usePart();
   const id = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -26,16 +28,16 @@ export default function PartPicker({
   const list = useRef<HTMLUListElement>(null);
 
   const needle = query.trim().toLowerCase();
-  const starts = (part: string) => t(part).toLowerCase().startsWith(needle);
+  const starts = (part: string) => name(part).toLowerCase().startsWith(needle);
   // By the English name too, as in the list of recipes.
   const shown = parts
     .filter((part) =>
-      [part, t(part)].some((name) => name.toLowerCase().includes(needle)),
+      [part, name(part)].some((text) => text.toLowerCase().includes(needle)),
     )
     // Rocket Fuel before Packaged Rocket Fuel.
     .sort(
       (a, b) =>
-        Number(starts(b)) - Number(starts(a)) || t(a).localeCompare(t(b)),
+        Number(starts(b)) - Number(starts(a)) || name(a).localeCompare(name(b)),
     );
 
   useEffect(() => {
@@ -103,8 +105,8 @@ export default function PartPicker({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(part)}
             >
-              <img src={iconSrc(iconDir, part)} alt="" loading="lazy" />
-              {t(part)}
+              <img src={iconSrc(iconDir, icon(part))} alt="" loading="lazy" />
+              {name(part)}
             </li>
           ))}
           {!shown.length && (

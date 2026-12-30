@@ -203,6 +203,13 @@ export interface Settings {
   alternates: string[];
   /** The optimiser starts by itself after a change. */
   autoDesign: boolean;
+  /**
+   * The miners and nodes the optimiser counts with, as `machines`, which says so
+   * for what is not in here.
+   */
+  extraction: Record<string, MachineDefaults>;
+  /** The forms of the optimiser that are kept. */
+  setups: { name: string; form: Form }[];
 }
 
 export type SummaryScope =
@@ -281,6 +288,8 @@ export interface Summary {
 /** What can be asked of the optimiser. */
 export interface Catalogue {
   products: string[];
+  /** Per product that is power from one fuel, the generator: see `lib/power`. */
+  power: Record<string, string>;
   /** What comes out of the ground. */
   raw: string[];
   /** The highest there is. */
@@ -291,6 +300,29 @@ export interface Catalogue {
 export interface Entry {
   part: string;
   perMinute: string;
+}
+
+/** What to make: so much per minute, or this share in percent of all that is made. */
+export type Product = Entry & { share: string };
+
+/** The form of the optimiser, as filled in. */
+export interface Form {
+  /** What is entered: how much to make, or how much there is to make it from. */
+  by: "rates" | "available";
+  products: Product[];
+  /** Per resource as typed. What `""` means is up to `others`. */
+  available: Record<string, string>;
+  /** The resources without an amount are there without limit, and not absent. */
+  others: boolean;
+  elsewhere: Entry[];
+  avoid: string[];
+  /** Use every alternate recipe, unlocked or not. */
+  all: boolean;
+  maxTier: number | null;
+  clock: string;
+  round: "off" | "down" | "up";
+  decimals: number;
+  blueprint: boolean;
 }
 
 export interface OptimiseRequest {
@@ -331,10 +363,15 @@ export interface Design {
     count: Amount;
     /** Percent. */
     clock: Amount;
+    /** What all of them take if they are generators, else nothing. */
+    burns: PartRate[];
   }[];
   machines: Amount;
-  /** On average: a fraction, or a decimal if inexact. */
+  /** MW that is used on average: a fraction, or a decimal if inexact. */
   power: string;
+  /** What the generators make, and what is left of that. */
+  made: string;
+  net: string;
   cost: PartAmount[];
   /** The outpost or blueprint, on an empty canvas. */
   plan: Plan;

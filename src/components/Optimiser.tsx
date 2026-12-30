@@ -1,41 +1,29 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import type {
-  Design,
-  Entry,
-  Fix,
-  Goal,
-  Outcome,
-  RecipeList,
-} from "../ipc/types";
+import type { Entry, Form, RecipeList } from "../ipc/types";
 import { formatAmount } from "../lib/amount";
 import { add as sum, fraction, parse, same, text } from "../lib/fraction";
 import { useT, type Key } from "../lib/i18n";
-import { iconSrc } from "../lib/icons";
+import { isPower, powerFrom } from "../lib/power";
 import { isValidLimit } from "../plan/operations";
 import {
+  EMPTY,
   ENDLESS,
   evenly,
   isPositive,
   isReady,
   isValidClock,
   useOptimiserStore,
-  type Form,
 } from "../state/optimiserStore";
 import { useSettingsStore } from "../state/settingsStore";
-import AmountText from "./AmountText";
 import Glyph from "./Glyph";
+import OptimiserResults, { Part } from "./OptimiserResults";
 import PartPicker from "./PartPicker";
 import { useDismiss } from "./useDismiss";
+import { usePart } from "./usePart";
 import styles from "./Optimiser.module.css";
 
 const ALL = fraction(100n);
-
-const GOALS: Record<Goal, Key> = {
-  resources: "optimiser.fewestResources",
-  machines: "optimiser.fewestMachines",
-  power: "optimiser.leastPower",
-};
 
 /** One of a few, as one control. */
 function Segments<T extends string | boolean>({
@@ -64,16 +52,6 @@ function Segments<T extends string | boolean>({
         </label>
       ))}
     </div>
-  );
-}
-
-function Part({ iconDir, part }: { iconDir: string; part: string }) {
-  const t = useT();
-  return (
-    <span className={styles.part}>
-      <img src={iconSrc(iconDir, part)} alt="" />
-      {t(part)}
-    </span>
   );
 }
 
@@ -136,233 +114,77 @@ function Unlocked({ recipes }: Pick<RecipeList, "recipes">) {
   );
 }
 
-function Card({
-  iconDir,
-  design,
-  form,
-}: {
-  iconDir: string;
-  design: Design;
-  form: Form;
-}) {
+/** Keeps the form under a name, and brings one back. */
+function Setups() {
   const t = useT();
-  const place = useOptimiserStore((s) => s.place);
-  const amount = (value: string) => (
-    <AmountText amount={value} place="summary" />
-  );
-  // All decimals that were asked for, whatever the settings say.
-  const made = (value: string) =>
-    form.round === "off"
-      ? amount(value)
-      : formatAmount(value, {
-          style: "decimal",
-          decimals: form.decimals,
-          rounding: "nearest",
-        });
-  const list = (
-    title: Key,
-    parts: { part: string; perMinute: string }[],
-    show: (value: string) => ReactNode = amount,
-    note?: (index: number) => ReactNode,
-  ) =>
-    parts.length > 0 && (
-      <>
-        <h4>{t(title)}</h4>
-        <ul>
-          {parts.map(({ part, perMinute }, i) => (
-            <li key={`${part}:${i}`}>
-              <Part iconDir={iconDir} part={part} />
-              <span>
-                {show(perMinute)} {t("perMinute.short")}
-              </span>
-              {note?.(i)}
-            </li>
-          ))}
-        </ul>
-      </>
-    );
-
+  const names = useSettingsStore((s) => s.settings.setups).map((s) => s.name);
+  const { keep, load, forget } = useOptimiserStore();
+  const [typed, setTyped] = useState("");
+  /** Delete was pressed once. */
+  const [sure, setSure] = useState(false);
+  const name = typed.trim();
+  const known = names.includes(name);
+  const save = () => {
+    if (name) keep(name);
+  };
   return (
-    <section className={styles.card} aria-label={t(GOALS[design.goal])}>
-      <h3>{t(GOALS[design.goal])}</h3>
-      <dl>
-        <div>
-          <dt>{t("machines")}</dt>
-          <dd>{amount(design.machines)}</dd>
-        </div>
-        <div>
-          <dt>{t("power")}</dt>
-          <dd>
-            <AmountText amount={design.power} place="power" /> MW
-          </dd>
-        </div>
-      </dl>
-      <button type="button" onClick={() => place(design)}>
-        {t("optimiser.place")}
-      </button>
-      {list("optimiser.makes", design.products, made)}
-      {list("optimiser.needs", design.supplied, amount, (i) => {
-        const { over } = design.supplied[i];
-        return (
-          over !== "0" && (
-            <small className={styles.warning}>
-              {t("optimiser.over")}: {amount(over)} {t("perMinute.short")}
-            </small>
-          )
-        );
-      })}
-      {list("optimiser.left", design.left, amount, (i) => (
-        <small>
-          {t(
-            design.left[i].fluid
-              ? "optimiser.left.fluid"
-              : "optimiser.left.solid",
-          )}
-        </small>
-      ))}
-      <details>
-        <summary>
-          {t("optimiser.recipes")}: {design.recipes.length}
-        </summary>
-        <ul>
-          {design.recipes.map((r, i) => (
-            // A recipe is there twice if some of its machines make what is left over.
-            <li key={i}>
-              <span className={styles.part}>
-                <span>
-                  {t(r.recipe)}
-                  {r.alternate && (
-                    <em className={styles.alternate}>
-                      {t("recipe.alternate")}
-                    </em>
-                  )}
-                  <small>{t(r.machine)}</small>
-                </span>
-              </span>
-              <span>
-                {amount(r.count)} × {amount(r.clock)}%
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
-      <details>
-        <summary>{t("buildCosts")}</summary>
-        <ul>
-          {design.cost.map((cost) => (
-            <li key={cost.part}>
-              <Part iconDir={iconDir} part={cost.part} />
-              {amount(cost.amount)}
-            </li>
-          ))}
-        </ul>
-      </details>
-    </section>
-  );
-}
-
-/** What to change to get a design after all. */
-function Advice({ fix, onApply }: { fix: Fix; onApply: () => void }) {
-  const t = useT();
-  const apply = useOptimiserStore((s) => s.apply);
-  const makes = fix.makes.map(
-    ({ part, perMinute }) => `${formatAmount(perMinute)} ${t(part)}`,
-  );
-  return (
-    <>
-      <p>{t("optimiser.fix")}</p>
-      <ul>
-        {fix.changes.map(({ type, name, perMinute }) => (
-          <li key={`${type}:${name}`}>
-            {t(`optimiser.fix.${type}`)} <strong>{t(String(name))}</strong>
-            {perMinute && (
-              <>
-                , <AmountText amount={perMinute} place="summary" />{" "}
-                {t("perMinute.short")}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      {makes.length > 0 && (
-        <p>
-          {t("optimiser.fix.makes").replace("{products}", () =>
-            makes.join(", "),
-          )}
-        </p>
-      )}
-      <button
-        type="button"
-        onClick={() => {
-          onApply();
-          apply(fix);
+    <div className={styles.setups}>
+      <select
+        aria-label={t("optimiser.setup.load")}
+        disabled={!names.length}
+        // A menu: the same one can be opened again.
+        value=""
+        onChange={(e) => {
+          load(e.target.value);
+          setTyped(e.target.value);
         }}
       >
-        {t("optimiser.fix.apply")}
+        <option value="">{t("optimiser.setup.load")}…</option>
+        {names.map((name) => (
+          <option key={name}>{name}</option>
+        ))}
+      </select>
+      <input
+        aria-label={t("optimiser.setup.name")}
+        placeholder={t("optimiser.setup.name")}
+        autoComplete="off"
+        spellCheck={false}
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          // It is in the form, which would start.
+          e.preventDefault();
+          if (!known) save();
+        }}
+      />
+      <button type="button" disabled={!name} onClick={save}>
+        {t(known ? "optimiser.setup.overwrite" : "optimiser.setup.save")}
       </button>
-    </>
+      {known && (
+        <button
+          type="button"
+          className="ghost"
+          aria-label={sure ? undefined : t("optimiser.setup.delete")}
+          title={sure ? undefined : t("optimiser.setup.delete")}
+          onBlur={() => setSure(false)}
+          onClick={() => {
+            setSure(!sure);
+            if (sure) forget(name);
+          }}
+        >
+          {sure ? t("optimiser.setup.sure") : <Glyph name="bin" />}
+        </button>
+      )}
+    </div>
   );
-}
-
-/** Why there is no design. */
-function Refusal({
-  outcome,
-  form,
-}: {
-  outcome: Exclude<Outcome, { type: "designs" }>;
-  form: Form;
-}) {
-  const t = useT();
-  const fill = (key: Key, values: Record<string, string>) =>
-    t(key).replace(/\{(\w+)\}/g, (all, name: string) => values[name] ?? all);
-  switch (outcome.type) {
-    case "impossible":
-      return <p>{fill("optimiser.impossible", { part: t(outcome.part) })}</p>;
-    case "short":
-      return (
-        <p>
-          {fill("optimiser.short", {
-            percent: formatAmount(outcome.percent, {
-              style: "decimal",
-              decimals: 2,
-              rounding: "down",
-            }),
-            parts: outcome.parts.map(t).join(", "),
-          })}
-        </p>
-      );
-    case "unlimited":
-      return (
-        <p>
-          {fill("optimiser.unlimited", {
-            parts: outcome.parts.map(t).join(", "),
-          })}
-        </p>
-      );
-    case "nothing":
-      return (
-        <p>
-          {fill("optimiser.nothing", {
-            least: outcome.least
-              .map((least, i) => {
-                const decimals = {
-                  style: "decimal",
-                  decimals: 10,
-                  rounding: "nearest",
-                } as const;
-                const part = form.products[i]?.part ?? "";
-                return `${formatAmount(least, decimals)} ${t(part)}`;
-              })
-              .join(", "),
-          })}
-        </p>
-      );
-  }
 }
 
 /** Designs the best factory for what is asked. */
-export default function Optimiser({ iconDir, recipes }: RecipeList) {
+export default function Optimiser(list: RecipeList) {
+  const { iconDir, recipes } = list;
   const t = useT();
+  const { name } = usePart();
   const { catalogue, form, running, auto, importing, outcome, stale, error } =
     useOptimiserStore();
   const { change, run, stop, setAuto, importSave } = useOptimiserStore();
@@ -371,9 +193,9 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
   const close = useRef(() => useOptimiserStore.getState().show(false)).current;
   const ref = useDismiss<HTMLDivElement>(close);
   useEffect(() => () => opener?.focus(), [opener]);
-  const results = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLElement>(null);
   useEffect(() => {
-    // Not under the hands of who is still typing.
+    // They can be under the form. Not under the hands of who is still typing.
     if (outcome && !auto)
       results.current?.scrollIntoView?.({ block: "nearest" });
   }, [outcome, auto]);
@@ -423,7 +245,7 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
     <button
       type="button"
       className="ghost"
-      aria-label={`${t("edit.delete")}: ${t(part)}`}
+      aria-label={`${t("edit.delete")}: ${name(part)}`}
       title={t("edit.delete")}
       onClick={onRemove}
     >
@@ -437,10 +259,10 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
     valid: boolean,
     onValue: (perMinute: string) => void,
     placeholder?: string,
-    what: Key = "perMinute",
+    what: Key = isPower(part) ? "MW" : "perMinute",
   ) => (
     <input
-      aria-label={`${t(part)}: ${t(what)}`}
+      aria-label={`${name(part)}: ${t(what)}`}
       aria-invalid={!valid}
       autoComplete="off"
       spellCheck={false}
@@ -452,7 +274,7 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
 
   const entries = (
     list: Entry[],
-    unit: string,
+    unit: string | undefined,
     valid: (text: string) => boolean,
     onList: (list: Entry[]) => void,
     placeholder?: string,
@@ -476,13 +298,25 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
               placeholder,
               what,
             )}
-            <span>{unit}</span>
+            <span>{unit ?? (isPower(part) ? "MW" : t("perMinute.short"))}</span>
             {remove(part, () => onList(list.filter((e) => e.part !== part)))}
           </li>
         ))}
       </ul>
     );
 
+  const asked = catalogue
+    ? [...catalogue.products, powerFrom(), ...Object.keys(catalogue.power)]
+    : [];
+  /** How many of the options that fold away are set. */
+  const more = [
+    form.elsewhere.length,
+    form.avoid.length,
+    form.maxTier !== EMPTY.maxTier,
+    form.clock.trim() !== EMPTY.clock,
+    form.round !== EMPTY.round,
+    form.blueprint,
+  ].filter(Boolean).length;
   const rates = form.by === "rates";
   const raw = (catalogue?.raw ?? [])
     .filter((part) => !form.avoid.includes(part))
@@ -501,12 +335,11 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
       >
         <header>
           <h1 id="optimiser-title">{t("optimiser")}</h1>
+          <p>{t("optimiser.about")}</p>
           <button type="button" autoFocus onClick={close}>
             {t("close")}
           </button>
         </header>
-        <p>{t("optimiser.about")}</p>
-
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -514,7 +347,8 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
             else void run();
           }}
         >
-          <div className={styles.columns}>
+          <div className={styles.inputs}>
+            <Setups />
             <section aria-labelledby="optimiser-what">
               <h2 id="optimiser-what">{t("optimiser.what")}</h2>
               <Segments
@@ -526,13 +360,16 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
                 ]}
                 onChoose={(by) => change({ by })}
               />
-              <p>{t(rates ? "optimiser.rates" : "optimiser.shares")}</p>
+              <p>
+                {t(rates ? "optimiser.rates" : "optimiser.shares")}{" "}
+                {t("optimiser.power.help")}
+              </p>
               {entries(
                 form.products.map((p) => ({
                   part: p.part,
                   perMinute: rates ? p.perMinute : p.share,
                 })),
-                rates ? t("perMinute.short") : "%",
+                rates ? undefined : "%",
                 isPositive,
                 (list) =>
                   setProducts(
@@ -554,13 +391,17 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
               )}
               {add(
                 t("optimiser.addProduct"),
-                (catalogue?.products ?? []).filter(
+                asked.filter(
                   (p) => !products.includes(p) && !elsewhere.includes(p),
                 ),
                 (part) =>
                   setProducts([
                     ...form.products,
-                    { part, perMinute: "10", share: "" },
+                    {
+                      part,
+                      perMinute: isPower(part) ? "1000" : "10",
+                      share: "",
+                    },
                   ]),
               )}
               {!rates && (
@@ -603,30 +444,9 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
                   </ul>
                 </>
               )}
-              <h3>{t("optimiser.elsewhere")}</h3>
-              <p>{t("optimiser.elsewhere.help")}</p>
-              {entries(
-                form.elsewhere,
-                t("perMinute.short"),
-                isValidLimit,
-                (list) => change({ elsewhere: list }),
-                "∞",
-              )}
-              {add(
-                t("optimiser.addPart"),
-                parts.filter(
-                  (p) => !products.includes(p) && !elsewhere.includes(p),
-                ),
-                (part) =>
-                  change({
-                    elsewhere: [...form.elsewhere, { part, perMinute: "" }],
-                  }),
-              )}
             </section>
-
             <section aria-labelledby="optimiser-with">
-              <h2 id="optimiser-with">{t("optimiser.with")}</h2>
-              <h3>{t("optimiser.alternates")}</h3>
+              <h2 id="optimiser-with">{t("optimiser.alternates")}</h2>
               <Segments
                 label={t("optimiser.alternates")}
                 value={form.all}
@@ -650,6 +470,12 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
                   <Unlocked recipes={recipes} />
                 </>
               )}
+            </section>
+            <details className={styles.more}>
+              <summary>
+                {t("optimiser.more")}
+                {more > 0 && ` (${more})`}
+              </summary>
               <h3>{t("optimiser.avoid")}</h3>
               <p>{t("optimiser.avoid.help")}</p>
               {form.avoid.length > 0 && (
@@ -671,102 +497,124 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
                 parts.filter((p) => !form.avoid.includes(p)),
                 (part) => change({ avoid: [...form.avoid, part] }),
               )}
-              <h3>{t("optimiser.limits")}</h3>
-              {field(
-                t("optimiser.tier"),
-                (id) => (
-                  <select
-                    id={id}
-                    value={form.maxTier ?? ""}
-                    onChange={(e) =>
-                      change({
-                        maxTier: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                  >
-                    <option value="">{t("optimiser.noLimit")}</option>
-                    {Array.from(
-                      { length: (catalogue?.tier ?? -1) + 1 },
-                      (_, tier) => (
-                        <option key={tier} value={tier}>
-                          {tier}
-                        </option>
+              <h3>{t("optimiser.elsewhere")}</h3>
+              <p>{t("optimiser.elsewhere.help")}</p>
+              {entries(
+                form.elsewhere,
+                undefined,
+                isValidLimit,
+                (list) => change({ elsewhere: list }),
+                "∞",
+              )}
+              {add(
+                t("optimiser.addPart"),
+                parts.filter(
+                  (p) => !products.includes(p) && !elsewhere.includes(p),
+                ),
+                (part) =>
+                  change({
+                    elsewhere: [...form.elsewhere, { part, perMinute: "" }],
+                  }),
+              )}
+              <div className={styles.fields}>
+                {field(
+                  t("optimiser.tier"),
+                  (id) => (
+                    <select
+                      id={id}
+                      value={form.maxTier ?? ""}
+                      onChange={(e) =>
+                        change({
+                          maxTier: e.target.value
+                            ? Number(e.target.value)
+                            : null,
+                        })
+                      }
+                    >
+                      <option value="">{t("optimiser.noLimit")}</option>
+                      {Array.from(
+                        { length: (catalogue?.tier ?? -1) + 1 },
+                        (_, tier) => (
+                          <option key={tier} value={tier}>
+                            {tier}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  ),
+                  "tier",
+                )}
+                {field(
+                  t("optimiser.clock"),
+                  (id) => (
+                    <input
+                      id={id}
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-invalid={!isValidClock(form.clock)}
+                      value={form.clock}
+                      onChange={(e) => change({ clock: e.target.value })}
+                    />
+                  ),
+                  "clock",
+                )}
+                {field(
+                  t("optimiser.round"),
+                  (id) => (
+                    <select
+                      id={id}
+                      value={form.round}
+                      onChange={(e) =>
+                        change({ round: e.target.value as Form["round"] })
+                      }
+                    >
+                      <option value="off">{t("optimiser.round.off")}</option>
+                      <option value="down">{t("optimiser.round.down")}</option>
+                      <option value="up">{t("optimiser.round.up")}</option>
+                    </select>
+                  ),
+                  "round",
+                )}
+                {form.round !== "off" && (
+                  <>
+                    {field(
+                      t("optimiser.decimals"),
+                      (id) => (
+                        <select
+                          id={id}
+                          value={form.decimals}
+                          onChange={(e) =>
+                            change({ decimals: Number(e.target.value) })
+                          }
+                        >
+                          {Array.from({ length: 11 }, (_, n) => (
+                            <option key={n}>{n}</option>
+                          ))}
+                        </select>
                       ),
+                      "decimals",
                     )}
-                  </select>
-                ),
-                "tier",
-              )}
-              {field(
-                t("optimiser.clock"),
-                (id) => (
-                  <input
-                    id={id}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-invalid={!isValidClock(form.clock)}
-                    value={form.clock}
-                    onChange={(e) => change({ clock: e.target.value })}
-                  />
-                ),
-                "clock",
-              )}
-              {field(
-                t("optimiser.round"),
-                (id) => (
-                  <select
-                    id={id}
-                    value={form.round}
-                    onChange={(e) =>
-                      change({ round: e.target.value as Form["round"] })
-                    }
-                  >
-                    <option value="off">{t("optimiser.round.off")}</option>
-                    <option value="down">{t("optimiser.round.down")}</option>
-                    <option value="up">{t("optimiser.round.up")}</option>
-                  </select>
-                ),
-                "round",
-              )}
-              {form.round !== "off" && (
-                <>
-                  {field(
-                    t("optimiser.decimals"),
-                    (id) => (
-                      <select
-                        id={id}
-                        value={form.decimals}
-                        onChange={(e) =>
-                          change({ decimals: Number(e.target.value) })
-                        }
-                      >
-                        {Array.from({ length: 11 }, (_, n) => (
-                          <option key={n}>{n}</option>
-                        ))}
-                      </select>
-                    ),
-                    "decimals",
-                  )}
-                  <p>{t("optimiser.round.help")}</p>
-                </>
-              )}
-              {field(
-                t("optimiser.as"),
-                (id) => (
-                  <select
-                    id={id}
-                    value={form.blueprint ? "Blueprint" : "Outpost"}
-                    onChange={(e) =>
-                      change({ blueprint: e.target.value === "Blueprint" })
-                    }
-                  >
-                    <option value="Outpost">{t("Outpost")}</option>
-                    <option value="Blueprint">{t("Blueprint")}</option>
-                  </select>
-                ),
-                "as",
-              )}
-            </section>
+                    <p>{t("optimiser.round.help")}</p>
+                  </>
+                )}
+                {field(
+                  t("optimiser.as"),
+                  (id) => (
+                    <select
+                      id={id}
+                      value={form.blueprint ? "Blueprint" : "Outpost"}
+                      onChange={(e) =>
+                        change({ blueprint: e.target.value === "Blueprint" })
+                      }
+                    >
+                      <option value="Outpost">{t("Outpost")}</option>
+                      <option value="Blueprint">{t("Blueprint")}</option>
+                    </select>
+                  ),
+                  "as",
+                )}
+              </div>
+            </details>
           </div>
 
           <div className={styles.run}>
@@ -778,7 +626,6 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
               />
               {t("optimiser.auto")}
             </label>
-            {running && <span role="status">{t("optimiser.running")}</span>}
             {/* One button for both, so that it keeps the focus. */}
             <button
               type="submit"
@@ -790,43 +637,37 @@ export default function Optimiser({ iconDir, recipes }: RecipeList) {
           </div>
         </form>
 
-        {error && (
-          <p role="alert" className={styles.error}>
-            {message === `optimiser.error.${error.kind}`
-              ? `${t("optimiser.error")}: ${error.message}`
-              : message}
-          </p>
-        )}
-        {/* What no longer fits stays in sight, so that nothing jumps while typing. */}
-        <div ref={results} inert={stale} className={styles.results}>
-          {outcome &&
-            (outcome.type === "designs" ? (
-              <>
-                <div className={styles.cards}>
-                  {outcome.designs.map((design) => (
-                    <Card
-                      key={design.goal}
-                      iconDir={iconDir}
-                      design={design}
-                      form={form}
-                    />
-                  ))}
-                </div>
-                <p>{t("optimiser.notCounted")}</p>
-              </>
-            ) : (
-              <div role="alert" className={styles.refusal}>
-                <Refusal outcome={outcome} form={form} />
-                {"fix" in outcome && outcome.fix && (
-                  // The button goes, and the focus with it.
-                  <Advice
-                    fix={outcome.fix}
-                    onApply={() => ref.current?.focus({ preventScroll: true })}
-                  />
-                )}
-              </div>
-            ))}
-        </div>
+        <section
+          ref={results}
+          aria-labelledby="optimiser-designs"
+          // It scrolls by itself, so the keyboard has to get to it.
+          tabIndex={0}
+          className={styles.results}
+        >
+          <h2 id="optimiser-designs">
+            {t("optimiser.designs")}
+            {running && <span role="status">{t("optimiser.running")}</span>}
+          </h2>
+          {error && (
+            <p role="alert" className={styles.error}>
+              {message === `optimiser.error.${error.kind}`
+                ? `${t("optimiser.error")}: ${error.message}`
+                : message}
+            </p>
+          )}
+          {!outcome && !running && !error && <p>{t("optimiser.empty")}</p>}
+          {/* What no longer fits stays in sight, so that nothing jumps while typing. */}
+          <div inert={stale}>
+            {outcome && (
+              <OptimiserResults
+                list={list}
+                outcome={outcome}
+                form={form}
+                onApply={() => ref.current?.focus({ preventScroll: true })}
+              />
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

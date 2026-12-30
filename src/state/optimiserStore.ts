@@ -12,14 +12,17 @@ import {
 import type {
   Catalogue,
   Design,
-  Entry,
   Fix,
+  Form,
   IpcError,
   OptimiseRequest,
   Outcome,
+  Product,
+  RecipeList,
 } from "../ipc/types";
 import { fraction, floor } from "../lib/fraction";
 import { logErr } from "../lib/log";
+import { fuelOf } from "../lib/power";
 import { planText } from "../plan/clipboard";
 import { parseClock } from "../plan/machines";
 import { isValidLimit } from "../plan/operations";
@@ -32,28 +35,6 @@ export const ENDLESS = "Water";
 
 /** How long to wait for more input before designing. */
 export const PAUSE = 1000;
-
-/** What to make: so much per minute, or this share in percent of all that is made. */
-export type Product = Entry & { share: string };
-
-export interface Form {
-  /** What is entered: how much to make, or how much there is to make it from. */
-  by: "rates" | "available";
-  products: Product[];
-  /** Per resource as typed. What `""` means is up to `others`. */
-  available: Record<string, string>;
-  /** The resources without an amount are there without limit, and not absent. */
-  others: boolean;
-  elsewhere: Entry[];
-  avoid: string[];
-  /** Use every alternate recipe, unlocked or not. */
-  all: boolean;
-  maxTier: number | null;
-  clock: string;
-  round: "off" | "down" | "up";
-  decimals: number;
-  blueprint: boolean;
-}
 
 export const EMPTY: Form = {
   by: "rates",
@@ -86,6 +67,23 @@ export function evenly(parts: Omit<Product, "share">[]): Product[] {
   const rest = each.n % each.d;
   const share = `${floor(each)}${rest ? ` ${rest}/${each.d}` : ""}`;
   return parts.map((product) => ({ ...product, share }));
+}
+
+/** Without the parts that these game data do not have. */
+function fitting(form: Form, { recipes }: RecipeList): Form {
+  const sides = recipes.flatMap((r) => [...r.inputs, ...r.outputs]);
+  const parts = new Set(sides.map((p) => p.part));
+  const products = form.products.filter(({ part }) => {
+    const fuel = fuelOf(part);
+    return fuel === "" || parts.has(fuel ?? part);
+  });
+  return {
+    ...form,
+    products:
+      products.length < form.products.length ? evenly(products) : products,
+    elsewhere: form.elsewhere.filter((e) => parts.has(e.part)),
+    avoid: form.avoid.filter((part) => parts.has(part)),
+  };
 }
 
 /** What is avoided is not on the list, so it does not count. */
@@ -162,6 +160,11 @@ interface OptimiserState {
   run: (auto?: boolean) => Promise<void>;
   /** Whether to start by itself after a change. */
   setAuto: (on: boolean) => void;
+  /** Keep the form under a name, instead of what was there. */
+  keep: (name: string) => void;
+  /** Fill in the form that was kept. */
+  load: (name: string) => void;
+  forget: (name: string) => void;
   /** Do what helps, and design again. */
   apply: (fix: Fix) => void;
   stop: () => void;
@@ -248,6 +251,26 @@ export const useOptimiserStore = create<OptimiserState>((set, get) => {
       later();
     },
 
+    keep: (name) => {
+      const { settings, change } = useSettingsStore.getState();
+      const others = settings.setups.filter((s) => s.name !== name);
+      const setups = [...others, { name, form: get().form }];
+      setups.sort((a, b) => a.name.localeCompare(b.name));
+      change({ setups });
+    },
+
+    load: (name) => {
+      const { setups } = useSettingsStore.getState().settings;
+      const setup = setups.find((s) => s.name === name);
+      const { list } = useRecipeStore.getState();
+      if (setup && list) get().change(fitting(setup.form, list));
+    },
+
+    forget: (name) => {
+      const { settings, change } = useSettingsStore.getState();
+      change({ setups: settings.setups.filter((s) => s.name !== name) });
+    },
+
     apply: ({ changes }) => {
       const { form, unlock, change, run } = get();
       const { alternates } = useSettingsStore.getState().settings;
@@ -325,18 +348,8 @@ usePlanStore.subscribe((now, before) => {
 // So are the game data. The new ones may not know a part that was chosen.
 useRecipeStore.subscribe(({ list }, before) => {
   if (!list || list === before.list) return;
-  const sides = list.recipes.flatMap((r) => [...r.inputs, ...r.outputs]);
-  const parts = new Set(sides.map((p) => p.part));
   const { open, form, change, show } = useOptimiserStore.getState();
-  const known = <T extends Entry>(entries: T[]) =>
-    entries.filter((e) => parts.has(e.part));
-  const products = known(form.products);
-  change({
-    products:
-      products.length < form.products.length ? evenly(products) : products,
-    elsewhere: known(form.elsewhere),
-    avoid: form.avoid.filter((part) => parts.has(part)),
-  });
+  change(fitting(form, list));
   useOptimiserStore.setState({ catalogue: null, outcome: null });
   if (open) show(true);
 });
