@@ -9,7 +9,7 @@ use num_traits::{One, Signed, ToPrimitive};
 use serde::Serialize;
 
 use super::model::{Flow, Model, Step};
-use super::{slowest, whole, Goal, Job, OptimiseError};
+use super::{fuel, slowest, whole, Goal, Job, OptimiseError};
 use crate::calc::{calculate, CalcError};
 use crate::plan::{Format, NodeKind, Plan, PlanConnection, PlanNode, PortRef};
 use crate::settings::{Solver, SummaryScope};
@@ -35,8 +35,11 @@ pub struct Design {
     pub recipes: Vec<Used>,
     /// Whole machines.
     pub machines: Amount,
-    /// On average, as in the summary.
+    /// On average, as in the summary: what the machines use, what the generators make, and
+    /// what is left of that.
     pub power: String,
+    pub made: String,
+    pub net: String,
     pub cost: Vec<PartAmount>,
     pub plan: Plan,
     /// What goes over each connection of the plan, by its id.
@@ -72,6 +75,8 @@ pub struct Used {
     pub count: Amount,
     /// Percent.
     pub clock: Amount,
+    /// Per minute, what all of them take if they are generators. Empty for the others.
+    pub burns: Vec<PartRate>,
 }
 
 /// What gives or takes a part inside the outpost.
@@ -208,6 +213,11 @@ impl Job<'_> {
             .map(|(part, rate)| (*part, rate * scale))
             .collect();
 
+        let rate = |(part, rate): (&str, Q)| PartRate {
+            part: part.to_owned(),
+            per_minute: Amount(rate),
+        };
+
         let mut supplied: Vec<Supplied> = vec![];
         for ((source, taken), over) in model.sources.iter().zip(&flow.taken).zip(&flow.over) {
             if taken.is_positive() {
@@ -225,28 +235,35 @@ impl Job<'_> {
             *rest.entry(&source.part).or_default() += &source.per_minute.0;
         }
         let inputs: Vec<(&str, bool)> = rest.keys().map(|part| (*part, false)).collect();
-        for (part, rate) in &products {
+        // Power goes over no belt.
+        let goes = |part: &str| fuel(part).is_none();
+        for (part, rate) in products.iter().filter(|(part, _)| goes(part)) {
             *rest.entry(part).or_default() -= rate;
         }
         for (step, Group { run, .. }) in steps.iter().zip(&groups) {
             for (part, rate) in &step.inputs {
                 *rest.entry(part).or_default() -= rate * run;
             }
-            for (part, rate) in &step.outputs {
+            for (part, rate) in step.outputs.iter().filter(|(part, _)| goes(part)) {
                 *rest.entry(part).or_default() += rate * run;
             }
         }
         rest.retain(|_, rate| rate.is_positive());
         // The products, and then what is left over: also of a product.
         let asked = |part: &str| products.iter().any(|(p, _)| *p == part);
-        let mut outputs: Vec<(&str, bool)> = products.iter().map(|(p, _)| (*p, false)).collect();
+        let sent = products.iter().filter(|(part, _)| goes(part));
+        let mut outputs: Vec<(&str, bool)> = sent.map(|(part, _)| (*part, false)).collect();
         outputs.extend(rest.keys().map(|part| (*part, asked(part))));
 
         let mut outpost = PlanNode::new(
             OUTPOST.to_owned(),
             None,
             NodeKind::Outpost {
-                title: products[0].0.to_owned(),
+                title: match fuel(products[0].0) {
+                    None => products[0].0.to_owned(),
+                    Some("") => "Power".to_owned(),
+                    Some(fuel) => format!("Power from {fuel}"),
+                },
                 blueprint: self.request.blueprint,
                 inputs: inputs.len() as u32,
                 outputs: outputs.len() as u32,
@@ -293,9 +310,17 @@ impl Job<'_> {
                 alternate: step.recipe.alternate,
                 count: Amount(group.count.clone()),
                 clock: Amount(clock),
+                burns: if step.outputs.iter().all(|(part, _)| goes(part)) {
+                    vec![]
+                } else {
+                    let burns = step.inputs.iter();
+                    let burns = burns.map(|(part, each)| rate((*part, each * &group.run)));
+                    burns.collect()
+                },
             });
             for (side, rates) in [&step.outputs, &step.inputs].into_iter().enumerate() {
-                for (at, (part, _)) in rates.iter().enumerate() {
+                let rates = rates.iter().enumerate();
+                for (at, (part, _)) in rates.filter(|(_, (part, _))| goes(part)) {
                     let product = group.surplus.map(|product| model.products[product].0);
                     let left = side == 0 && product == Some(*part);
                     let ends = &mut parts.entry((part, left)).or_default()[side];
@@ -376,10 +401,6 @@ impl Job<'_> {
             selected: vec![],
         };
         let summary = summarise(&plan, data, &numbers, &everything).map_err(CalcError::from)?;
-        let rate = |(part, rate): (&str, Q)| PartRate {
-            part: part.to_owned(),
-            per_minute: Amount(rate),
-        };
         let left = rest
             .into_iter()
             .map(|(part, rate)| Extra {
@@ -396,6 +417,8 @@ impl Job<'_> {
             recipes,
             machines: Amount(groups.into_iter().map(|group| group.count).sum()),
             power: summary.power.used_average,
+            made: summary.power.made_average,
+            net: summary.power.net_average,
             cost: summary.costs,
             plan,
             flows: numbers.flows,

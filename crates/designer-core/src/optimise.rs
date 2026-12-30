@@ -1,10 +1,10 @@
 //! Designs a factory: picks the recipes that make the asked products with the fewest
-//! resources, the fewest machines or the least power.
+//! resources, the fewest machines or the least power. Electricity can be a product too.
 
 mod design;
 mod model;
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::atomic::AtomicBool;
 
 use designer_solver::SolveError;
@@ -37,6 +37,19 @@ const ON_THE_MAP: [(&str, u32); 12] = [
 ];
 /// There is no end to it, so it counts for nothing.
 const ENDLESS: &str = "Water";
+
+/// As a product: electricity in MW, from any generator. With `:` and a fuel after it, only
+/// from the generators that burn that.
+const POWER: &str = "power";
+
+/// The fuel that a product asks for, empty for any. `None` if it is no power.
+fn fuel(product: &str) -> Option<&str> {
+    let rest = product.strip_prefix(POWER)?;
+    if rest.is_empty() {
+        return Some(rest);
+    }
+    rest.strip_prefix(':').filter(|fuel| !fuel.is_empty())
+}
 
 const MAX_DECIMALS: u32 = 10;
 
@@ -73,7 +86,8 @@ pub struct Entry {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
-    /// With `available` only the proportions between them count.
+    /// With `available` only the proportions between them count. Power is `"power"`, or
+    /// `"power:Coal"` from one fuel, in MW.
     pub products: Vec<Entry>,
     /// Make as much as possible from these resources, and from no others.
     pub available: Option<Vec<Entry>>,
@@ -231,6 +245,8 @@ struct Game<'a> {
     data: &'a GameData,
     /// Everything a factory can be made of, whatever is unlocked.
     steps: Vec<Step<'a>>,
+    /// Each burns its first input. With the MW that one makes.
+    generators: Vec<(Step<'a>, Q)>,
     /// What comes out of the ground.
     raw: Vec<&'a str>,
     fluids: HashSet<&'a str>,
@@ -246,16 +262,13 @@ impl<'a> Game<'a> {
             .collect();
         let mut raw = vec![];
         let mut steps = vec![];
-        for recipe in &data.recipes {
+        let mut generators = vec![];
+        for recipe in data.recipes.iter().filter(|r| !r.ficsmas) {
             let made = recipe.parts.iter().find(|p| p.amount.0.is_positive());
-            let Some(made) = made.filter(|_| !recipe.ficsmas) else {
-                continue;
-            };
             // What only ever makes something out of nothing digs it up.
             if !takes.contains(recipe.machine.as_str()) {
-                if !raw.contains(&made.part.as_str()) {
-                    raw.push(made.part.as_str());
-                }
+                let made = made.map(|made| made.part.as_str());
+                raw.extend(made.filter(|made| !raw.contains(made)));
                 continue;
             }
             let kind = NodeKind::Recipe {
@@ -269,29 +282,43 @@ impl<'a> Game<'a> {
             let power = recipe.average_power.as_ref();
             let power = power.or(runs.and_then(|m| m.average_power.as_ref()));
             let power = power.map(|p| p.0.clone()).unwrap_or_default();
-            // A generator burns its fuel for the power, not for the waste.
-            if power.is_positive() {
-                continue;
-            }
             let side = |output: bool, rates: Vec<Q>| {
                 let parts = recipe.parts.iter();
                 let parts = parts.filter(|p| p.amount.0.is_positive() == output);
                 parts.map(|p| p.part.as_str()).zip(rates).collect()
             };
-            steps.push(Step {
+            let mut step = Step {
                 recipe,
                 inputs: side(false, built.node.inputs),
                 outputs: side(true, built.node.outputs),
-                power: -power,
-            });
+                power: Q::zero(),
+            };
+            // A generator burns its fuel for the power, not for the waste.
+            if power.is_positive() {
+                generators.push((step, power));
+            } else if made.is_some() {
+                step.power = -power;
+                steps.push(step);
+            }
         }
         let fluids = data.parts.iter().filter(|p| p.fluid);
         Self {
             data,
             steps,
+            generators,
             raw,
             fluids: fluids.map(|p| p.name.as_str()).collect(),
         }
+    }
+
+    /// The generators that make this product.
+    fn generators<'s>(&'s self, product: &'s str) -> impl Iterator<Item = &'s (Step<'a>, Q)> + 's {
+        let wanted = fuel(product);
+        let burns = move |step: &Step| match (wanted, step.inputs.first()) {
+            (Some(wanted), Some((fuel, _))) => wanted.is_empty() || wanted == *fuel,
+            _ => false,
+        };
+        self.generators.iter().filter(move |(step, _)| burns(step))
     }
 }
 
@@ -313,6 +340,8 @@ fn burden(needs: &[Need]) -> [usize; 5] {
 struct Job<'a> {
     game: &'a Game<'a>,
     request: &'a Request,
+    /// Those of the game, and the generators for the power that is asked for.
+    steps: Vec<Step<'a>>,
     products: Vec<(&'a str, Q)>,
     available: Option<Vec<(&'a str, Option<Q>)>>,
     elsewhere: Vec<(&'a str, Option<Q>)>,
@@ -339,10 +368,13 @@ impl<'a> Job<'a> {
     fn new(game: &'a Game<'a>, request: &'a Request) -> Result<Self, OptimiseError> {
         let invalid = OptimiseError::Invalid;
         let known = |name: &str| game.data.parts.iter().any(|p| p.name == name);
-        let read = |entries: &'a [Entry]| -> Result<Vec<(&'a str, Option<Q>)>, OptimiseError> {
+        let burnt = |name: &str| game.generators(name).next().is_some();
+        let read = |entries: &'a [Entry],
+                    power: bool|
+         -> Result<Vec<(&'a str, Option<Q>)>, OptimiseError> {
             let mut seen = HashSet::new();
             let read = entries.iter().map(|e| {
-                if !known(&e.part) || !seen.insert(&e.part) {
+                if !(known(&e.part) || power && burnt(&e.part)) || !seen.insert(&e.part) {
                     return Err(invalid("a part is unknown or there twice"));
                 }
                 let limit: Option<Q> = match e.per_minute.trim() {
@@ -353,7 +385,7 @@ impl<'a> Job<'a> {
             });
             read.collect()
         };
-        let products = read(&request.products)?.into_iter();
+        let products = read(&request.products, true)?.into_iter();
         let products = products
             .map(|(part, rate)| Some((part, rate.filter(|r| r.is_positive())?)))
             .collect::<Option<Vec<_>>>()
@@ -361,7 +393,7 @@ impl<'a> Job<'a> {
             .ok_or(invalid("a product has no amount"))?;
         // None of it is as good as not on the list.
         let some = |entries| -> Result<Vec<_>, OptimiseError> {
-            let mut list = read(entries)?;
+            let mut list = read(entries, false)?;
             list.retain(|(_, limit)| limit.as_ref().is_none_or(|limit| !limit.is_zero()));
             Ok(list)
         };
@@ -385,9 +417,18 @@ impl<'a> Job<'a> {
         if request.round.is_some_and(|r| r.decimals > MAX_DECIMALS) {
             return Err(invalid("too many decimals"));
         }
+        let mut steps = game.steps.clone();
+        for (product, _) in &products {
+            steps.extend(game.generators(product).map(|(step, power)| {
+                let mut step = step.clone();
+                step.outputs.push((product, power.clone()));
+                step
+            }));
+        }
         Ok(Self {
             game,
             request,
+            steps,
             products,
             available,
             elsewhere,
@@ -407,7 +448,7 @@ impl<'a> Job<'a> {
     }
 
     fn model(&self, mined: &[&str]) -> Model<'a> {
-        let steps = self.game.steps.iter().filter(|step| {
+        let steps = self.steps.iter().filter(|step| {
             let mut parts = step.inputs.iter().chain(&step.outputs);
             !(locked(self.request, step.recipe)
                 || above(self.request, step.recipe)
@@ -562,7 +603,7 @@ impl<'a> Job<'a> {
     /// What has to be allowed to make the products: as little as possible, so all of it
     /// is needed. `None` if nothing helps. Making everything out of SAM is no advice.
     fn needs(&self, cancel: &AtomicBool) -> Result<Option<Vec<Need>>, OptimiseError> {
-        let steps = &self.game.steps;
+        let steps = &self.steps;
         let given = |list: &[(&str, Option<Q>)], part| list.iter().any(|(p, _)| *p == part);
         let made = steps.iter().flat_map(|s| &s.outputs).map(|(part, _)| *part);
         let mut known: HashSet<&str> = made.chain(self.game.raw.iter().copied()).collect();
@@ -829,6 +870,8 @@ fn step(rates: &[Q], decimals: u32) -> Q {
 #[derive(Debug, Serialize)]
 pub struct Catalogue {
     pub products: Vec<String>,
+    /// The power that can be asked for from one fuel, each with its generator.
+    pub power: BTreeMap<String, String>,
     /// What comes out of the ground.
     pub raw: Vec<String>,
     /// The highest there is.
@@ -844,7 +887,13 @@ pub fn catalogue(data: &GameData) -> Catalogue {
     };
     let names = data.parts.iter().map(|p| p.name.as_str());
     let products = names.filter(|part| made(part) && !game.raw.contains(part));
+    let power = game.generators.iter().filter_map(|(step, _)| {
+        let (fuel, _) = step.inputs.first()?;
+        let found = made(fuel) || game.raw.contains(fuel);
+        found.then(|| (format!("{POWER}:{fuel}"), step.recipe.machine.clone()))
+    });
     Catalogue {
+        power: power.collect(),
         products: products.map(str::to_owned).collect(),
         raw: game.raw.iter().map(|part| (*part).to_owned()).collect(),
         tier: tiers.max().unwrap_or(0),
