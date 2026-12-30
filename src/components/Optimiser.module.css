@@ -277,7 +277,8 @@
 .table thead :is(th, td) {
   position: sticky;
   z-index: 1;
-  top: 0;
+  /* Over the padding of what scrolls. */
+  top: calc(-1 * var(--sp-3));
   background: var(--surface);
 }
 
@@ -298,6 +299,7 @@
 }
 
 .table .group td {
+  padding-top: var(--sp-3);
   vertical-align: bottom;
 }
 

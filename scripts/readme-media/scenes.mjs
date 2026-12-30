@@ -270,10 +270,13 @@ const ROCKET_FUEL = {
   products: [{ part: "Rocket Fuel", perMinute: "10", share: "100" }],
   available: { "Crude Oil": "480" },
 };
+const SOURCES = { ...ROCKET_FUEL, all: true, others: true };
+const MK3 = { extraction: { Miner: { machine: "Miner Mk.3" } } };
 /** The optimiser with this filled in, and what comes out. */
-const optimiser = (height, form) => ({
-  width: 1060,
+const optimiser = (height, form, settings) => ({
+  width: 1300,
   height,
+  settings,
   run: async (page) => {
     await page.click(await page.query('button[aria-label="Optimiser"]'));
     await page.js(`import("/src/state/optimiserStore.ts").then(async (m) => {
@@ -331,7 +334,7 @@ export const PICTURES = {
   "size-factories": sizes({ factorySize: 150 }),
   "size-waypoints": sizes({ waypointSize: 150 }),
   "size-icons": sizes({ iconSize: 150 }),
-  optimiser: optimiser(1290, {
+  optimiser: optimiser(860, {
     all: true,
     products: [
       { part: "Steel Beam", perMinute: "60" },
@@ -339,12 +342,16 @@ export const PICTURES = {
       { part: "Encased Industrial Beam", perMinute: "6" },
     ],
   }),
-  "optimiser-resources": optimiser(1420, {
-    ...ROCKET_FUEL,
-    all: true,
-    others: true,
-  }),
-  "optimiser-advice": optimiser(1300, ROCKET_FUEL),
+  "optimiser-resources": optimiser(860, SOURCES, MK3),
+  "optimiser-power": optimiser(
+    940,
+    {
+      ...SOURCES,
+      products: [{ part: "power:Rocket Fuel", perMinute: "1", share: "100" }],
+    },
+    MK3,
+  ),
+  "optimiser-advice": optimiser(700, ROCKET_FUEL),
   summary: {
     width: 1660,
     height: 760,
