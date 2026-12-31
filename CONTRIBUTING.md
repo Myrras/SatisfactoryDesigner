@@ -10,9 +10,7 @@ bring questions and ideas to the
 ## Development
 
 Needs Rust, Node 22 with pnpm 10, `just` and the
-[Tauri prerequisites](https://tauri.app/start/prerequisites/). The shared recipes
-come from a clone of [rust-base](https://github.com/Myrras/rust-base):
-`ln -s /path/to/rust-base ~/.rust-base`.
+[Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ```sh
 pnpm install

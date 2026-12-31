@@ -1,13 +1,6 @@
 # Satisfactory Designer: development tasks. Run `just` to see them.
-# Shared recipes (dev, build, check, test-core, format, version, ci, ...; see
-# `just --list`) come from the rust-base clone: `ln -s /path/to/rust-base ~/.rust-base`.
-import? '~/.rust-base/ci/common.just'
-
-# One target/ for the main checkout and every git worktree, so that a new worktree
-# does not rebuild all dependencies. ./target outside a git checkout.
-# shortcut: cargo locks target/, so builds in two worktrees wait for each other;
-# drop this once that costs more than a cold build.
-export CARGO_TARGET_DIR := `dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$PWD/.git")"` / "target"
+# More recipes: dev, build, check, test-core, format, version, ci, ...
+import 'ci/common.just'
 
 # Show available recipes.
 default:
@@ -26,3 +19,10 @@ test-integration:
 # Make the pictures and films of the README again, all or by name. Needs Google Chrome and ffmpeg.
 readme-media *names:
     node scripts/readme-media/make.mjs {{ names }}
+
+# Test the CI scripts and check the format of the recipes.
+test-ci:
+    for t in ci/scripts/*.test.sh; do bash "$t"; done
+    shellcheck ci/scripts/*.sh
+    just --unstable --fmt --check
+    just --unstable --fmt --check -f ci/common.just

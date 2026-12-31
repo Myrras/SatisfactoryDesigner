@@ -13,9 +13,6 @@ dist-ssr
 # Rust / Cargo (workspace build output — large)
 /target
 
-# Shared CI checkout in the reusable workflows (moved to $RUNNER_TEMP)
-.ci/
-
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
