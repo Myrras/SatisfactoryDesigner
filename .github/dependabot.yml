@@ -21,3 +21,12 @@ updates:
       npm:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    labels: ["no-release", "dependencies"]
+    groups:
+      github-actions:
+        patterns: ["*"]
