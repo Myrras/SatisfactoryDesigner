@@ -1,23 +1,63 @@
-# Synced from rust-base (sync/files/); don't edit it in the app, the next sync
-# overwrites it.
-#
-# Every PR needs a CHANGELOG entry under `## [Unreleased]` and exactly one of
-# the labels `release:patch`, `release:minor`, `release:major` or `no-release`.
-# Separate from ci.yml so that (un)labelling a PR doesn't re-run the full build.
+# One release label per PR, and a changelog entry unless that label is no-release.
+# Reads the labels through the API after a short wait, so every run of a burst of
+# label events reaches the same result. No concurrency group, so none is cancelled.
 name: PR checks
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, labeled, unlabeled, edited]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
 
-# No concurrency group: every run must complete. A cancelled run stays on the
-# head commit as a cancelled required check and blocks the merge. The jobs read
-# the PR's current labels after a short wait (hence pull-requests: read), so
-# every run of a burst of label events reaches the same result.
 permissions:
   contents: read
   pull-requests: read
 
+defaults:
+  run:
+    shell: bash
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PR: ${{ github.event.pull_request.number }}
+
 jobs:
-  pr-checks:
-    uses: Myrras/rust-base/.github/workflows/reusable-pr-checks.yml@v2
+  release-label:
+    name: pr-checks / Release label
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      label: ${{ steps.label.outputs.label }}
+    steps:
+      - id: label
+        run: |
+          sleep 15
+          labels=
+          for retry in 0 5 10; do
+            sleep "$retry"
+            labels=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name') && break
+          done
+          found=$(grep -xE 'release:(patch|minor|major)|no-release' <<< "$labels" || true)
+          if [ "$(grep -c . <<< "$found")" -ne 1 ]; then
+            echo "::error::Add exactly one label: release:patch, release:minor, release:major, or no-release for CI, config and docs."
+            exit 1
+          fi
+          echo "label=$found" >> "$GITHUB_OUTPUT"
+
+  changelog:
+    name: pr-checks / Changelog entry
+    needs: release-label
+    if: needs.release-label.outputs.label != 'no-release' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet "$BASE...HEAD" -- CHANGELOG.md \
+            || ! bash ci/scripts/changelog.sh unreleased > /dev/null; then
+            echo "::error file=CHANGELOG.md::Add an entry for this change under '## [Unreleased]' in CHANGELOG.md."
+            exit 1
+          fi
